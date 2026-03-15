@@ -1,0 +1,157 @@
+'use client';
+
+import { Pos, PlayerColor, WallSide, Phase, Cell as CellType, PLAYER_CONFIG } from '@/lib/types';
+import { getWallEdges, WallEdgeInfo } from '@/utils/wall';
+
+interface CellProps {
+  pos: Pos;
+  cell: CellType;
+  board: CellType[][];
+  phase: Phase;
+  currentPlayer: PlayerColor;
+  isSelected: boolean;
+  isMovedTo: boolean;
+  isLegalMove: boolean;
+  legalWallSides: WallSide[];
+  territoryOwner: PlayerColor | null;
+  isNeutralLocked: boolean;
+  isFinished: boolean;
+  onCellClick: () => void;
+  onWallClick: (side: WallSide) => void;
+}
+
+export function Cell({
+  pos,
+  cell,
+  board,
+  phase,
+  currentPlayer,
+  isSelected,
+  isMovedTo,
+  isLegalMove,
+  legalWallSides,
+  territoryOwner,
+  isNeutralLocked,
+  isFinished,
+  onCellClick,
+  onWallClick,
+}: CellProps) {
+  const { x, y } = pos;
+  const walls = getWallEdges(board, x, y);
+
+  const isClickable = (phase === 'placing' && !cell.stone) ||
+    (phase === 'selecting' && cell.stone === currentPlayer) ||
+    (phase === 'moving' && isLegalMove) ||
+    (phase === 'moving' && cell.stone === currentPlayer);
+
+  const territoryStyle = territoryOwner
+    ? { backgroundColor: `${PLAYER_CONFIG[territoryOwner].rgba} ${isFinished ? '0.25)' : '0.12)'}` }
+    : isNeutralLocked
+      ? { backgroundColor: 'rgba(63, 63, 70, 0.7)' }
+      : undefined;
+
+  const showWallButtons = phase === 'walling' && isMovedTo && legalWallSides.length > 0;
+
+  const wallBtnColor = PLAYER_CONFIG[currentPlayer].wallBtn;
+
+  const wallColorClass = (info: WallEdgeInfo) => {
+    if (info.owner && info.owner !== 'edge') {
+      return PLAYER_CONFIG[info.owner].wallBg;
+    }
+    return '';
+  };
+
+  return (
+    <div
+      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded-lg border border-zinc-700/50
+        ${isSelected ? 'bg-zinc-700/60' : 'bg-zinc-800'}
+        ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
+      `}
+      style={territoryStyle}
+    >
+      {/* Placed wall overlays */}
+      {walls.top.owner && walls.top.owner !== 'edge' && (
+        <div className={`absolute -top-[2px] left-2 right-2 h-[3px] ${wallColorClass(walls.top)} rounded-full z-10 pointer-events-none`} />
+      )}
+      {walls.bottom.owner && walls.bottom.owner !== 'edge' && (
+        <div className={`absolute -bottom-[2px] left-2 right-2 h-[3px] ${wallColorClass(walls.bottom)} rounded-full z-10 pointer-events-none`} />
+      )}
+      {walls.left.owner && walls.left.owner !== 'edge' && (
+        <div className={`absolute top-2 -left-[2px] bottom-2 w-[3px] ${wallColorClass(walls.left)} rounded-full z-10 pointer-events-none`} />
+      )}
+      {walls.right.owner && walls.right.owner !== 'edge' && (
+        <div className={`absolute top-2 -right-[2px] bottom-2 w-[3px] ${wallColorClass(walls.right)} rounded-full z-10 pointer-events-none`} />
+      )}
+
+      {/* Legal move indicator */}
+      {isLegalMove && !cell.stone && phase === 'moving' && (
+        <button
+          onClick={onCellClick}
+          className="absolute inset-0 flex items-center justify-center cursor-pointer z-10 hover:bg-zinc-700/40 rounded-lg transition-colors"
+        >
+          <div className={`w-3 h-3 rounded-full ${PLAYER_CONFIG[currentPlayer].dotBg}`} />
+        </button>
+      )}
+
+      {/* Stay in place indicator */}
+      {isLegalMove && cell.stone && phase === 'moving' && isSelected && (
+        <div className="absolute inset-0 z-5" />
+      )}
+
+      {/* Clickable empty cell for placing or moving */}
+      {isClickable && !cell.stone && phase !== 'moving' && (
+        <button
+          onClick={onCellClick}
+          className="absolute inset-0 hover:bg-zinc-700/40 cursor-pointer transition-all duration-200 z-10 rounded-lg"
+        />
+      )}
+
+      {/* Stone */}
+      {cell.stone && (
+        <button
+          onClick={isClickable ? onCellClick : undefined}
+          className={`rounded-full shadow-lg transition-all duration-300 flex items-center justify-center animate-stone-pop
+            ${PLAYER_CONFIG[cell.stone].bg} ${PLAYER_CONFIG[cell.stone].shadow}
+            ${isSelected ? 'scale-110 ring-2 ring-white/50' : ''}
+            ${isClickable ? 'hover:scale-110 cursor-pointer hover:brightness-110' : 'cursor-default'}
+          `}
+          style={{ width: '65%', height: '65%', minWidth: 20, minHeight: 20, maxWidth: 52, maxHeight: 52 }}
+        />
+      )}
+
+      {/* Wall placement buttons */}
+      {showWallButtons && (
+        <>
+          {legalWallSides.includes('top') && (
+            <button
+              onClick={() => onWallClick('top')}
+              className={`absolute -top-[3px] left-1 right-1 h-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              title="Place wall on top"
+            />
+          )}
+          {legalWallSides.includes('bottom') && (
+            <button
+              onClick={() => onWallClick('bottom')}
+              className={`absolute -bottom-[3px] left-1 right-1 h-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              title="Place wall on bottom"
+            />
+          )}
+          {legalWallSides.includes('left') && (
+            <button
+              onClick={() => onWallClick('left')}
+              className={`absolute top-1 -left-[3px] bottom-1 w-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              title="Place wall on left"
+            />
+          )}
+          {legalWallSides.includes('right') && (
+            <button
+              onClick={() => onWallClick('right')}
+              className={`absolute top-1 -right-[3px] bottom-1 w-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              title="Place wall on right"
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
