@@ -9,12 +9,14 @@ export interface EvalWeights {
   mobility: number;
   wallQuality: number;
   stoneSpreading: number;
+  territoryPreservation: number;
 }
 
 export interface AIConfig {
-  searchDepth: number;
-  /** Number of top depth-1 candidates to re-evaluate at depth-2. 0 = depth-1 only. */
-  topCandidatesForDeepSearch: number;
+  /** Time limit in milliseconds for the search. Iterative deepening fills this budget. */
+  timeLimitMs: number;
+  /** Max candidates to evaluate at each deeper level. 0 = all. */
+  pruneWidth: number;
   noisePercent: number;
   topNRandomSelection: number;
   weights: EvalWeights;
@@ -27,8 +29,8 @@ export interface AIPlayerConfig {
 
 export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
   beginner: {
-    searchDepth: 1,
-    topCandidatesForDeepSearch: 0,
+    timeLimitMs: 1000,
+    pruneWidth: 0,
     noisePercent: 10,
     topNRandomSelection: 3,
     weights: {
@@ -38,11 +40,12 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
       mobility: 2.0,
       wallQuality: 1.0,
       stoneSpreading: 0.5,
+      territoryPreservation: 1.5,
     },
   },
   advanced: {
-    searchDepth: 2,
-    topCandidatesForDeepSearch: 8,
+    timeLimitMs: 2500,
+    pruneWidth: 8,
     noisePercent: 0,
     topNRandomSelection: 1,
     weights: {
@@ -52,11 +55,12 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
       mobility: 1.5,
       wallQuality: 1.5,
       stoneSpreading: 0.2,
+      territoryPreservation: 2.5,
     },
   },
   expert: {
-    searchDepth: 2,
-    topCandidatesForDeepSearch: 0,
+    timeLimitMs: 3000,
+    pruneWidth: 0,
     noisePercent: 0,
     topNRandomSelection: 1,
     weights: {
@@ -66,6 +70,7 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
       mobility: 1.5,
       wallQuality: 1.5,
       stoneSpreading: 0.2,
+      territoryPreservation: 2.5,
     },
   },
 };

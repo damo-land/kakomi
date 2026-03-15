@@ -3,32 +3,49 @@ import { cloneBoard, getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
 import { getLegalWallActions, placeWall } from '@/utils/wall';
 import { getTerritoryMap } from '@/utils/territory';
-import { evaluateBoard, evaluatePlacement } from './evaluate';
+import { evaluateBoard, evaluatePlacement, TerritorySnapshot } from './evaluate';
 import { AIConfig } from './types';
 
 interface ScoredAction {
   action: PlayerAction;
+  boardAfter: Cell[][];
   score: number;
 }
 
+/** Sentinel thrown when time runs out during search. */
+class TimeoutError extends Error {}
+
 /**
- * Get AI territory count before a wall is placed (for wall quality delta).
+ * Get territory counts for AI and opponents before a wall is placed.
  */
-function getAITerritory(board: Cell[][], aiPlayer: PlayerColor, players: PlayerColor[]): number {
+function getTerritorySnapshot(
+  board: Cell[][],
+  aiPlayer: PlayerColor,
+  players: PlayerColor[],
+): TerritorySnapshot {
   const territories = getTerritoryMap(board, players);
-  return territories[aiPlayer]?.size ?? 0;
+  const ai = territories[aiPlayer]?.size ?? 0;
+  let opp = 0;
+  for (const p of players) {
+    if (p !== aiPlayer) opp += territories[p]?.size ?? 0;
+  }
+  return { ai, opp };
 }
 
 /**
  * Enumerate all legal actions for a player on a given board.
- * Returns array of { action, boardAfter } for further evaluation.
+ * Returns array of { action, boardAfter, score } for further evaluation.
  */
-function enumerateActions(
+function enumerateAndScore(
   board: Cell[][],
   player: PlayerColor,
-): { action: PlayerAction; boardAfter: Cell[][] }[] {
+  aiPlayer: PlayerColor,
+  players: PlayerColor[],
+  config: AIConfig,
+  deadline: number,
+): ScoredAction[] {
   const stones = getPlayerStones(board, player);
-  const results: { action: PlayerAction; boardAfter: Cell[][] }[] = [];
+  const results: ScoredAction[] = [];
 
   for (const from of stones) {
     const moves = getLegalMoves(board, from);
@@ -43,34 +60,26 @@ function enumerateActions(
       const walls = getLegalWallActions(boardAfterMove, to);
       if (walls.length === 0) continue;
 
+      const snapshot = getTerritorySnapshot(boardAfterMove, aiPlayer, players);
+
       for (const wall of walls) {
+        if (Date.now() > deadline) throw new TimeoutError();
+
         const boardAfterWall = cloneBoard(boardAfterMove);
         placeWall(boardAfterWall, wall, player);
+
+        const result = evaluateBoard(boardAfterWall, aiPlayer, players, config.weights, snapshot);
 
         results.push({
           action: { from, to, wall },
           boardAfter: boardAfterWall,
+          score: result.total,
         });
       }
     }
   }
 
   return results;
-}
-
-/**
- * Evaluate a single action at depth-1 (greedy).
- */
-function evaluateAction(
-  boardBeforeWall: Cell[][],
-  boardAfterWall: Cell[][],
-  aiPlayer: PlayerColor,
-  players: PlayerColor[],
-  config: AIConfig,
-): number {
-  const territoryBefore = getAITerritory(boardBeforeWall, aiPlayer, players);
-  const result = evaluateBoard(boardAfterWall, aiPlayer, players, config.weights, territoryBefore);
-  return result.total;
 }
 
 /**
@@ -82,13 +91,8 @@ function getNextPlayer(player: PlayerColor, players: PlayerColor[]): PlayerColor
 }
 
 /**
- * Recursive minimax from the AI's perspective.
- * - depthRemaining=0: leaf evaluation
- * - odd depths (opponent's turn): minimize AI score
- * - even depths (AI's turn): maximize AI score
- *
- * `currentPlayer` alternates each level. The score is always from `aiPlayer`'s POV.
- * `topN` limits how many candidates are explored at each level (0 = all).
+ * Recursive minimax from the AI's perspective with time checking.
+ * Throws TimeoutError if deadline exceeded.
  */
 function minimax(
   board: Cell[][],
@@ -97,33 +101,34 @@ function minimax(
   players: PlayerColor[],
   config: AIConfig,
   depthRemaining: number,
-  topN: number,
+  pruneWidth: number,
+  deadline: number,
 ): number {
+  if (Date.now() > deadline) throw new TimeoutError();
+
   if (depthRemaining === 0) {
     return evaluateBoard(board, aiPlayer, players, config.weights).total;
   }
 
-  const actions = enumerateActions(board, currentPlayer);
-  if (actions.length === 0) {
+  const candidates = enumerateAndScore(board, currentPlayer, aiPlayer, players, config, deadline);
+  if (candidates.length === 0) {
     return evaluateBoard(board, aiPlayer, players, config.weights).total;
   }
 
   const isMaximizing = currentPlayer === aiPlayer;
   const nextPlayer = getNextPlayer(currentPlayer, players);
 
-  // If topN > 0, pre-sort and prune to top candidates
-  let candidates = actions;
-  if (topN > 0 && actions.length > topN) {
-    const scored = actions.map(a => ({
-      ...a,
-      quickScore: evaluateBoard(a.boardAfter, aiPlayer, players, config.weights).total,
-    }));
-    scored.sort((a, b) => isMaximizing ? b.quickScore - a.quickScore : a.quickScore - b.quickScore);
-    candidates = scored.slice(0, topN);
+  // Prune to top candidates if configured
+  let selected = candidates;
+  if (pruneWidth > 0 && candidates.length > pruneWidth) {
+    candidates.sort((a, b) => isMaximizing ? b.score - a.score : a.score - b.score);
+    selected = candidates.slice(0, pruneWidth);
   }
 
   let best = isMaximizing ? -Infinity : Infinity;
-  for (const candidate of candidates) {
+  for (const candidate of selected) {
+    if (Date.now() > deadline) throw new TimeoutError();
+
     const score = minimax(
       candidate.boardAfter,
       aiPlayer,
@@ -131,7 +136,8 @@ function minimax(
       players,
       config,
       depthRemaining - 1,
-      topN,
+      pruneWidth,
+      deadline,
     );
     if (isMaximizing) {
       if (score > best) best = score;
@@ -144,8 +150,8 @@ function minimax(
 }
 
 /**
- * Find the best move for an AI player.
- * Supports depth-1 (beginner) and depth-2 minimax (advanced).
+ * Find the best move for an AI player using iterative deepening with a time limit.
+ * Always completes depth-1 (greedy), then deepens until time runs out.
  */
 export function findBestAction(
   board: Cell[][],
@@ -153,94 +159,66 @@ export function findBestAction(
   players: PlayerColor[],
   config: AIConfig,
 ): PlayerAction | null {
-  const stones = getPlayerStones(board, aiPlayer);
-  const candidates: ScoredAction[] = [];
+  const deadline = Date.now() + config.timeLimitMs;
 
-  for (const from of stones) {
-    const moves = getLegalMoves(board, from);
-
-    for (const to of moves) {
-      const boardAfterMove = cloneBoard(board);
-      if (to.x !== from.x || to.y !== from.y) {
-        boardAfterMove[from.y][from.x].stone = null;
-        boardAfterMove[to.y][to.x].stone = aiPlayer;
-      }
-
-      const walls = getLegalWallActions(boardAfterMove, to);
-      if (walls.length === 0) continue;
-
-      for (const wall of walls) {
-        const boardAfterWall = cloneBoard(boardAfterMove);
-        placeWall(boardAfterWall, wall, aiPlayer);
-
-        const score = evaluateAction(
-          boardAfterMove,
-          boardAfterWall,
-          aiPlayer,
-          players,
-          config,
-        );
-
-        candidates.push({
-          action: { from, to, wall },
-          score,
-        });
-      }
-    }
+  // --- Depth-1: enumerate and score all candidates ---
+  let candidates: ScoredAction[];
+  try {
+    candidates = enumerateAndScore(board, aiPlayer, aiPlayer, players, config, deadline);
+  } catch (e) {
+    if (e instanceof TimeoutError) return null;
+    throw e;
   }
 
   if (candidates.length === 0) return null;
 
-  // Deep search: re-evaluate top candidates with minimax
-  if (config.searchDepth > 1 && candidates.length > 1) {
-    // Sort by depth-1 score to pick top candidates for deep search
-    candidates.sort((a, b) => b.score - a.score);
-    const pruneN = config.topCandidatesForDeepSearch > 0
-      ? Math.min(config.topCandidatesForDeepSearch, candidates.length)
+  candidates.sort((a, b) => b.score - a.score);
+
+  // Apply noise and select best at depth-1 (our baseline result)
+  let bestCandidates = applyNoiseAndSort(candidates, config);
+  let bestAction = pickFromTopN(bestCandidates, config.topNRandomSelection);
+
+  // --- Iterative deepening: depth 2, 3, ... until time runs out ---
+  const nextPlayer = getNextPlayer(aiPlayer, players);
+  const pruneWidth = config.pruneWidth || 0;
+  let depth = 2;
+
+  while (Date.now() < deadline) {
+    const pruneN = pruneWidth > 0
+      ? Math.min(pruneWidth, candidates.length)
       : candidates.length;
     const topCandidates = candidates.slice(0, pruneN);
 
-    const nextPlayer = getNextPlayer(aiPlayer, players);
-    // Remaining depth after the AI's move (which is already applied)
-    const remainingDepth = config.searchDepth - 1;
-    // Prune width at each recursive level
-    const pruneWidth = config.topCandidatesForDeepSearch || 0;
-
-    for (const candidate of topCandidates) {
-      const { from, to, wall } = candidate.action;
-      const boardAfterMove = cloneBoard(board);
-      if (to.x !== from.x || to.y !== from.y) {
-        boardAfterMove[from.y][from.x].stone = null;
-        boardAfterMove[to.y][to.x].stone = aiPlayer;
-      }
-      const boardAfterWall = cloneBoard(boardAfterMove);
-      placeWall(boardAfterWall, wall, aiPlayer);
-
-      candidate.score = minimax(
-        boardAfterWall,
-        aiPlayer,
-        nextPlayer,
-        players,
-        config,
-        remainingDepth,
-        pruneWidth,
-      );
-    }
-
-    if (config.noisePercent > 0) {
-      const maxScore = Math.max(...topCandidates.map(c => Math.abs(c.score)));
-      const noiseRange = (maxScore || 1) * (config.noisePercent / 100);
+    try {
       for (const candidate of topCandidates) {
-        candidate.score += (Math.random() * 2 - 1) * noiseRange;
-      }
-    }
+        if (Date.now() > deadline) throw new TimeoutError();
 
-    topCandidates.sort((a, b) => b.score - a.score);
-    const selectN = Math.min(config.topNRandomSelection, topCandidates.length);
-    return topCandidates[Math.floor(Math.random() * selectN)].action;
+        candidate.score = minimax(
+          candidate.boardAfter,
+          aiPlayer,
+          nextPlayer,
+          players,
+          config,
+          depth - 1,
+          pruneWidth,
+          deadline,
+        );
+      }
+
+      // Completed this depth — update best result
+      bestCandidates = applyNoiseAndSort(topCandidates, config);
+      bestAction = pickFromTopN(bestCandidates, config.topNRandomSelection);
+      depth++;
+    } catch (e) {
+      if (e instanceof TimeoutError) break;
+      throw e;
+    }
   }
 
-  // Depth-1: apply noise and select
+  return bestAction;
+}
+
+function applyNoiseAndSort(candidates: ScoredAction[], config: AIConfig): ScoredAction[] {
   if (config.noisePercent > 0) {
     const maxScore = Math.max(...candidates.map(c => Math.abs(c.score)));
     const noiseRange = (maxScore || 1) * (config.noisePercent / 100);
@@ -248,10 +226,13 @@ export function findBestAction(
       candidate.score += (Math.random() * 2 - 1) * noiseRange;
     }
   }
-
   candidates.sort((a, b) => b.score - a.score);
-  const topN = Math.min(config.topNRandomSelection, candidates.length);
-  return candidates[Math.floor(Math.random() * topN)].action;
+  return candidates;
+}
+
+function pickFromTopN(candidates: ScoredAction[], topN: number): PlayerAction {
+  const n = Math.min(topN, candidates.length);
+  return candidates[Math.floor(Math.random() * n)].action;
 }
 
 /**

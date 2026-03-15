@@ -46,3 +46,6 @@ training/*.onnx
 training/.venv/
 __pycache__/
 *.pyc
+
+# diagnostic scripts output
+scripts/output/

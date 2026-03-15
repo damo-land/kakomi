@@ -30,6 +30,27 @@ function getMobilityStats(board: Cell[][], stones: Pos[]) {
   return { total, perStone };
 }
 
+/**
+ * Count total walls placed on the board.
+ */
+function countWalls(board: Cell[][]): number {
+  const size = board.length;
+  let count = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (board[y][x].wallTop) count++;
+      if (board[y][x].wallLeft) count++;
+    }
+  }
+  return count;
+}
+
+/** Territory counts before a move, for wall quality and territory preservation. */
+export interface TerritorySnapshot {
+  ai: number;
+  opp: number;
+}
+
 export interface EvalResult {
   territory: number;
   regionalControl: number;
@@ -38,6 +59,7 @@ export interface EvalResult {
   wallQuality: number;
   stoneSpreading: number;
   mobilityPenalty: number;
+  territoryPreservation: number;
   total: number;
 }
 
@@ -50,8 +72,9 @@ export function evaluateBoard(
   aiPlayer: PlayerColor,
   players: PlayerColor[],
   weights: EvalWeights,
-  territoryBefore?: number,
+  territoryBefore?: TerritorySnapshot,
 ): EvalResult {
+  const size = board.length;
   const opponents = players.filter(p => p !== aiPlayer);
   const aiStones = getPlayerStones(board, aiPlayer);
 
@@ -92,7 +115,11 @@ export function evaluateBoard(
   }
   const mobility = aiMobility.total - (oppMobilityTotal / Math.max(opponents.length, 1));
 
-  // --- Mobility penalty (hard, not weighted) ---
+  // --- Mobility penalty (scales down as board fills with walls) ---
+  const totalWallSlots = 2 * size * (size - 1);
+  const wallFill = countWalls(board) / totalWallSlots;
+  const penaltyScale = Math.max(0, 1 - wallFill * 1.5);
+
   let mobilityPenalty = 0;
   for (let i = 0; i < aiStones.length; i++) {
     const m = aiMobility.perStone[i];
@@ -112,18 +139,26 @@ export function evaluateBoard(
       mobilityPenalty -= 20;
     }
   }
+  mobilityPenalty *= penaltyScale;
 
-  // --- Wall quality: delta in AI territory from before to after ---
+  // --- Wall quality: considers both AI territory gain and opponent territory gain ---
   let wallQuality = 0;
   if (territoryBefore !== undefined) {
-    const delta = aiTerritory - territoryBefore;
-    wallQuality = delta * 3;
+    const aiDelta = aiTerritory - territoryBefore.ai;
+    const oppDelta = oppTerritory - territoryBefore.opp;
+    wallQuality = (aiDelta - oppDelta) * 3;
   }
   // Penalize if wall reduced own stone mobility (any stone with <=2 moves is bad)
   for (let i = 0; i < aiStones.length; i++) {
     if (aiMobility.perStone[i] <= 2) {
       wallQuality -= 1;
     }
+  }
+
+  // --- Territory preservation: penalize losing own territory from move ---
+  let territoryPreservation = 0;
+  if (territoryBefore !== undefined) {
+    territoryPreservation = aiTerritory - territoryBefore.ai;
   }
 
   // --- Stone spreading: average pairwise Manhattan distance ---
@@ -147,6 +182,7 @@ export function evaluateBoard(
     weights.mobility * mobility +
     weights.wallQuality * wallQuality +
     weights.stoneSpreading * stoneSpreading +
+    weights.territoryPreservation * territoryPreservation +
     mobilityPenalty;
 
   return {
@@ -157,6 +193,7 @@ export function evaluateBoard(
     wallQuality,
     stoneSpreading,
     mobilityPenalty,
+    territoryPreservation,
     total,
   };
 }
