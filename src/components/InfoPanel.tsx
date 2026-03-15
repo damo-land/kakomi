@@ -54,12 +54,20 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
     if (state.phase === 'selecting' || state.phase === 'moving') {
       return <span>Click your selected stone to stay in place</span>;
     }
-    if (!placementHint(state) && state.handicap) {
-      return (
-        <span>
-          <span className={PLAYER_CONFIG[state.handicap.player].text}>{PLAYER_CONFIG[state.handicap.player].name}</span> has a +{state.handicap.points} handicap
-        </span>
-      );
+    if (!placementHint(state)) {
+      const handicappedPlayers = state.players.filter(p => (state.handicaps[p] ?? 0) > 0);
+      if (handicappedPlayers.length > 0) {
+        return (
+          <span>
+            {handicappedPlayers.map((p, i) => (
+              <span key={p}>
+                {i > 0 && ', '}
+                <span className={PLAYER_CONFIG[p].text}>{PLAYER_CONFIG[p].name}</span> +{state.handicaps[p]}
+              </span>
+            ))}
+          </span>
+        );
+      }
     }
     return null;
   })();
@@ -113,15 +121,15 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
               )}
               <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-zinc-400'}`}>
                 {config.name}
-                {state.aiPlayers.includes(player) && (
+                {state.aiConfig[player] !== undefined && (
                   <span className="text-xs text-zinc-600 ml-1.5">AI</span>
                 )}
               </span>
               <span className={`font-mono font-bold text-xl ${config.text}`}>
-                {state.handicap && state.handicap.player === player ? (
+                {(state.handicaps[player] ?? 0) > 0 ? (
                   <>
-                    {score - state.handicap.points}
-                    <span className="text-zinc-500 text-base">+{state.handicap.points}</span>
+                    {score - state.handicaps[player]!}
+                    <span className="text-zinc-500 text-base">+{state.handicaps[player]}</span>
                   </>
                 ) : (
                   score

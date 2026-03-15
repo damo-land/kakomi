@@ -3,7 +3,7 @@ import {
   AIDifficulty,
   GameState,
   GameSnapshot,
-  Handicap,
+  Handicaps,
   Phase,
   PlayerAction,
   PlayerColor,
@@ -33,7 +33,7 @@ type Action =
   | { type: 'RESET' }
   | { type: 'TICK_TIMER' }
   | { type: 'TIMEOUT' }
-  | { type: 'NEW_GAME'; timeLimit: number; boardSize: number; playerCount: number; handicap: Handicap | null; aiPlayers: PlayerColor[]; aiDifficulty: AIDifficulty }
+  | { type: 'NEW_GAME'; timeLimit: number; boardSize: number; players: PlayerColor[]; handicaps: Handicaps; aiConfig: Partial<Record<PlayerColor, AIDifficulty>> }
   | { type: 'AI_MOVE'; action: PlayerAction }
   | { type: 'AI_PLACE'; pos: Pos };
 
@@ -42,8 +42,7 @@ function createSnapshot(state: GameState): GameSnapshot {
     board: cloneBoard(state.board),
     boardSize: state.boardSize,
     players: [...state.players],
-    aiPlayers: [...state.aiPlayers],
-    aiDifficulty: state.aiDifficulty,
+    aiConfig: { ...state.aiConfig },
     phase: state.phase,
     currentPlayer: state.currentPlayer,
     stonesPlaced: state.stonesPlaced,
@@ -59,13 +58,11 @@ const INITIAL_SEEDS: Record<PlayerColor, number> = { R: 42, B: 137, G: 256, Y: 7
 function createInitialState(
   timeLimit: number = TURN_TIME_SECONDS,
   boardSize: number = 7,
-  playerCount: number = 2,
-  handicap: Handicap | null = null,
-  aiPlayers: PlayerColor[] = ['B'],
-  aiDifficulty: AIDifficulty = 'beginner',
+  players: PlayerColor[] = ['R', 'B'],
+  handicaps: Handicaps = {},
+  aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = { B: 'beginner' },
   randomizeIdentities: boolean = false,
 ): GameState {
-  const players = PLAYER_COLORS.slice(0, playerCount);
   const board = createEmptyBoard(boardSize);
   const initial = getInitialPlacements(boardSize, players);
 
@@ -84,7 +81,7 @@ function createInitialState(
   const emptyTerritories: Partial<Record<PlayerColor, Set<string>>> = {};
   const identities: Partial<Record<PlayerColor, UserIdentity>> = {};
   for (const p of players) {
-    emptyScores[p] = (handicap && handicap.player === p) ? handicap.points : 0;
+    emptyScores[p] = handicaps[p] ?? 0;
     emptyTerritories[p] = new Set();
     const seed = randomizeIdentities ? generateSeed() : INITIAL_SEEDS[p];
     identities[p] = { name: generateName(seed), seed };
@@ -94,8 +91,7 @@ function createInitialState(
     board,
     boardSize,
     players,
-    aiPlayers,
-    aiDifficulty,
+    aiConfig,
     phase: 'placing',
     currentPlayer: 'R',
     selectedPiece: null,
@@ -110,7 +106,7 @@ function createInitialState(
     legalWalls: [],
     turnTimeLimit: timeLimit,
     turnTimeRemaining: timeLimit,
-    handicap,
+    handicaps,
     history: [],
     future: [],
     userIdentities: identities,
@@ -121,7 +117,7 @@ function createInitialState(
 
 function updateTerritoryAndScores(state: GameState): void {
   state.territories = getTerritoryMap(state.board, state.players);
-  state.scores = calculateScores(state.territories, state.players, state.handicap);
+  state.scores = calculateScores(state.territories, state.players, state.handicaps);
 
   // Compute neutral locked cells (regions with 0 border colors — walled off, no stones)
   const regions = floodRegions(state.board);
@@ -160,7 +156,7 @@ function advanceTurn(state: GameState): void {
 
   if (checkGameEnd(state.board, state.players)) {
     state.phase = 'finished';
-    state.winner = determineWinner(state.board, state.players, state.handicap);
+    state.winner = determineWinner(state.board, state.players, state.handicaps);
     updateTerritoryAndScores(state);
     return;
   }
@@ -175,7 +171,7 @@ function advanceTurn(state: GameState): void {
 
   if (checked >= state.players.length) {
     state.phase = 'finished';
-    state.winner = determineWinner(state.board, state.players, state.handicap);
+    state.winner = determineWinner(state.board, state.players, state.handicaps);
     updateTerritoryAndScores(state);
     return;
   }
@@ -280,7 +276,7 @@ function reducer(state: GameState, action: Action): GameState {
       if (!activePhases.includes(state.phase)) return state;
       if (state.turnTimeLimit === 0) return state;
       // Pause timer during AI turns
-      if (state.aiPlayers.includes(state.currentPlayer)) return state;
+      if (state.aiConfig[state.currentPlayer] !== undefined) return state;
       if (state.turnTimeRemaining <= 1) {
         return { ...state, turnTimeRemaining: 0 };
       }
@@ -294,7 +290,7 @@ function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'NEW_GAME': {
-      return createInitialState(action.timeLimit, action.boardSize, action.playerCount, action.handicap, action.aiPlayers, action.aiDifficulty, true);
+      return createInitialState(action.timeLimit, action.boardSize, action.players, action.handicaps, action.aiConfig, true);
     }
 
     case 'PLACE_STONE': {
@@ -465,8 +461,7 @@ function reducer(state: GameState, action: Action): GameState {
         board: snapshot.board,
         boardSize: snapshot.boardSize,
         players: snapshot.players,
-        aiPlayers: snapshot.aiPlayers,
-        aiDifficulty: snapshot.aiDifficulty,
+        aiConfig: snapshot.aiConfig,
         phase: snapshot.phase,
         currentPlayer: snapshot.currentPlayer,
         stonesPlaced: snapshot.stonesPlaced,
@@ -505,8 +500,7 @@ function reducer(state: GameState, action: Action): GameState {
         board: snapshot.board,
         boardSize: snapshot.boardSize,
         players: snapshot.players,
-        aiPlayers: snapshot.aiPlayers,
-        aiDifficulty: snapshot.aiDifficulty,
+        aiConfig: snapshot.aiConfig,
         phase: snapshot.phase,
         currentPlayer: snapshot.currentPlayer,
         stonesPlaced: snapshot.stonesPlaced,
@@ -532,7 +526,7 @@ function reducer(state: GameState, action: Action): GameState {
 
     case 'AI_MOVE': {
       if (state.phase !== 'selecting') return state;
-      if (!state.aiPlayers.includes(state.currentPlayer)) return state;
+      if (state.aiConfig[state.currentPlayer] === undefined) return state;
 
       const { from, to, wall } = action.action;
       const player = state.currentPlayer;
@@ -561,7 +555,7 @@ function reducer(state: GameState, action: Action): GameState {
 
     case 'AI_PLACE': {
       if (state.phase !== 'placing') return state;
-      if (!state.aiPlayers.includes(state.currentPlayer)) return state;
+      if (state.aiConfig[state.currentPlayer] === undefined) return state;
 
       const { pos } = action;
       if (state.board[pos.y][pos.x].stone !== null) return state;
@@ -599,7 +593,7 @@ function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'RESET': {
-      return createInitialState(state.turnTimeLimit, state.boardSize, state.players.length, state.handicap, state.aiPlayers, state.aiDifficulty, true);
+      return createInitialState(state.turnTimeLimit, state.boardSize, [...state.players], state.handicaps, { ...state.aiConfig }, true);
     }
 
     default:
@@ -621,8 +615,8 @@ export function useGameStore() {
   const reset = useCallback(() => dispatch({ type: 'RESET' }), []);
   const tickTimer = useCallback(() => dispatch({ type: 'TICK_TIMER' }), []);
   const timeout = useCallback(() => dispatch({ type: 'TIMEOUT' }), []);
-  const newGame = useCallback((timeLimit: number, boardSize: number, playerCount: number, handicap: Handicap | null, aiPlayers: PlayerColor[] = [], aiDifficulty: AIDifficulty = 'beginner') =>
-    dispatch({ type: 'NEW_GAME', timeLimit, boardSize, playerCount, handicap, aiPlayers, aiDifficulty }), []);
+  const newGame = useCallback((timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) =>
+    dispatch({ type: 'NEW_GAME', timeLimit, boardSize, players, handicaps, aiConfig }), []);
   const aiMove = useCallback((action: import('@/lib/types').PlayerAction) =>
     dispatch({ type: 'AI_MOVE', action }), []);
   const aiPlace = useCallback((pos: Pos) =>
