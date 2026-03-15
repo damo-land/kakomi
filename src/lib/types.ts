@@ -102,6 +102,11 @@ export interface PlayerAction {
   wall: WallAction;
 }
 
+export interface UserIdentity {
+  name: string;
+  seed: number;
+}
+
 export interface Handicap {
   player: PlayerColor;
   points: number;
@@ -132,6 +137,8 @@ export interface GameState {
   handicap: Handicap | null;
   history: GameSnapshot[];
   future: GameSnapshot[];
+  userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
+  scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
 }
 
 export interface GameSnapshot {
@@ -144,6 +151,7 @@ export interface GameSnapshot {
   currentPlayer: PlayerColor;
   stonesPlaced: number;
   scores: Partial<Record<PlayerColor, number>>;
+  scoreHistoryLength: number;
 }
 
 export function posKey(p: Pos): string {

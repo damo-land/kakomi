@@ -1,24 +1,35 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { useTimer } from '@/hooks/useTimer';
 import { useAI } from '@/hooks/useAI';
 import { Board } from './Board';
-import { GameInfo } from './GameInfo';
+import { PlayerBar } from './PlayerBar';
+import { ControlBar } from './ControlBar';
 import { RulesPanel } from './RulesPanel';
 import { TimerBar } from './TimerBar';
 import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
-import { GameOverOverlay } from './GameOverOverlay';
+import { GameOverPanel } from './GameOverPanel';
 import { Pos, WallAction, Handicap, PlayerColor, AIDifficulty } from '@/lib/types';
+
+const mqSubscribe = (cb: () => void) => {
+  const mq = window.matchMedia('(min-width: 768px)');
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
+const mqServerSnapshot = () => false;
 
 export function Game() {
   const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
+  const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
 
-  const overlayOpen = rulesOpen || newGameOpen || state.phase === 'finished';
+  const overlayOpen = rulesOpen || newGameOpen;
+  const isFinished = state.phase === 'finished';
 
   const isAITurn = state.aiPlayers.includes(state.currentPlayer);
   const timerPaused = rulesOpen || newGameOpen || isAITurn;
@@ -42,7 +53,6 @@ export function Game() {
   });
 
   const handleCellClick = useCallback((pos: Pos) => {
-    // Block human input during AI turns
     if (isAITurn) return;
     switch (state.phase) {
       case 'placing':
@@ -52,11 +62,9 @@ export function Game() {
         selectPiece(pos);
         break;
       case 'moving': {
-        // If clicking on a different own stone, deselect and reselect
         const clickedStone = state.board[pos.y][pos.x].stone;
         if (clickedStone === state.currentPlayer && !(state.selectedPiece && state.selectedPiece.x === pos.x && state.selectedPiece.y === pos.y)) {
           deselect();
-          // Use setTimeout(0) so the deselect reducer runs first
           setTimeout(() => selectPiece(pos), 0);
           return;
         }
@@ -81,34 +89,43 @@ export function Game() {
     newGame(timeLimit, boardSize, playerCount, handicap, aiPlayers, aiDifficulty);
   }, [newGame]);
 
+  const showSideBySide = isFinished && isWide;
+
   return (
-    <div className="flex flex-col items-center gap-4 py-4 min-h-dvh min-w-0 bg-zinc-800 transition-colors p-4 pb-12">
-      {/* Game content — blurred when overlays are open */}
-      <div className={`flex flex-col items-center gap-4 w-full transition-all duration-300 ${
+    <div className="flex flex-col items-center min-h-dvh min-w-0 bg-zinc-800 transition-colors p-4 pb-12">
+      <TimerBar
+        turnTimeRemaining={state.turnTimeRemaining}
+        turnTimeLimit={state.turnTimeLimit}
+        currentPlayer={state.currentPlayer}
+        phase={state.phase}
+      />
+
+      <div className={`flex ${showSideBySide ? 'flex-row items-start gap-6' : 'flex-col items-center gap-4'} mt-4 ${
         overlayOpen ? 'blur-sm pointer-events-none' : ''
       }`}>
-        <TimerBar
-          turnTimeRemaining={state.turnTimeRemaining}
-          turnTimeLimit={state.turnTimeLimit}
-          currentPlayer={state.currentPlayer}
-          phase={state.phase}
-        />
+        <div className="flex flex-col items-center gap-3">
+          <PlayerBar state={state} isAIThinking={isAIThinking} />
+          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+          {!isFinished && (
+            <ControlBar
+              onUndo={undo}
+              onRedo={redo}
+              onNewGame={handleNewGame}
+              onRules={() => setRulesOpen(true)}
+              canUndo={state.history.length > 0}
+              canRedo={state.future.length > 0}
+            />
+          )}
+        </div>
 
-        <GameInfo state={state} onUndo={undo} onRedo={redo} onNewGame={handleNewGame} isAIThinking={isAIThinking} />
-        <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
-
-        <button
-          onClick={() => setRulesOpen(true)}
-          className="bg-transparent border-0 shadow-none px-2 py-1 text-sm text-zinc-500 hover:underline hover:text-zinc-300 transition-colors cursor-pointer mt-3"
-        >
-          Game rules
-        </button>
+        {isFinished && (
+          <GameOverPanel state={state} onPlayAgain={handleNewGame} />
+        )}
       </div>
 
-      {/* Overlays — outside blur wrapper */}
+      {/* Overlays */}
       <RulesPanel open={rulesOpen} onClose={() => setRulesOpen(false)} />
       <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={handleStartGame} />
-      <GameOverOverlay state={state} onPlayAgain={handleNewGame} />
 
       <LowTimeGlow
         turnTimeRemaining={state.turnTimeRemaining}

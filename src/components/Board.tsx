@@ -34,7 +34,7 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
     : 'transparent';
 
   return (
-    <div className="board-container flex flex-col items-center w-[min(600px,calc(100dvh-280px))] max-w-[calc(100dvw-32px)]">
+    <div className="board-container flex flex-col items-center w-[min(600px,calc(100dvh-180px))] max-w-[calc(100dvw-32px)]">
       <div
         className={`relative w-full p-5 sm:p-7 rounded-2xl shadow-2xl transition-all duration-500 bg-zinc-900 border border-zinc-700/50 ${
           !isFinished ? 'animate-ring-pulse' : ''

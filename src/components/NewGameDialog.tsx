@@ -22,6 +22,9 @@ const DIFFICULTY_OPTIONS: { value: AIDifficulty; label: string; enabled: boolean
   { value: 'expert', label: 'Expert', enabled: false },
 ];
 
+const pillActive = 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20';
+const pillInactive = 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100';
+
 export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [timeLimit, setTimeLimit] = useState(90);
@@ -31,25 +34,17 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const [handicapPlayer, setHandicapPlayer] = useState<PlayerColor>('B');
   const [aiPlayerSet, setAiPlayerSet] = useState<Set<PlayerColor>>(new Set());
   const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty>('beginner');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
-    if (open) {
-      dialog.showModal();
-    } else {
-      dialog.close();
-    }
+    if (open) dialog.showModal();
+    else dialog.close();
   }, [open]);
-
-  const handlePreset = (value: number) => {
-    setTimeLimit(value);
-  };
 
   const activePlayers = PLAYER_COLORS.slice(0, playerCount);
 
-  // Reset handicap player and AI players when player count changes
   const handlePlayerCountChange = (count: number) => {
     setPlayerCount(count);
     const newActive = PLAYER_COLORS.slice(0, count);
@@ -68,11 +63,8 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const toggleAI = (player: PlayerColor) => {
     setAiPlayerSet(prev => {
       const next = new Set(prev);
-      if (next.has(player)) {
-        next.delete(player);
-      } else {
-        next.add(player);
-      }
+      if (next.has(player)) next.delete(player);
+      else next.add(player);
       return next;
     });
   };
@@ -87,8 +79,6 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     onClose();
   };
 
-  const isPresetActive = (value: number) => timeLimit === value;
-
   return (
     <dialog
       ref={dialogRef}
@@ -98,163 +88,163 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       <div className="p-6 flex flex-col gap-5">
         <h2 className="text-xl font-bold tracking-tight">New game</h2>
 
-        {/* Board Size */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-zinc-400">Board size</label>
-          <div className="grid grid-cols-3 gap-2">
-            {VALID_BOARD_SIZES.map(size => (
-              <button
-                key={size}
-                onClick={() => setBoardSize(size)}
-                className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer
-                  ${boardSize === size
-                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
-                    : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100'
-                  }`}
-              >
-                {size}×{size}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Players */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-zinc-400">Players</label>
-          <div className="grid grid-cols-3 gap-2">
-            {VALID_PLAYER_COUNTS.map(count => (
-              <button
-                key={count}
-                onClick={() => handlePlayerCountChange(count)}
-                className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer
-                  ${playerCount === count
-                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
-                    : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100'
-                  }`}
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Human / AI Toggle */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-zinc-400">Player type</label>
-          <div className="flex flex-col gap-1.5">
-            {activePlayers.map(player => {
-              const config = PLAYER_CONFIG[player];
-              const isAI = aiPlayerSet.has(player);
-              return (
+        {/* Quick setup: players + board size */}
+        <div className="flex flex-col gap-3">
+          <div className="flex gap-3 items-center">
+            <span className="text-sm text-zinc-400 w-16 shrink-0">Players</span>
+            <div className="flex gap-2 flex-1">
+              {VALID_PLAYER_COUNTS.map(count => (
                 <button
-                  key={player}
-                  onClick={() => toggleAI(player)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-700 transition-all cursor-pointer text-left"
+                  key={count}
+                  onClick={() => handlePlayerCountChange(count)}
+                  className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
+                    playerCount === count ? pillActive : pillInactive
+                  }`}
                 >
-                  <span className={`inline-block w-4 h-4 rounded-full ${config.bg} shadow-sm ${config.shadow}`} />
-                  <span className="text-sm font-medium text-zinc-200 flex-1">{config.name}</span>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full transition-colors ${
-                    isAI
-                      ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30'
-                      : 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/30'
-                  }`}>
-                    {isAI ? 'AI' : 'Human'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* AI Difficulty */}
-        {hasAnyAI && (
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-zinc-400">AI difficulty</label>
-            <div className="grid grid-cols-3 gap-2">
-              {DIFFICULTY_OPTIONS.map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => opt.enabled && setAiDifficulty(opt.value)}
-                  disabled={!opt.enabled}
-                  className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all
-                    ${!opt.enabled
-                      ? 'bg-zinc-800/50 text-zinc-600 border-zinc-700/50 cursor-not-allowed'
-                      : aiDifficulty === opt.value
-                        ? 'bg-violet-500 text-white border-violet-400 shadow-md shadow-violet-500/20 cursor-pointer'
-                        : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100 cursor-pointer'
-                    }`}
-                >
-                  {opt.label}
-                  {!opt.enabled && <span className="block text-[10px] text-zinc-600 font-normal">coming soon</span>}
+                  {count}
                 </button>
               ))}
             </div>
           </div>
-        )}
-
-        {/* Handicap */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-zinc-400">Handicap</label>
-          <div className="grid grid-cols-5 gap-2">
-            {[0, 2, 4, 6, 8].map(pts => (
-              <button
-                key={pts}
-                onClick={() => setHandicapPoints(pts)}
-                className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer
-                  ${handicapPoints === pts
-                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
-                    : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100'
+          <div className="flex gap-3 items-center">
+            <span className="text-sm text-zinc-400 w-16 shrink-0">Board</span>
+            <div className="flex gap-2 flex-1">
+              {VALID_BOARD_SIZES.map(size => (
+                <button
+                  key={size}
+                  onClick={() => setBoardSize(size)}
+                  className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
+                    boardSize === size ? pillActive : pillInactive
                   }`}
-              >
-                {pts === 0 ? 'None' : `+${pts}`}
-              </button>
-            ))}
+                >
+                  {size}×{size}
+                </button>
+              ))}
+            </div>
           </div>
-          {handicapPoints > 0 && (
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-sm text-zinc-400">For:</span>
-              <div className="flex gap-2">
-                {activePlayers.map(player => {
-                  const config = PLAYER_CONFIG[player];
-                  return (
+        </div>
+
+        {/* Player type toggles */}
+        <div className="flex flex-col gap-1.5">
+          {activePlayers.map(player => {
+            const config = PLAYER_CONFIG[player];
+            const isAI = aiPlayerSet.has(player);
+            return (
+              <button
+                key={player}
+                onClick={() => toggleAI(player)}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-700 transition-all cursor-pointer text-left"
+              >
+                <span className={`inline-block w-4 h-4 rounded-full ${config.bg} shadow-sm ${config.shadow}`} />
+                <span className="text-sm font-medium text-zinc-200 flex-1">{config.name}</span>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                  isAI
+                    ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30'
+                    : 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/30'
+                }`}>
+                  {isAI ? 'AI' : 'Human'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* More options toggle */}
+        <button
+          onClick={() => setMoreOpen(!moreOpen)}
+          className="flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer self-start"
+        >
+          <span className={`transition-transform duration-200 ${moreOpen ? 'rotate-90' : ''}`}>▶</span>
+          More options
+        </button>
+
+        {moreOpen && (
+          <div className="flex flex-col gap-4 animate-fade-in">
+            {/* AI Difficulty */}
+            {hasAnyAI && (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-zinc-400">AI difficulty</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {DIFFICULTY_OPTIONS.map(opt => (
                     <button
-                      key={player}
-                      onClick={() => setHandicapPlayer(player)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-all cursor-pointer
-                        ${handicapPlayer === player
-                          ? 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
-                          : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100'
+                      key={opt.value}
+                      onClick={() => opt.enabled && setAiDifficulty(opt.value)}
+                      disabled={!opt.enabled}
+                      className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all
+                        ${!opt.enabled
+                          ? 'bg-zinc-800/50 text-zinc-600 border-zinc-700/50 cursor-not-allowed'
+                          : aiDifficulty === opt.value
+                            ? 'bg-violet-500 text-white border-violet-400 shadow-md shadow-violet-500/20 cursor-pointer'
+                            : `${pillInactive} cursor-pointer`
                         }`}
                     >
-                      <span className={`inline-block w-3.5 h-3.5 rounded-full ${config.bg}`} />
-                      {config.name}
+                      {opt.label}
+                      {!opt.enabled && <span className="block text-[10px] text-zinc-600 font-normal">coming soon</span>}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Handicap */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-zinc-400">Handicap</label>
+              <div className="grid grid-cols-5 gap-2">
+                {[0, 2, 4, 6, 8].map(pts => (
+                  <button
+                    key={pts}
+                    onClick={() => setHandicapPoints(pts)}
+                    className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
+                      handicapPoints === pts ? pillActive : pillInactive
+                    }`}
+                  >
+                    {pts === 0 ? 'None' : `+${pts}`}
+                  </button>
+                ))}
+              </div>
+              {handicapPoints > 0 && (
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-sm text-zinc-400">For:</span>
+                  <div className="flex gap-2">
+                    {activePlayers.map(player => {
+                      const config = PLAYER_CONFIG[player];
+                      return (
+                        <button
+                          key={player}
+                          onClick={() => setHandicapPlayer(player)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
+                            handicapPlayer === player ? pillActive : pillInactive
+                          }`}
+                        >
+                          <span className={`inline-block w-3.5 h-3.5 rounded-full ${config.bg}`} />
+                          {config.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Turn Timer */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-zinc-400">Time per move</label>
+              <div className="grid grid-cols-4 gap-2">
+                {TIME_PRESETS.map(p => (
+                  <button
+                    key={p.value}
+                    onClick={() => setTimeLimit(p.value)}
+                    className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
+                      timeLimit === p.value ? pillActive : pillInactive
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Turn Timer */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-zinc-400">Time per move</label>
-          <div className="grid grid-cols-4 gap-2">
-            {TIME_PRESETS.map(p => (
-              <button
-                key={p.value}
-                onClick={() => handlePreset(p.value)}
-                className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer
-                  ${isPresetActive(p.value)
-                    ? 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
-                    : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100'
-                  }`}
-              >
-                {p.label}
-              </button>
-            ))}
           </div>
-        </div>
+        )}
 
         <div className="flex gap-3 justify-end mt-2">
           <button

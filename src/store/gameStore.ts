@@ -8,10 +8,12 @@ import {
   PlayerAction,
   PlayerColor,
   Pos,
+  UserIdentity,
   WallAction,
   PLAYER_COLORS,
   TURN_TIME_SECONDS,
 } from '@/lib/types';
+import { generateName, generateSeed } from '@/utils/names';
 import { createEmptyBoard, cloneBoard, getInitialPlacements, getPlacementConfig, placingOrder, getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
 import { getLegalWallActions, placeWall } from '@/utils/wall';
@@ -45,6 +47,7 @@ function createSnapshot(state: GameState): GameSnapshot {
     currentPlayer: state.currentPlayer,
     stonesPlaced: state.stonesPlaced,
     scores: { ...state.scores },
+    scoreHistoryLength: state.scoreHistory.length,
   };
 }
 
@@ -73,9 +76,12 @@ function createInitialState(
 
   const emptyScores: Partial<Record<PlayerColor, number>> = {};
   const emptyTerritories: Partial<Record<PlayerColor, Set<string>>> = {};
+  const identities: Partial<Record<PlayerColor, UserIdentity>> = {};
   for (const p of players) {
     emptyScores[p] = (handicap && handicap.player === p) ? handicap.points : 0;
     emptyTerritories[p] = new Set();
+    const seed = generateSeed();
+    identities[p] = { name: generateName(seed), seed };
   }
 
   return {
@@ -101,6 +107,8 @@ function createInitialState(
     handicap,
     history: [],
     future: [],
+    userIdentities: identities,
+    scoreHistory: [{ ...emptyScores }],
   };
 }
 
@@ -131,6 +139,9 @@ function advanceTurn(state: GameState): void {
   state.legalMoves = [];
   state.legalWalls = [];
   state.turnTimeRemaining = state.turnTimeLimit;
+
+  // Record score snapshot for history chart
+  state.scoreHistory = [...state.scoreHistory, { ...state.scores }];
 
   if (checkGameEnd(state.board, state.players)) {
     state.phase = 'finished';
@@ -454,8 +465,9 @@ function reducer(state: GameState, action: Action): GameState {
         future: [...state.future, createSnapshot(state)],
         winner: null,
         territories: emptyTerritories,
-    neutralLocked: new Set<string>(),
+        neutralLocked: new Set<string>(),
         turnTimeRemaining: state.turnTimeLimit,
+        scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
@@ -492,8 +504,9 @@ function reducer(state: GameState, action: Action): GameState {
         future: newFuture,
         winner: null,
         territories: emptyTerritories,
-    neutralLocked: new Set<string>(),
+        neutralLocked: new Set<string>(),
         turnTimeRemaining: state.turnTimeLimit,
+        scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
