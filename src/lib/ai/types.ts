@@ -44,7 +44,7 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
     },
   },
   advanced: {
-    timeLimitMs: 2500,
+    timeLimitMs: 3000,
     pruneWidth: 8,
     noisePercent: 0,
     topNRandomSelection: 1,
