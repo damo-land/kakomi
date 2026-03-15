@@ -1,4 +1,4 @@
-import { Cell, Pos, PlayerColor, Handicap, posKey } from '@/lib/types';
+import { Cell, Pos, PlayerColor, Handicaps, posKey } from '@/lib/types';
 import { isWallBetween } from './wall';
 
 interface Region {
@@ -123,10 +123,10 @@ export function getResolvedCells(board: Cell[][]): Set<string> {
   return resolved;
 }
 
-export function calculateScores(territories: Partial<Record<PlayerColor, Set<string>>>, players: PlayerColor[], handicap?: Handicap | null): Partial<Record<PlayerColor, number>> {
+export function calculateScores(territories: Partial<Record<PlayerColor, Set<string>>>, players: PlayerColor[], handicaps: Handicaps = {}): Partial<Record<PlayerColor, number>> {
   const scores: Partial<Record<PlayerColor, number>> = {};
   for (const p of players) {
-    scores[p] = (territories[p]?.size ?? 0) + (handicap && handicap.player === p ? handicap.points : 0);
+    scores[p] = (territories[p]?.size ?? 0) + (handicaps[p] ?? 0);
   }
   return scores;
 }

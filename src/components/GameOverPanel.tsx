@@ -92,10 +92,10 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
                   {config.name}
                 </span>
                 <span className={`font-mono font-bold text-sm ${config.text}`}>
-                  {state.handicap && state.handicap.player === player ? (
+                  {(state.handicaps[player] ?? 0) > 0 ? (
                     <>
-                      {score - state.handicap.points}
-                      <span className="text-zinc-500 text-xs">+{state.handicap.points}</span>
+                      {score - state.handicaps[player]!}
+                      <span className="text-zinc-500 text-xs">+{state.handicaps[player]}</span>
                     </>
                   ) : (
                     score

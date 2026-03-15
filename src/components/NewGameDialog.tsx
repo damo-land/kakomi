@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useEffect, useState } from 'react';
-import { ChevronRight } from 'react-feather';
-import { VALID_BOARD_SIZES, VALID_PLAYER_COUNTS, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicap, AIDifficulty } from '@/lib/types';
+import { Plus, X } from 'react-feather';
+import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
 
 interface NewGameDialogProps {
   open: boolean;
   onClose: () => void;
-  onStart: (timeLimit: number, boardSize: number, playerCount: number, handicap: Handicap | null, aiPlayers: PlayerColor[], aiDifficulty: AIDifficulty) => void;
+  onStart: (timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => void;
 }
 
 const TIME_PRESETS = [
@@ -17,25 +17,76 @@ const TIME_PRESETS = [
   { label: '\u221E', value: 0 },
 ];
 
-const DIFFICULTY_OPTIONS: { value: AIDifficulty; label: string; enabled: boolean }[] = [
-  { value: 'beginner', label: 'Beginner', enabled: true },
-  { value: 'advanced', label: 'Advanced', enabled: true },
-  { value: 'expert', label: 'Expert', enabled: false },
+const PLAYER_TYPE_OPTIONS: { value: PlayerType; label: string; enabled: boolean }[] = [
+  { value: 'human', label: 'Human', enabled: true },
+  { value: 'beginner', label: 'AI — beginner', enabled: true },
+  { value: 'advanced', label: 'AI — advanced', enabled: true },
+  { value: 'expert', label: 'AI — expert', enabled: false },
 ];
 
-const pillActive = 'bg-indigo-500 text-white border-indigo-400 shadow-md shadow-indigo-500/20';
-const pillInactive = 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700 hover:text-zinc-100';
+const HANDICAP_OPTIONS = [0, 2, 4, 6, 8];
+
+function SegmentedControl<T extends string | number>({ options, value, onChange }: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  const selectedIndex = options.findIndex(o => o.value === value);
+
+  return (
+    <div className="relative flex bg-zinc-800 rounded-lg p-1">
+      {/* Sliding pill */}
+      <div
+        className="absolute top-1 bottom-1 rounded-md bg-indigo-500 shadow-md shadow-indigo-500/20 transition-all duration-200 ease-out"
+        style={{
+          width: `calc(${100 / options.length}% - 0px)`,
+          left: `calc(${(selectedIndex * 100) / options.length}% + 0px)`,
+        }}
+      />
+      {options.map(opt => (
+        <button
+          key={String(opt.value)}
+          onClick={() => onChange(opt.value)}
+          className={`relative z-10 flex-1 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+            opt.value === value ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function typeSelectClass(type: PlayerType): string {
+  const base = 'appearance-none rounded-lg px-3 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full';
+  if (type === 'human') {
+    return `${base} bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-600`;
+  }
+  return `${base} bg-violet-500/20 text-violet-300 border-violet-500/30 hover:border-violet-500/50`;
+}
+
+function handicapSelectClass(points: number): string {
+  const base = 'appearance-none rounded-lg px-2 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full text-center';
+  if (points === 0) {
+    return `${base} bg-transparent text-zinc-600 border-zinc-700/30 hover:border-zinc-600`;
+  }
+  return `${base} bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-600`;
+}
+
+const chevron = (
+  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-zinc-500">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  </div>
+);
 
 export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [timeLimit, setTimeLimit] = useState(90);
   const [boardSize, setBoardSize] = useState<number>(7);
-  const [playerCount, setPlayerCount] = useState<number>(2);
-  const [handicapPoints, setHandicapPoints] = useState(0);
-  const [handicapPlayer, setHandicapPlayer] = useState<PlayerColor>('B');
-  const [aiPlayerSet, setAiPlayerSet] = useState<Set<PlayerColor>>(new Set());
-  const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty>('beginner');
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [players, setPlayers] = useState<PlayerColor[]>(['R', 'B']);
+  const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'beginner' });
+  const [handicaps, setHandicaps] = useState<Handicaps>({});
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -44,39 +95,54 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     else dialog.close();
   }, [open]);
 
-  const activePlayers = PLAYER_COLORS.slice(0, playerCount);
+  const canAddPlayer = players.length < 4;
+  const canRemovePlayer = players.length > 2;
 
-  const handlePlayerCountChange = (count: number) => {
-    setPlayerCount(count);
-    const newActive = PLAYER_COLORS.slice(0, count);
-    if (!newActive.includes(handicapPlayer)) {
-      setHandicapPlayer(newActive[1] ?? newActive[0]);
-    }
-    setAiPlayerSet(prev => {
-      const next = new Set<PlayerColor>();
-      for (const p of prev) {
-        if (newActive.includes(p)) next.add(p);
-      }
+  const addPlayer = () => {
+    if (!canAddPlayer) return;
+    const next = PLAYER_COLORS.find(c => !players.includes(c));
+    if (!next) return;
+    setPlayers([...players, next]);
+    setPlayerTypes(prev => ({ ...prev, [next]: 'human' }));
+  };
+
+  const removePlayer = (player: PlayerColor) => {
+    if (!canRemovePlayer) return;
+    setPlayers(prev => prev.filter(p => p !== player));
+    setPlayerTypes(prev => {
+      const next = { ...prev };
+      delete next[player];
+      return next;
+    });
+    setHandicaps(prev => {
+      const next = { ...prev };
+      delete next[player];
       return next;
     });
   };
 
-  const toggleAI = (player: PlayerColor) => {
-    setAiPlayerSet(prev => {
-      const next = new Set(prev);
-      if (next.has(player)) next.delete(player);
-      else next.add(player);
+  const setPlayerType = (player: PlayerColor, type: PlayerType) => {
+    setPlayerTypes(prev => ({ ...prev, [player]: type }));
+  };
+
+  const setHandicap = (player: PlayerColor, points: number) => {
+    setHandicaps(prev => {
+      const next = { ...prev };
+      if (points === 0) delete next[player];
+      else next[player] = points;
       return next;
     });
   };
-
-  const hasAnyAI = aiPlayerSet.size > 0;
 
   const handleStart = () => {
-    const handicap: Handicap | null = handicapPoints > 0
-      ? { player: handicapPlayer, points: handicapPoints }
-      : null;
-    onStart(timeLimit, boardSize, playerCount, handicap, Array.from(aiPlayerSet), aiDifficulty);
+    const aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = {};
+    for (const p of players) {
+      const type = playerTypes[p] ?? 'human';
+      if (type !== 'human') {
+        aiConfig[p] = type;
+      }
+    }
+    onStart(timeLimit, boardSize, players, handicaps, aiConfig);
     onClose();
   };
 
@@ -84,173 +150,119 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      className="m-auto rounded-2xl p-0 shadow-2xl border border-zinc-700 bg-zinc-900 text-zinc-100 max-w-sm w-full animate-dialog-in"
+      className="m-auto rounded-2xl p-0 shadow-2xl bg-zinc-900 text-zinc-100 max-w-lg w-full animate-dialog-in border-none outline-none"
     >
-      <div className="p-6 flex flex-col gap-5">
+      <div className="p-7 flex flex-col gap-7">
         <h2 className="text-xl font-bold tracking-tight">New game</h2>
 
-        {/* Quick setup: players + board size */}
-        <div className="flex flex-col gap-3">
-          <div className="flex gap-3 items-center">
-            <span className="text-sm text-zinc-400 w-16 shrink-0">Players</span>
-            <div className="flex gap-2 flex-1">
-              {VALID_PLAYER_COUNTS.map(count => (
-                <button
-                  key={count}
-                  onClick={() => handlePlayerCountChange(count)}
-                  className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-                    playerCount === count ? pillActive : pillInactive
-                  }`}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-3 items-center">
-            <span className="text-sm text-zinc-400 w-16 shrink-0">Board</span>
-            <div className="flex gap-2 flex-1">
-              {VALID_BOARD_SIZES.map(size => (
-                <button
-                  key={size}
-                  onClick={() => setBoardSize(size)}
-                  className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-                    boardSize === size ? pillActive : pillInactive
-                  }`}
-                >
-                  {size}×{size}
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* Board size */}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm text-zinc-400">Board</span>
+          <SegmentedControl
+            options={VALID_BOARD_SIZES.map(s => ({ value: s, label: `${s}×${s}` }))}
+            value={boardSize}
+            onChange={setBoardSize}
+          />
         </div>
 
-        {/* Player type toggles */}
-        <div className="flex flex-col gap-1.5">
-          {activePlayers.map(player => {
-            const config = PLAYER_CONFIG[player];
-            const isAI = aiPlayerSet.has(player);
-            return (
-              <button
-                key={player}
-                onClick={() => toggleAI(player)}
-                className="flex items-center gap-3 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-700 transition-all cursor-pointer text-left"
-              >
-                <span className={`inline-block w-4 h-4 rounded-full ${config.bg} shadow-sm ${config.shadow}`} />
-                <span className="text-sm font-medium text-zinc-200 flex-1">{config.name}</span>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full transition-colors ${
-                  isAI
-                    ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30'
-                    : 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/30'
-                }`}>
-                  {isAI ? 'AI' : 'Human'}
-                </span>
-              </button>
-            );
-          })}
+        {/* Time per move */}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm text-zinc-400">Time per move</span>
+          <SegmentedControl
+            options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
+            value={timeLimit}
+            onChange={setTimeLimit}
+          />
         </div>
 
-        {/* More options toggle */}
-        <button
-          onClick={() => setMoreOpen(!moreOpen)}
-          className="flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer self-start"
-        >
-          <ChevronRight size={14} className={`transition-transform duration-200 ${moreOpen ? 'rotate-90' : ''}`} />
-          More options
-        </button>
+        {/* Player list */}
+        <div className="flex flex-col gap-2">
+          <table className="w-full border-separate border-spacing-y-1">
+            <thead>
+              <tr>
+                <th className="text-sm font-normal text-zinc-400 text-left pl-1 pb-1">Players</th>
+                <th className="text-xs font-normal text-zinc-500 text-left pl-2 pb-1">Type</th>
+                <th className="text-xs font-normal text-zinc-500 text-center pb-1 w-20">Handicap</th>
+                <th className="w-[30px]" />
+              </tr>
+            </thead>
+            <tbody>
+              {players.map((player, index) => {
+                const config = PLAYER_CONFIG[player];
+                const type = playerTypes[player] ?? 'human';
+                const handicap = handicaps[player] ?? 0;
 
-        {moreOpen && (
-          <div className="flex flex-col gap-4 animate-fade-in">
-            {/* AI Difficulty */}
-            {hasAnyAI && (
-              <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-zinc-400">AI difficulty</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {DIFFICULTY_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => opt.enabled && setAiDifficulty(opt.value)}
-                      disabled={!opt.enabled}
-                      className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all
-                        ${!opt.enabled
-                          ? 'bg-zinc-800/50 text-zinc-600 border-zinc-700/50 cursor-not-allowed'
-                          : aiDifficulty === opt.value
-                            ? 'bg-violet-500 text-white border-violet-400 shadow-md shadow-violet-500/20 cursor-pointer'
-                            : `${pillInactive} cursor-pointer`
-                        }`}
-                    >
-                      {opt.label}
-                      {!opt.enabled && <span className="block text-[10px] text-zinc-600 font-normal">coming soon</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Handicap */}
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium text-zinc-400">Handicap</label>
-              <div className="grid grid-cols-5 gap-2">
-                {[0, 2, 4, 6, 8].map(pts => (
-                  <button
-                    key={pts}
-                    onClick={() => setHandicapPoints(pts)}
-                    className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-                      handicapPoints === pts ? pillActive : pillInactive
-                    }`}
-                  >
-                    {pts === 0 ? 'None' : `+${pts}`}
-                  </button>
-                ))}
-              </div>
-              {handicapPoints > 0 && (
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-sm text-zinc-400">For:</span>
-                  <div className="flex gap-2">
-                    {activePlayers.map(player => {
-                      const config = PLAYER_CONFIG[player];
-                      return (
-                        <button
-                          key={player}
-                          onClick={() => setHandicapPlayer(player)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-                            handicapPlayer === player ? pillActive : pillInactive
-                          }`}
+                return (
+                  <tr key={player} className="group">
+                    <td className="rounded-l-lg bg-zinc-800/50 py-2.5 pl-3 pr-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
+                        <span className="text-sm font-medium text-zinc-200">{config.name}</span>
+                      </div>
+                    </td>
+                    <td className="bg-zinc-800/50 py-2.5 px-2">
+                      <div className="relative">
+                        <select
+                          value={type}
+                          onChange={e => setPlayerType(player, e.target.value as PlayerType)}
+                          className={typeSelectClass(type)}
                         >
-                          <span className={`inline-block w-3.5 h-3.5 rounded-full ${config.bg}`} />
-                          {config.name}
+                          {PLAYER_TYPE_OPTIONS.map(opt => (
+                            <option key={opt.value} value={opt.value} disabled={!opt.enabled}>
+                              {opt.label}{!opt.enabled ? ' (soon)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {chevron}
+                      </div>
+                    </td>
+                    <td className="bg-zinc-800/50 py-2.5 px-2 w-20">
+                      <div className="relative">
+                        <select
+                          value={handicap}
+                          onChange={e => setHandicap(player, Number(e.target.value))}
+                          className={handicapSelectClass(handicap)}
+                        >
+                          {HANDICAP_OPTIONS.map(pts => (
+                            <option key={pts} value={pts}>
+                              {pts === 0 ? '—' : `+${pts}`}
+                            </option>
+                          ))}
+                        </select>
+                        {chevron}
+                      </div>
+                    </td>
+                    <td className="rounded-r-lg bg-zinc-800/50 py-2.5 pr-2 w-[30px]">
+                      {index >= 2 ? (
+                        <button
+                          onClick={() => removePlayer(player)}
+                          className="p-1 rounded-md text-zinc-600 hover:text-zinc-300 hover:bg-zinc-700 transition-colors cursor-pointer"
+                        >
+                          <X size={14} />
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
 
-            {/* Turn Timer */}
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium text-zinc-400">Time per move</label>
-              <div className="grid grid-cols-4 gap-2">
-                {TIME_PRESETS.map(p => (
-                  <button
-                    key={p.value}
-                    onClick={() => setTimeLimit(p.value)}
-                    className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-                      timeLimit === p.value ? pillActive : pillInactive
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+          {canAddPlayer && (
+            <button
+              onClick={addPlayer}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-zinc-700/50 text-sm text-zinc-500 hover:text-zinc-300 hover:border-zinc-500 transition-colors cursor-pointer"
+            >
+              <Plus size={14} /> Add player
+            </button>
+          )}
+        </div>
 
-        <div className="flex gap-3 justify-end mt-2">
+        {/* Actions */}
+        <div className="flex gap-3 justify-end mt-1">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium border border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors cursor-pointer"
           >
             Cancel
           </button>

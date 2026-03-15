@@ -107,19 +107,17 @@ export interface UserIdentity {
   seed: number;
 }
 
-export interface Handicap {
-  player: PlayerColor;
-  points: number;
-}
+export type Handicaps = Partial<Record<PlayerColor, number>>;
 
 export type AIDifficulty = 'beginner' | 'advanced' | 'expert';
+
+export type PlayerType = 'human' | AIDifficulty;
 
 export interface GameState {
   board: Cell[][];
   boardSize: number;
   players: PlayerColor[];
-  aiPlayers: PlayerColor[];
-  aiDifficulty: AIDifficulty;
+  aiConfig: Partial<Record<PlayerColor, AIDifficulty>>;
   phase: Phase;
   currentPlayer: PlayerColor;
   selectedPiece: Pos | null;
@@ -134,7 +132,7 @@ export interface GameState {
   legalWalls: WallAction[];
   turnTimeLimit: number;
   turnTimeRemaining: number;
-  handicap: Handicap | null;
+  handicaps: Handicaps;
   history: GameSnapshot[];
   future: GameSnapshot[];
   userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
@@ -146,8 +144,7 @@ export interface GameSnapshot {
   board: Cell[][];
   boardSize: number;
   players: PlayerColor[];
-  aiPlayers: PlayerColor[];
-  aiDifficulty: AIDifficulty;
+  aiConfig: Partial<Record<PlayerColor, AIDifficulty>>;
   phase: Phase;
   currentPlayer: PlayerColor;
   stonesPlaced: number;

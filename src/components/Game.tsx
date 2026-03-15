@@ -12,7 +12,7 @@ import { TimerBar } from './TimerBar';
 import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
-import { Pos, WallAction, Handicap, PlayerColor, AIDifficulty } from '@/lib/types';
+import { Pos, WallAction, Handicaps, PlayerColor, AIDifficulty } from '@/lib/types';
 
 const mqSubscribe = (cb: () => void) => {
   const mq = window.matchMedia('(min-width: 768px)');
@@ -33,7 +33,7 @@ export function Game() {
   const overlayOpen = rulesOpen || newGameOpen;
   const isFinished = state.phase === 'finished';
 
-  const isAITurn = state.aiPlayers.includes(state.currentPlayer);
+  const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
   const timerPaused = rulesOpen || newGameOpen || isAITurn;
 
   useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, timeout, timerPaused);
@@ -48,8 +48,6 @@ export function Game() {
 
   const { isAIThinking } = useAI({
     state,
-    aiPlayers: state.aiPlayers,
-    aiDifficulty: state.aiDifficulty,
     onAIMove: handleAIMove,
     onAIPlace: handleAIPlace,
   });
@@ -87,8 +85,8 @@ export function Game() {
     setNewGameOpen(true);
   }, []);
 
-  const handleStartGame = useCallback((timeLimit: number, boardSize: number, playerCount: number, handicap: Handicap | null, aiPlayers: PlayerColor[], aiDifficulty: AIDifficulty) => {
-    newGame(timeLimit, boardSize, playerCount, handicap, aiPlayers, aiDifficulty);
+  const handleStartGame = useCallback((timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => {
+    newGame(timeLimit, boardSize, players, handicaps, aiConfig);
   }, [newGame]);
 
   return (

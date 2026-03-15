@@ -1,4 +1,4 @@
-import { Cell, PlayerColor, Handicap, posKey } from '@/lib/types';
+import { Cell, PlayerColor, Handicaps, posKey } from '@/lib/types';
 import { getPlayerStones } from './board';
 import { getLegalMoves } from './move';
 import { getLegalWallActions } from './wall';
@@ -54,9 +54,9 @@ export function checkGameEnd(board: Cell[][], players: PlayerColor[]): boolean {
   return true;
 }
 
-export function determineWinner(board: Cell[][], players: PlayerColor[], handicap?: Handicap | null): PlayerColor | 'draw' {
+export function determineWinner(board: Cell[][], players: PlayerColor[], handicaps: Handicaps = {}): PlayerColor | 'draw' {
   const territories = getTerritoryMap(board, players);
-  const scores = calculateScores(territories, players, handicap);
+  const scores = calculateScores(territories, players, handicaps);
 
   let maxScore = -1;
   let leaders: PlayerColor[] = [];

@@ -1,19 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { GameState, PlayerColor } from '@/lib/types';
-import { computeAIMove, computeAIPlacement, AIDifficulty } from '@/lib/ai';
+import { AIDifficulty, GameState, PlayerColor } from '@/lib/types';
+import { computeAIMove, computeAIPlacement } from '@/lib/ai';
 
 interface UseAIOptions {
   state: GameState;
-  aiPlayers: PlayerColor[];
-  aiDifficulty: AIDifficulty;
   onAIMove: (action: ReturnType<typeof computeAIMove>) => void;
   onAIPlace: (pos: ReturnType<typeof computeAIPlacement>) => void;
 }
 
-export function useAI({ state, aiPlayers, aiDifficulty, onAIMove, onAIPlace }: UseAIOptions) {
+export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
   const pendingRef = useRef(false);
 
-  const isAITurn = aiPlayers.includes(state.currentPlayer);
+  const aiDifficulty = state.aiConfig[state.currentPlayer] as AIDifficulty | undefined;
+  const isAITurn = aiDifficulty !== undefined;
 
   useEffect(() => {
     if (!isAITurn) {
@@ -32,7 +31,7 @@ export function useAI({ state, aiPlayers, aiDifficulty, onAIMove, onAIPlace }: U
           state.board,
           state.currentPlayer,
           state.players,
-          aiDifficulty,
+          aiDifficulty!,
         );
         onAIMove(action);
         pendingRef.current = false;
