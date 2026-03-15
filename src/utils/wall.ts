@@ -20,6 +20,18 @@ export function isWallBetween(board: Cell[][], from: Pos, to: Pos): boolean {
   return false;
 }
 
+export function getWallOwner(board: Cell[][], from: Pos, to: Pos): PlayerColor | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+
+  if (dx === 1) return board[to.y][to.x].wallLeft;
+  if (dx === -1) return board[from.y][from.x].wallLeft;
+  if (dy === 1) return board[to.y][to.x].wallTop;
+  if (dy === -1) return board[from.y][from.x].wallTop;
+
+  return null;
+}
+
 export function placeWall(board: Cell[][], action: WallAction, player: PlayerColor): void {
   const { pos, side } = action;
   const size = board.length;

@@ -19,7 +19,7 @@ import { getLegalMoves } from '@/utils/move';
 import { getLegalWallActions, placeWall } from '@/utils/wall';
 import { getTerritoryMap, calculateScores, floodRegions } from '@/utils/territory';
 import { checkGameEnd, determineWinner, playerHasActions } from '@/utils/game';
-import { computeInfluenceMap, countInfluence } from '@/lib/ai/influence';
+import { analyzeRegions, computePlayerRegionalValue } from '@/lib/ai/influence';
 
 type Action =
   | { type: 'PLACE_STONE'; pos: Pos }
@@ -146,11 +146,11 @@ function advanceTurn(state: GameState): void {
   // Record score snapshot for history chart
   state.scoreHistory = [...state.scoreHistory, { ...state.scores }];
 
-  // Record influence-based territory estimate for chart
-  const influenceMap = computeInfluenceMap(state.board, state.players);
+  // Record regional-control-based territory estimate for chart
+  const regionAnalyses = analyzeRegions(state.board, state.players);
   const influenceSnapshot: Partial<Record<PlayerColor, number>> = {};
   for (const p of state.players) {
-    influenceSnapshot[p] = countInfluence(influenceMap, p);
+    influenceSnapshot[p] = Math.round(computePlayerRegionalValue(regionAnalyses, p));
   }
   state.influenceHistory = [...state.influenceHistory, influenceSnapshot];
 

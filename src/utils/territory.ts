@@ -1,7 +1,7 @@
 import { Cell, Pos, PlayerColor, Handicaps, posKey } from '@/lib/types';
 import { isWallBetween } from './wall';
 
-interface Region {
+export interface Region {
   cells: Set<string>;
   borderColors: Set<PlayerColor>;
 }
@@ -60,12 +60,14 @@ export function floodRegions(board: Cell[][]): Region[] {
   return regions;
 }
 
-export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partial<Record<PlayerColor, Set<string>>> {
+export function getTerritoryMapFromRegions(
+  regions: Region[],
+  board: Cell[][],
+  players: PlayerColor[],
+): Partial<Record<PlayerColor, Set<string>>> {
   const size = board.length;
-  const regions = floodRegions(board);
   const result: Partial<Record<PlayerColor, Set<string>>> = Object.fromEntries(players.map(p => [p, new Set<string>()]));
 
-  // Count closed empty regions
   for (const region of regions) {
     if (region.borderColors.size === 1) {
       const owner = [...region.borderColors][0];
@@ -77,7 +79,6 @@ export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partia
     }
   }
 
-  // Count stone cells as part of their owner's territory
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const stone = board[y][x].stone;
@@ -88,6 +89,11 @@ export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partia
   }
 
   return result;
+}
+
+export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partial<Record<PlayerColor, Set<string>>> {
+  const regions = floodRegions(board);
+  return getTerritoryMapFromRegions(regions, board, players);
 }
 
 /**
