@@ -1,8 +1,8 @@
 import { Cell, PlayerColor, Pos } from '@/lib/types';
 import { getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
-import { getTerritoryMap } from '@/utils/territory';
-import { computeInfluenceMap, countInfluence } from './influence';
+import { floodRegions, getTerritoryMapFromRegions } from '@/utils/territory';
+import { analyzeRegions, computePlayerRegionalValue } from './influence';
 import { EvalWeights } from './types';
 
 /**
@@ -32,7 +32,8 @@ function getMobilityStats(board: Cell[][], stones: Pos[]) {
 
 export interface EvalResult {
   territory: number;
-  potentialTerritory: number;
+  regionalControl: number;
+  enclosureBonus: number;
   mobility: number;
   wallQuality: number;
   stoneSpreading: number;
@@ -54,8 +55,12 @@ export function evaluateBoard(
   const opponents = players.filter(p => p !== aiPlayer);
   const aiStones = getPlayerStones(board, aiPlayer);
 
+  // --- Share floodRegions call for territory and regional control ---
+  const regions = floodRegions(board);
+  const territories = getTerritoryMapFromRegions(regions, board, players);
+  const regionAnalyses = analyzeRegions(board, players, regions);
+
   // --- Territory (relative) ---
-  const territories = getTerritoryMap(board, players);
   const aiTerritory = territories[aiPlayer]?.size ?? 0;
   let oppTerritory = 0;
   for (const opp of opponents) {
@@ -63,14 +68,20 @@ export function evaluateBoard(
   }
   const territory = aiTerritory - oppTerritory;
 
-  // --- Potential territory / influence (relative) ---
-  const influenceMap = computeInfluenceMap(board, players);
-  const aiInfluence = countInfluence(influenceMap, aiPlayer);
-  let oppInfluence = 0;
-  for (const opp of opponents) {
-    oppInfluence += countInfluence(influenceMap, opp);
+  // --- Regional control (replaces Voronoi influence) ---
+  const aiRegional = computePlayerRegionalValue(regionAnalyses, aiPlayer);
+  let oppRegional = 0;
+  for (const opp of opponents) oppRegional += computePlayerRegionalValue(regionAnalyses, opp);
+  const regionalControl = aiRegional - (oppRegional / Math.max(opponents.length, 1));
+
+  // --- Enclosure bonus: reward near-complete enclosures ---
+  let enclosureBonus = 0;
+  for (const analysis of regionAnalyses) {
+    const aiControl = analysis.controlScores.get(aiPlayer) ?? 0;
+    if (aiControl > 0.49 && analysis.cells.size >= 3) { // 0.49 = 0.7^2 after quadratic
+      enclosureBonus += analysis.cells.size * (aiControl - 0.49) * 3;
+    }
   }
-  const potentialTerritory = aiInfluence - (oppInfluence / Math.max(opponents.length, 1));
 
   // --- Mobility (relative) ---
   const aiMobility = getMobilityStats(board, aiStones);
@@ -106,10 +117,7 @@ export function evaluateBoard(
   let wallQuality = 0;
   if (territoryBefore !== undefined) {
     const delta = aiTerritory - territoryBefore;
-    // Positive delta means the wall created/expanded territory
     wallQuality = delta * 3;
-    // Also reward if opponent territory decreased (opponent had territory before
-    // that is no longer counted — though this is rare from a single wall)
   }
   // Penalize if wall reduced own stone mobility (any stone with <=2 moves is bad)
   for (let i = 0; i < aiStones.length; i++) {
@@ -134,7 +142,8 @@ export function evaluateBoard(
 
   const total =
     weights.territory * territory +
-    weights.potentialTerritory * potentialTerritory +
+    weights.regionalControl * regionalControl +
+    weights.enclosureBonus * enclosureBonus +
     weights.mobility * mobility +
     weights.wallQuality * wallQuality +
     weights.stoneSpreading * stoneSpreading +
@@ -142,7 +151,8 @@ export function evaluateBoard(
 
   return {
     territory,
-    potentialTerritory,
+    regionalControl,
+    enclosureBonus,
     mobility,
     wallQuality,
     stoneSpreading,

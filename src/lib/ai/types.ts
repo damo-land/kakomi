@@ -4,7 +4,8 @@ export type AIDifficulty = 'beginner' | 'advanced' | 'expert';
 
 export interface EvalWeights {
   territory: number;
-  potentialTerritory: number;
+  regionalControl: number;
+  enclosureBonus: number;
   mobility: number;
   wallQuality: number;
   stoneSpreading: number;
@@ -32,7 +33,8 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
     topNRandomSelection: 3,
     weights: {
       territory: 3.0,
-      potentialTerritory: 1.5,
+      regionalControl: 1.5,
+      enclosureBonus: 1.0,
       mobility: 2.0,
       wallQuality: 1.0,
       stoneSpreading: 0.5,
@@ -44,24 +46,26 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
     noisePercent: 0,
     topNRandomSelection: 1,
     weights: {
-      territory: 4.0,
-      potentialTerritory: 2.0,
-      mobility: 2.0,
+      territory: 5.0,
+      regionalControl: 3.0,
+      enclosureBonus: 2.0,
+      mobility: 1.5,
       wallQuality: 1.5,
-      stoneSpreading: 0.3,
+      stoneSpreading: 0.2,
     },
   },
   expert: {
     searchDepth: 2,
-    topCandidatesForDeepSearch: 0, // full depth-2 on all candidates
+    topCandidatesForDeepSearch: 0,
     noisePercent: 0,
     topNRandomSelection: 1,
     weights: {
-      territory: 4.0,
-      potentialTerritory: 2.0,
-      mobility: 2.0,
+      territory: 5.0,
+      regionalControl: 3.0,
+      enclosureBonus: 2.0,
+      mobility: 1.5,
       wallQuality: 1.5,
-      stoneSpreading: 0.3,
+      stoneSpreading: 0.2,
     },
   },
 };
