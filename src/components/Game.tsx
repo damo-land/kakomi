@@ -168,10 +168,10 @@ export function Game() {
           <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
           {!isFinished && (
             <div className="flex gap-2">
-              <button onClick={undo} disabled={state.history.length === 0} className={btnClass}>
+              <button onClick={undo} disabled={state.history.length === 0} className={`${btnClass} flex items-center gap-1`}>
                 <RotateCcw size={14} /> Undo
               </button>
-              <button onClick={redo} disabled={state.future.length === 0} className={btnClass}>
+              <button onClick={redo} disabled={state.future.length === 0} className={`${btnClass} flex items-center gap-1`}>
                 <RotateCw size={14} /> Redo
               </button>
             </div>

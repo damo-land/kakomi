@@ -63,7 +63,7 @@ export function Cell({
 
   return (
     <div
-      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded-lg border border-zinc-700/50
+      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded sm:rounded-lg border border-zinc-700/50
         ${isSelected ? 'bg-zinc-700/60' : 'bg-zinc-800'}
         ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
       `}
@@ -125,28 +125,28 @@ export function Cell({
           {legalWallSides.includes('top') && (
             <button
               onClick={() => onWallClick('top')}
-              className={`absolute -top-[3px] left-1 right-1 h-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              className={`absolute -top-[7px] -left-[2px] -right-[2px] h-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
               title="Place wall on top"
             />
           )}
           {legalWallSides.includes('bottom') && (
             <button
               onClick={() => onWallClick('bottom')}
-              className={`absolute -bottom-[3px] left-1 right-1 h-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              className={`absolute -bottom-[7px] -left-[2px] -right-[2px] h-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
               title="Place wall on bottom"
             />
           )}
           {legalWallSides.includes('left') && (
             <button
               onClick={() => onWallClick('left')}
-              className={`absolute top-1 -left-[3px] bottom-1 w-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              className={`absolute -top-[2px] -left-[7px] -bottom-[2px] w-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
               title="Place wall on left"
             />
           )}
           {legalWallSides.includes('right') && (
             <button
               onClick={() => onWallClick('right')}
-              className={`absolute top-1 -right-[3px] bottom-1 w-[7px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
+              className={`absolute -top-[2px] -right-[7px] -bottom-[2px] w-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100`}
               title="Place wall on right"
             />
           )}
