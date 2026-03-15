@@ -61,9 +61,11 @@ export function floodRegions(board: Cell[][]): Region[] {
 }
 
 export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partial<Record<PlayerColor, Set<string>>> {
+  const size = board.length;
   const regions = floodRegions(board);
   const result: Partial<Record<PlayerColor, Set<string>>> = Object.fromEntries(players.map(p => [p, new Set<string>()]));
 
+  // Count closed empty regions
   for (const region of regions) {
     if (region.borderColors.size === 1) {
       const owner = [...region.borderColors][0];
@@ -71,6 +73,16 @@ export function getTerritoryMap(board: Cell[][], players: PlayerColor[]): Partia
         for (const key of region.cells) {
           result[owner]!.add(key);
         }
+      }
+    }
+  }
+
+  // Count stone cells as part of their owner's territory
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const stone = board[y][x].stone;
+      if (stone && result[stone]) {
+        result[stone]!.add(posKey({ x, y }));
       }
     }
   }

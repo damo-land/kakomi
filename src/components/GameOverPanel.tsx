@@ -33,13 +33,13 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
             playerCount: state.players.length,
             players: state.players.map(p => ({
               color: p,
-              name: state.userIdentities[p]?.name ?? PLAYER_CONFIG[p].name,
+              name: PLAYER_CONFIG[p].name,
               score: state.scores[p] ?? 0,
             })),
-            winner: isDraw ? 'draw' : state.userIdentities[winnerColor]?.name ?? PLAYER_CONFIG[winnerColor].name,
+            winner: isDraw ? 'draw' : PLAYER_CONFIG[winnerColor].name,
             scoreHistory: state.scoreHistory.map(s =>
               Object.fromEntries(state.players.map(p => [
-                state.userIdentities[p]?.name ?? PLAYER_CONFIG[p].name,
+                PLAYER_CONFIG[p].name,
                 s[p] ?? 0,
               ]))
             ),
@@ -65,23 +65,20 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex flex-col gap-4 p-5 bg-zinc-900 rounded-2xl border border-zinc-700/50 w-full max-w-xs animate-fade-in">
+    <div className="flex flex-col gap-4 p-5 bg-zinc-900 rounded-2xl border border-zinc-700/50 w-full animate-fade-in">
       {/* Winner */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 mb-6">
         {!isDraw && winnerConfig && winnerIdentity && (
           <Identicon seed={winnerIdentity.seed} color={winnerConfig.rgba} size={32} />
         )}
         <span className="text-xl font-extrabold text-zinc-100">
-          {isDraw ? 'Draw!' : `${winnerIdentity?.name ?? winnerConfig!.name} wins!`}
+          {isDraw ? 'Draw!' : `${winnerConfig!.name} wins!`}
         </span>
       </div>
 
       {/* Final scores */}
       <div className="flex flex-col gap-1.5">
-        {state.players
-          .slice()
-          .sort((a, b) => (state.scores[b] ?? 0) - (state.scores[a] ?? 0))
-          .map(player => {
+        {state.players.map(player => {
             const config = PLAYER_CONFIG[player];
             const identity = state.userIdentities[player];
             const score = state.scores[player] ?? 0;
@@ -92,7 +89,7 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
                   <Identicon seed={identity.seed} color={config.rgba} size={18} />
                 )}
                 <span className={`text-sm flex-1 ${isWinner ? 'text-zinc-100 font-semibold' : 'text-zinc-400'}`}>
-                  {identity?.name ?? config.name}
+                  {config.name}
                 </span>
                 <span className={`font-mono font-bold text-sm ${config.text}`}>
                   {state.handicap && state.handicap.player === player ? (
@@ -109,17 +106,19 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
           })}
       </div>
 
-      {/* Score progression chart */}
-      <ScoreChart scoreHistory={state.scoreHistory} players={state.players} />
+      {/* Advantage chart */}
+      <ScoreChart influenceHistory={state.influenceHistory} players={state.players} />
 
-      {/* LLM Analysis */}
+      {/* LLM Analysis — scrollable */}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-zinc-500">Game analysis</span>
         {analysisLoading && (
           <span className="text-xs text-zinc-500 italic animate-pulse">Analyzing game...</span>
         )}
         {analysis && (
-          <p className="text-xs text-zinc-400 italic leading-relaxed">{analysis}</p>
+          <div className="max-h-32 overflow-y-auto scrollbar-subtle">
+            <p className="text-xs text-zinc-400 italic leading-relaxed">{analysis}</p>
+          </div>
         )}
         {analysisError && (
           <span className="text-xs text-zinc-600 italic">Analysis unavailable — start Ollama to enable</span>

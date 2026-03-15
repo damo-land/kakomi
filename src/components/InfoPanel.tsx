@@ -1,0 +1,137 @@
+'use client';
+
+import { GameState, PlayerColor, PLAYER_CONFIG } from '@/lib/types';
+import { placingOrder, getPlacementConfig } from '@/utils/board';
+import { Identicon } from './Identicon';
+
+interface InfoPanelProps {
+  state: GameState;
+  isAIThinking?: boolean;
+}
+
+function phaseText(state: GameState): string {
+  switch (state.phase) {
+    case 'placing': return 'Placement phase';
+    case 'selecting':
+    case 'moving': return 'Move piece';
+    case 'walling': return 'Place wall';
+    case 'finished':
+      if (state.winner === 'draw') return 'Draw!';
+      return `${PLAYER_CONFIG[state.winner as PlayerColor].name} wins!`;
+  }
+}
+
+function placementHint(state: GameState): string | null {
+  if (state.phase !== 'placing') return null;
+  const order = placingOrder(state.players, state.boardSize);
+  const { fixedPerPlayer } = getPlacementConfig(state.boardSize, state.players.length);
+  const fixedStones = state.players.length * fixedPerPlayer;
+  const placeIndex = state.stonesPlaced - fixedStones;
+  if (placeIndex >= order.length) return null;
+  return `${PLAYER_CONFIG[order[placeIndex]].name}: place a stone`;
+}
+
+export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
+  const isActionPhase = state.phase !== 'placing' && state.phase !== 'finished';
+  const turnConfig = PLAYER_CONFIG[state.currentPlayer];
+
+  const timerDisplay = isActionPhase && state.turnTimeLimit > 0
+    ? `${state.turnTimeRemaining}s`
+    : null;
+
+  // Compute hint content so we can conditionally render the divider + hint section
+  const hint = (() => {
+    if (isAIThinking) {
+      return (
+        <span className="animate-pulse">
+          <span className={turnConfig.text}>{turnConfig.name}</span> is thinking...
+        </span>
+      );
+    }
+    if (state.phase === 'placing' && placementHint(state)) {
+      return <span>{placementHint(state)}</span>;
+    }
+    if (state.phase === 'selecting' || state.phase === 'moving') {
+      return <span>Click your selected stone to stay in place</span>;
+    }
+    if (!placementHint(state) && state.handicap) {
+      return (
+        <span>
+          <span className={PLAYER_CONFIG[state.handicap.player].text}>{PLAYER_CONFIG[state.handicap.player].name}</span> has a +{state.handicap.points} handicap
+        </span>
+      );
+    }
+    return null;
+  })();
+
+  return (
+    <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5 flex flex-col">
+      {/* Turn info: phase + timer + hint */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between">
+          <div className={`text-xl font-bold ${isActionPhase ? turnConfig.text : 'text-zinc-400'}`}>
+            {phaseText(state)}
+          </div>
+          {timerDisplay && (
+            <div className={`font-mono text-base font-bold tabular-nums ${
+              state.turnTimeRemaining <= 10
+                ? turnConfig.textBright
+                : state.turnTimeRemaining <= 20
+                ? turnConfig.text
+                : 'text-zinc-500'
+            }`}>
+              {timerDisplay}
+            </div>
+          )}
+        </div>
+        {hint && (
+          <div className="text-sm text-zinc-500">
+            {hint}
+          </div>
+        )}
+      </div>
+
+      {/* Player scores */}
+      <div className="flex flex-col gap-2.5 mt-5">
+        {state.players.map(player => {
+          const config = PLAYER_CONFIG[player];
+          const identity = state.userIdentities[player];
+          const isActive = state.currentPlayer === player && isActionPhase;
+          const score = state.scores[player] ?? 0;
+
+          return (
+            <div
+              key={player}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-300 ${
+                isActive
+                  ? `bg-zinc-800 ${config.borderActive}`
+                  : 'bg-zinc-800/80 border-zinc-700/50'
+              }`}
+            >
+              {identity && (
+                <Identicon seed={identity.seed} color={config.rgba} size={28} />
+              )}
+              <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-zinc-400'}`}>
+                {config.name}
+                {state.aiPlayers.includes(player) && (
+                  <span className="text-xs text-zinc-600 ml-1.5">AI</span>
+                )}
+              </span>
+              <span className={`font-mono font-bold text-xl ${config.text}`}>
+                {state.handicap && state.handicap.player === player ? (
+                  <>
+                    {score - state.handicap.points}
+                    <span className="text-zinc-500 text-base">+{state.handicap.points}</span>
+                  </>
+                ) : (
+                  score
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { X } from 'react-feather';
 
 interface RulesPanelProps {
   open: boolean;
@@ -51,7 +52,7 @@ export function RulesPanel({ open, onClose }: RulesPanelProps) {
               className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-zinc-800 transition-colors cursor-pointer text-zinc-400 text-lg"
               aria-label="Close"
             >
-              ✕
+              <X size={18} />
             </button>
           </div>
 

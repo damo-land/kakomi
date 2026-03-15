@@ -97,3 +97,18 @@ dialog::backdrop {
     box-shadow: 0 0 16px 4px var(--ring-color, rgba(244, 63, 94, 0.4));
   }
 }
+
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.3) transparent;
+}
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 4px;
+}
+.scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.3);
+  border-radius: 2px;
+}

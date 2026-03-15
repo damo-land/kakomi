@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useState, useCallback, useSyncExternalStore } from 'react';
+import { PlusCircle, HelpCircle, RotateCcw, RotateCw } from 'react-feather';
 import { useGameStore } from '@/store/gameStore';
 import { useTimer } from '@/hooks/useTimer';
 import { useAI } from '@/hooks/useAI';
 import { Board } from './Board';
-import { PlayerBar } from './PlayerBar';
-import { ControlBar } from './ControlBar';
+import { InfoPanel } from './InfoPanel';
 import { RulesPanel } from './RulesPanel';
 import { TimerBar } from './TimerBar';
 import { LowTimeGlow } from './LowTimeGlow';
@@ -21,6 +21,8 @@ const mqSubscribe = (cb: () => void) => {
 };
 const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
 const mqServerSnapshot = () => false;
+
+const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-zinc-800/80 text-zinc-400 border-zinc-700/60 hover:bg-zinc-700 hover:text-zinc-200 active:scale-95';
 
 export function Game() {
   const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
@@ -89,10 +91,8 @@ export function Game() {
     newGame(timeLimit, boardSize, playerCount, handicap, aiPlayers, aiDifficulty);
   }, [newGame]);
 
-  const showSideBySide = isFinished && isWide;
-
   return (
-    <div className="flex flex-col items-center min-h-dvh min-w-0 bg-zinc-800 transition-colors p-4 pb-12">
+    <div className="min-h-dvh min-w-0 bg-zinc-800 transition-colors flex flex-col">
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
         turnTimeLimit={state.turnTimeLimit}
@@ -100,28 +100,93 @@ export function Game() {
         phase={state.phase}
       />
 
-      <div className={`flex ${showSideBySide ? 'flex-row items-start gap-6' : 'flex-col items-center gap-4'} mt-4 ${
-        overlayOpen ? 'blur-sm pointer-events-none' : ''
-      }`}>
-        <div className="flex flex-col items-center gap-3">
-          <PlayerBar state={state} isAIThinking={isAIThinking} />
+      {isWide ? (
+        /* ── Desktop: full-screen flex row ── */
+        <div className={`flex-1 flex min-h-0 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
+          {/* Nav panel */}
+          <nav className="w-56 shrink-0 flex flex-col bg-zinc-900 rounded-2xl border border-zinc-700/50 m-4 p-5">
+            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 px-2 py-2">
+              Wall Go
+            </h1>
+            <div className="border-t border-zinc-700/40 mx-2 my-3" />
+            <button
+              onClick={handleNewGame}
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+            >
+              <PlusCircle size={18} className="opacity-60" /> New game
+            </button>
+            <div className="flex-1" />
+            <button
+              onClick={() => setRulesOpen(true)}
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+            >
+              <HelpCircle size={18} className="opacity-60" /> Rules
+            </button>
+          </nav>
+
+          {/* Board + info panel grouped, centered as a unit */}
+          <div className="flex-1 flex items-center justify-center min-w-0 p-6">
+            <div className="flex items-start gap-6 w-full max-w-[calc(100dvh-160px+312px)]">
+              <div className="flex-1 min-w-0 flex flex-col items-center">
+                <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+              </div>
+              <div className="w-72 shrink-0 flex flex-col gap-3">
+                {isFinished ? (
+                  <GameOverPanel state={state} onPlayAgain={handleNewGame} />
+                ) : (
+                  <>
+                    <InfoPanel state={state} isAIThinking={isAIThinking} />
+                    <div className="flex gap-2">
+                      <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors cursor-pointer disabled:text-zinc-600 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                        <RotateCcw size={18} /> Undo
+                      </button>
+                      <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors cursor-pointer disabled:text-zinc-600 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                        <RotateCw size={18} /> Redo
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* ── Mobile: stacked ── */
+        <div className={`flex-1 flex flex-col items-center justify-center gap-4 px-4 py-6 ${
+          overlayOpen ? 'blur-sm pointer-events-none' : ''
+        }`}>
+          <div className="w-full max-w-md flex flex-row gap-1.5">
+            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 mr-auto">
+              Wall Go
+            </h1>
+            <button onClick={handleNewGame} className={btnClass}>
+              New game
+            </button>
+            <button onClick={() => setRulesOpen(true)} className={btnClass}>
+              Rules
+            </button>
+          </div>
+
           <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
           {!isFinished && (
-            <ControlBar
-              onUndo={undo}
-              onRedo={redo}
-              onNewGame={handleNewGame}
-              onRules={() => setRulesOpen(true)}
-              canUndo={state.history.length > 0}
-              canRedo={state.future.length > 0}
-            />
+            <div className="flex gap-2">
+              <button onClick={undo} disabled={state.history.length === 0} className={btnClass}>
+                <RotateCcw size={14} /> Undo
+              </button>
+              <button onClick={redo} disabled={state.future.length === 0} className={btnClass}>
+                <RotateCw size={14} /> Redo
+              </button>
+            </div>
           )}
-        </div>
 
-        {isFinished && (
-          <GameOverPanel state={state} onPlayAgain={handleNewGame} />
-        )}
-      </div>
+          <div className="w-full max-w-md flex flex-col gap-4">
+            <InfoPanel state={state} isAIThinking={isAIThinking} />
+            {isFinished && (
+              <GameOverPanel state={state} onPlayAgain={handleNewGame} />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Overlays */}
       <RulesPanel open={rulesOpen} onClose={() => setRulesOpen(false)} />
