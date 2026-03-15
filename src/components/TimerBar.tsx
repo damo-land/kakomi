@@ -19,7 +19,7 @@ export function TimerBar({ turnTimeRemaining, turnTimeLimit, currentPlayer, phas
   const colorClass = pct <= 10 ? config.bg.replace('-400', '-300') : config.bg;
 
   return (
-    <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-zinc-900/80">
+    <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-zinc-900/80">
       <div
         className={`h-full ${colorClass} transition-all duration-1000 ease-linear`}
         style={{ width: `${pct}%` }}

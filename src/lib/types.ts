@@ -139,6 +139,7 @@ export interface GameState {
   future: GameSnapshot[];
   userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
   scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
+  influenceHistory: Array<Partial<Record<PlayerColor, number>>>;
 }
 
 export interface GameSnapshot {
@@ -152,6 +153,7 @@ export interface GameSnapshot {
   stonesPlaced: number;
   scores: Partial<Record<PlayerColor, number>>;
   scoreHistoryLength: number;
+  influenceHistoryLength: number;
 }
 
 export function posKey(p: Pos): string {

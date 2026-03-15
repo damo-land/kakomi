@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useEffect, useState } from 'react';
+import { ChevronRight } from 'react-feather';
 import { VALID_BOARD_SIZES, VALID_PLAYER_COUNTS, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicap, AIDifficulty } from '@/lib/types';
 
 interface NewGameDialogProps {
@@ -154,7 +155,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           onClick={() => setMoreOpen(!moreOpen)}
           className="flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer self-start"
         >
-          <span className={`transition-transform duration-200 ${moreOpen ? 'rotate-90' : ''}`}>▶</span>
+          <ChevronRight size={14} className={`transition-transform duration-200 ${moreOpen ? 'rotate-90' : ''}`} />
           More options
         </button>
 
