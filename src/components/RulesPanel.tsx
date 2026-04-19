@@ -36,8 +36,9 @@ export function RulesPanel({ open, onClose }: RulesPanelProps) {
             <h3 className="font-semibold text-base text-ink-1 mb-2">Setup</h3>
             <ul className="list-disc ml-5 space-y-1">
               <li>Choose a board size (7×7, 9×9, or 13×13) and 2–4 players</li>
-              <li>Each player starts with pieces in fixed positions</li>
-              <li>Additional pieces are placed alternately in a snake draft</li>
+              <li>Each player starts with pieces in fixed corner positions</li>
+              <li>Additional pieces are placed in a <strong>snake draft</strong> (1-2-2-1) to balance the advantage of placing first</li>
+              <li>After placement, the player who <strong>did not place last</strong> moves first</li>
             </ul>
           </section>
 
@@ -64,14 +65,15 @@ export function RulesPanel({ open, onClose }: RulesPanelProps) {
             <h3 className="font-semibold text-base text-ink-1 mb-2">Walls</h3>
             <ul className="list-disc ml-5 space-y-1">
               <li>Walls are <strong>permanent</strong> once placed</li>
-              <li>The board&apos;s outer edge counts as a wall</li>
+              <li>Walls cannot be placed on the board&apos;s outer edge — the edge already acts as a natural wall</li>
+              <li>You may wall in an opponent&apos;s piece — trapping is legal</li>
               <li>Walls appear as <span className="text-p-vermilion font-semibold">colored</span> borders on the board</li>
             </ul>
           </section>
 
           <section>
             <h3 className="font-semibold text-base text-ink-1 mb-2">Game end</h3>
-            <p>The game ends when all empty cells on the board belong to a single player&apos;s territory (enclosed by that player&apos;s pieces and walls).</p>
+            <p>The game ends when every empty cell on the board belongs to a player&apos;s territory — meaning all space is claimed.</p>
           </section>
 
           <section>

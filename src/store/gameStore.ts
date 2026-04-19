@@ -44,6 +44,19 @@ type Action =
   | { type: 'RESIGN'; player: PlayerColor }
   | { type: 'SET_ONLINE_GAME'; gameId: string; localPlayer: PlayerColor; boardSize: number; timeLimit: number; players: PlayerColor[]; handicaps: Handicaps; identities?: Partial<Record<PlayerColor, UserIdentity>> };
 
+/**
+ * After the snake-draft placement phase ends, the player who placed last
+ * had the placement advantage (consecutive picks). The other player
+ * moves first to compensate.
+ */
+function firstMoverAfterPlacement(players: PlayerColor[], boardSize: number): PlayerColor {
+  const order = placingOrder(players, boardSize);
+  if (order.length === 0) return players[0];
+  const lastPlacer = order[order.length - 1];
+  const lastPlacerIdx = players.indexOf(lastPlacer);
+  return players[(lastPlacerIdx + 1) % players.length];
+}
+
 function createSnapshot(state: GameState): GameSnapshot {
   return {
     board: cloneBoard(state.board),
@@ -331,7 +344,7 @@ function reducer(state: GameState, action: Action): GameState {
       const nextPlaceIndex = newState.stonesPlaced - fixedStones;
       if (nextPlaceIndex >= order.length) {
         newState.phase = 'selecting';
-        newState.currentPlayer = 'R';
+        newState.currentPlayer = firstMoverAfterPlacement(newState.players, newState.boardSize);
         newState.turnTimeRemaining = newState.turnTimeLimit;
         updateTerritoryAndScores(newState);
       } else {
@@ -606,7 +619,7 @@ function reducer(state: GameState, action: Action): GameState {
       const nextPlaceIndex = newState.stonesPlaced - fixedStones;
       if (nextPlaceIndex >= order.length) {
         newState.phase = 'selecting';
-        newState.currentPlayer = 'R';
+        newState.currentPlayer = firstMoverAfterPlacement(newState.players, newState.boardSize);
         newState.turnTimeRemaining = newState.turnTimeLimit;
         updateTerritoryAndScores(newState);
       } else {
@@ -698,7 +711,7 @@ function reducer(state: GameState, action: Action): GameState {
       const nextPlaceIndex = newState.stonesPlaced - fixedStones;
       if (nextPlaceIndex >= order.length) {
         newState.phase = 'selecting';
-        newState.currentPlayer = 'R';
+        newState.currentPlayer = firstMoverAfterPlacement(newState.players, newState.boardSize);
         newState.turnTimeRemaining = newState.turnTimeLimit;
         updateTerritoryAndScores(newState);
       } else {
