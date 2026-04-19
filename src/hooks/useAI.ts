@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AIDifficulty, GameState, PlayerColor } from '@/lib/types';
-import { computeAIMove, computeAIPlacement } from '@/lib/ai';
+import { computeAIMove, computeAIPlacement, computeExpertMove } from '@/lib/ai';
 
 interface UseAIOptions {
   state: GameState;
@@ -25,6 +25,43 @@ export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
 
     if (state.phase === 'selecting') {
       pendingRef.current = true;
+
+      if (aiDifficulty === 'expert') {
+        // Expert uses async neural network inference
+        let cancelled = false;
+        const delay = 500 + Math.random() * 300;
+        const timer = setTimeout(() => {
+          computeExpertMove(
+            state.board,
+            state.currentPlayer,
+            state.players,
+          ).then(action => {
+            if (!cancelled) {
+              onAIMove(action);
+              pendingRef.current = false;
+            }
+          }).catch(() => {
+            // Fall back to advanced if neural net fails
+            if (!cancelled) {
+              const action = computeAIMove(
+                state.board,
+                state.currentPlayer,
+                state.players,
+                'advanced',
+              );
+              onAIMove(action);
+              pendingRef.current = false;
+            }
+          });
+        }, delay);
+        return () => {
+          clearTimeout(timer);
+          cancelled = true;
+          pendingRef.current = false;
+        };
+      }
+
+      // Non-expert: synchronous
       const delay = 500 + Math.random() * 300;
       const timer = setTimeout(() => {
         const action = computeAIMove(

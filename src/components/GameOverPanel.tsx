@@ -107,7 +107,7 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
       </div>
 
       {/* Advantage chart */}
-      <ScoreChart influenceHistory={state.influenceHistory} players={state.players} />
+      <ScoreChart scoreHistory={state.scoreHistory} players={state.players} />
 
       {/* LLM Analysis — scrollable */}
       <div className="flex flex-col gap-1">
