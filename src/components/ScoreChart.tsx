@@ -125,7 +125,7 @@ export function ScoreChart({ scoreHistory, players }: ScoreChartProps) {
             textAnchor="end"
             dominantBaseline="central"
           >
-            {config.name}
+            {config.displayName}
           </text>
         );
       })}

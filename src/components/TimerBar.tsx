@@ -15,13 +15,10 @@ export function TimerBar({ turnTimeRemaining, turnTimeLimit, currentPlayer, phas
 
   const pct = Math.max(0, (turnTimeRemaining / turnTimeLimit) * 100);
 
-  const config = PLAYER_CONFIG[currentPlayer];
-  const colorClass = pct <= 10 ? config.bg.replace('-400', '-300') : config.bg;
-
   return (
-    <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-zinc-900/80">
+    <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-surface-sunken">
       <div
-        className={`h-full ${colorClass} transition-all duration-1000 ease-linear`}
+        className={`h-full bg-accent transition-all duration-1000 ease-linear ${pct <= 10 ? 'brightness-125' : ''}`}
         style={{ width: `${pct}%` }}
       />
     </div>

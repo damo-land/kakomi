@@ -25,7 +25,7 @@ const mqSubscribe = (cb: () => void) => {
 const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
 const mqServerSnapshot = () => false;
 
-const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-zinc-800/80 text-zinc-400 border-zinc-700/60 hover:bg-zinc-700 hover:text-zinc-200 active:scale-95';
+const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-surface-raised text-ink-3 border-ink-rule hover:bg-surface-overlay hover:text-ink-1 active:scale-95';
 
 export function Game() {
   const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
@@ -97,7 +97,7 @@ export function Game() {
   }, [newGame]);
 
   return (
-    <div className="min-h-dvh min-w-0 bg-zinc-800 transition-colors flex flex-col">
+    <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col">
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
         turnTimeLimit={state.turnTimeLimit}
@@ -109,33 +109,34 @@ export function Game() {
         /* ── Desktop: full-screen flex row ── */
         <div className={`flex-1 flex min-h-0 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
           {/* Nav panel */}
-          <nav className="w-56 shrink-0 flex flex-col bg-zinc-900 rounded-2xl border border-zinc-700/50 m-4 p-5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 px-2 py-2">
-              Wall Go
+          <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
+            <h1 className="flex items-center gap-2.5 px-2 py-2">
+              <span className="font-serif text-accent text-2xl leading-none">囲</span>
+              <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
             </h1>
-            <div className="border-t border-zinc-700/40 mx-2 my-3" />
+            <div className="border-t border-ink-rule mx-2 my-3" />
             <button
               onClick={handleNewGame}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
             >
               <PlusCircle size={18} className="opacity-60" /> New game
             </button>
             <Link
               href="/play"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
             >
               <Globe size={18} className="opacity-60" /> Play online
             </Link>
             <Link
               href="/leaderboard"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
             >
               <Award size={18} className="opacity-60" /> Leaderboard
             </Link>
             <div className="flex-1" />
             <button
               onClick={() => setRulesOpen(true)}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-4 hover:text-ink-2 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
             >
               <HelpCircle size={18} className="opacity-60" /> Rules
             </button>
@@ -143,14 +144,14 @@ export function Game() {
               <div className="flex flex-col gap-1 mt-1">
                 <Link
                   href="/profile"
-                  className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+                  className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
                 >
                   <User size={16} className="opacity-60" />
                   <span className="truncate">{profile?.display_name || profile?.username || 'Profile'}</span>
                 </Link>
                 <button
                   onClick={() => signOut()}
-                  className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+                  className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-ink-4 hover:text-ink-2 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
                 >
                   <LogOut size={16} className="opacity-60" /> Sign out
                 </button>
@@ -158,7 +159,7 @@ export function Game() {
             ) : (
               <Link
                 href="/login"
-                className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+                className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
               >
                 <User size={16} className="opacity-60" /> Sign in
               </Link>
@@ -178,10 +179,10 @@ export function Game() {
                   <>
                     <InfoPanel state={state} isAIThinking={isAIThinking} />
                     <div className="flex gap-2">
-                      <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors cursor-pointer disabled:text-zinc-600 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                      <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
                         <RotateCcw size={18} /> Undo
                       </button>
-                      <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors cursor-pointer disabled:text-zinc-600 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                      <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
                         <RotateCw size={18} /> Redo
                       </button>
                     </div>
@@ -197,8 +198,9 @@ export function Game() {
           overlayOpen ? 'blur-sm pointer-events-none' : ''
         }`}>
           <div className="w-full max-w-md flex flex-row gap-1.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 mr-auto">
-              Wall Go
+            <h1 className="flex items-center gap-2 mr-auto">
+              <span className="font-serif text-accent text-2xl leading-none">囲</span>
+              <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
             </h1>
             <Link href="/play" className={btnClass}>
               Online
