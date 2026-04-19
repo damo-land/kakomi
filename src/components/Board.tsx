@@ -27,7 +27,7 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
 
   const isFinished = phase === 'finished';
 
-  const labelClass = 'text-xs text-zinc-500 font-mono select-none flex items-center justify-center';
+  const labelClass = 'text-xs text-ink-4 font-mono select-none flex items-center justify-center';
 
   const ringColor = !isFinished
     ? PLAYER_CONFIG[currentPlayer].ringRgba
@@ -36,7 +36,7 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
   return (
     <div className="board-container flex flex-col items-center w-full max-w-[calc(100dvh-160px)]">
       <div
-        className={`relative w-full aspect-square p-5 sm:p-7 rounded-2xl shadow-2xl transition-all duration-500 bg-zinc-900 border border-zinc-700/50 ${
+        className={`relative w-full aspect-square p-5 sm:p-7 rounded-2xl shadow-2xl transition-all duration-500 bg-surface-sunken border border-ink-rule ${
           !isFinished ? 'animate-ring-pulse' : ''
         }`}
         style={{
