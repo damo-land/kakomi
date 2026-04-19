@@ -3,12 +3,12 @@
 import { PlayerColor, PLAYER_CONFIG } from '@/lib/types';
 
 interface ScoreChartProps {
-  influenceHistory: Array<Partial<Record<PlayerColor, number>>>;
+  scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
   players: PlayerColor[];
 }
 
-export function ScoreChart({ influenceHistory, players }: ScoreChartProps) {
-  if (influenceHistory.length < 2 || players.length < 2) {
+export function ScoreChart({ scoreHistory, players }: ScoreChartProps) {
+  if (scoreHistory.length < 2 || players.length < 2) {
     return null;
   }
 
@@ -17,13 +17,13 @@ export function ScoreChart({ influenceHistory, players }: ScoreChartProps) {
   const padX = 8;
   const padY = 4;
   const chartH = height - 2 * padY;
-  const turns = influenceHistory.length - 1;
+  const turns = scoreHistory.length - 1;
 
   const xScale = (t: number) => padX + (t / turns) * (width - 2 * padX);
 
   // Compute percentage shares per turn
   // Each turn: total = sum of all player scores, share = score / total
-  const shares = influenceHistory.map(s => {
+  const shares = scoreHistory.map(s => {
     const total = players.reduce((sum, p) => sum + (s[p] ?? 0), 0);
     if (total === 0) {
       // Even split when no territory claimed yet
