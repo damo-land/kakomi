@@ -36,10 +36,10 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
   const selectedIndex = options.findIndex(o => o.value === value);
 
   return (
-    <div className="relative flex bg-zinc-800 rounded-lg p-1">
+    <div className="relative flex bg-surface-base rounded-lg p-1">
       {/* Sliding pill */}
       <div
-        className="absolute top-1 bottom-1 rounded-md bg-indigo-500 shadow-md shadow-indigo-500/20 transition-all duration-200 ease-out"
+        className="absolute top-1 bottom-1 rounded-md bg-accent shadow-md shadow-accent/20 transition-all duration-200 ease-out"
         style={{
           width: `calc(${100 / options.length}% - 0px)`,
           left: `calc(${(selectedIndex * 100) / options.length}% + 0px)`,
@@ -50,7 +50,7 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
           key={String(opt.value)}
           onClick={() => onChange(opt.value)}
           className={`relative z-10 flex-1 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors duration-200 cursor-pointer ${
-            opt.value === value ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+            opt.value === value ? 'text-surface-void' : 'text-ink-3 hover:text-ink-1'
           }`}
         >
           {opt.label}
@@ -63,21 +63,21 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
 function typeSelectClass(type: PlayerType): string {
   const base = 'appearance-none rounded-lg px-3 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full';
   if (type === 'human') {
-    return `${base} bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-600`;
+    return `${base} bg-surface-base text-ink-2 border-ink-rule hover:border-ink-rule-strong`;
   }
-  return `${base} bg-violet-500/20 text-violet-300 border-violet-500/30 hover:border-violet-500/50`;
+  return `${base} bg-accent/15 text-accent border-accent-dim/30 hover:border-accent-dim/50`;
 }
 
 function handicapSelectClass(points: number): string {
   const base = 'appearance-none rounded-lg px-2 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full text-center';
   if (points === 0) {
-    return `${base} bg-transparent text-zinc-600 border-zinc-700/30 hover:border-zinc-600`;
+    return `${base} bg-transparent text-ink-4 border-ink-rule/30 hover:border-ink-rule-strong`;
   }
-  return `${base} bg-zinc-800 text-zinc-300 border-zinc-700 hover:border-zinc-600`;
+  return `${base} bg-surface-base text-ink-2 border-ink-rule hover:border-ink-rule-strong`;
 }
 
 const chevron = (
-  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-zinc-500">
+  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-ink-4">
     <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
   </div>
 );
@@ -165,14 +165,14 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      className="m-auto rounded-2xl p-0 shadow-2xl bg-zinc-900 text-zinc-100 max-w-lg w-full animate-dialog-in border-none outline-none"
+      className="m-auto rounded-2xl p-0 shadow-2xl bg-surface-raised text-ink-1 max-w-lg w-full animate-dialog-in border-none outline-none"
     >
       <div className="p-7 flex flex-col gap-7">
-        <h2 className="text-xl font-bold tracking-tight">New game</h2>
+        <h2 className="text-xl font-serif font-medium tracking-tight">New game</h2>
 
         {/* Board size */}
         <div className="flex flex-col gap-2">
-          <span className="text-sm text-zinc-400">Board</span>
+          <span className="text-sm text-ink-3">Board</span>
           <SegmentedControl
             options={VALID_BOARD_SIZES.map(s => ({ value: s, label: `${s}×${s}` }))}
             value={boardSize}
@@ -182,7 +182,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
         {/* Time per move */}
         <div className="flex flex-col gap-2">
-          <span className="text-sm text-zinc-400">Time per move</span>
+          <span className="text-sm text-ink-3">Time per move</span>
           <SegmentedControl
             options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
             value={timeLimit}
@@ -196,8 +196,8 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
             <thead>
               <tr>
                 <th className="text-sm font-normal text-zinc-400 text-left pl-1 pb-1">Players</th>
-                <th className="text-xs font-normal text-zinc-500 text-left pl-2 pb-1">Type</th>
-                <th className="text-xs font-normal text-zinc-500 text-center pb-1 w-20">Handicap</th>
+                <th className="text-xs font-normal text-ink-4 text-left pl-2 pb-1">Type</th>
+                <th className="text-xs font-normal text-ink-4 text-center pb-1 w-20">Handicap</th>
                 <th className="w-[30px]" />
               </tr>
             </thead>
@@ -209,13 +209,13 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
                 return (
                   <tr key={player} className="group">
-                    <td className="rounded-l-lg bg-zinc-800/50 py-2.5 pl-3 pr-2">
+                    <td className="rounded-l-lg bg-surface-base/50 py-2.5 pl-3 pr-2">
                       <div className="flex items-center gap-2.5">
                         <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
-                        <span className="text-sm font-medium text-zinc-200">{config.name}</span>
+                        <span className="text-sm font-medium text-ink-1">{config.displayName}</span>
                       </div>
                     </td>
-                    <td className="bg-zinc-800/50 py-2.5 px-2">
+                    <td className="bg-surface-base/50 py-2.5 px-2">
                       <div className="relative">
                         <select
                           value={type}
@@ -231,7 +231,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                         {chevron}
                       </div>
                     </td>
-                    <td className="bg-zinc-800/50 py-2.5 px-2 w-20">
+                    <td className="bg-surface-base/50 py-2.5 px-2 w-20">
                       <div className="relative">
                         <select
                           value={handicap}
@@ -247,11 +247,11 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                         {chevron}
                       </div>
                     </td>
-                    <td className="rounded-r-lg bg-zinc-800/50 py-2.5 pr-2 w-[30px]">
+                    <td className="rounded-r-lg bg-surface-base/50 py-2.5 pr-2 w-[30px]">
                       {index >= 2 ? (
                         <button
                           onClick={() => removePlayer(player)}
-                          className="p-1 rounded-md text-zinc-600 hover:text-zinc-300 hover:bg-zinc-700 transition-colors cursor-pointer"
+                          className="p-1 rounded-md text-ink-4 hover:text-ink-2 hover:bg-surface-overlay transition-colors cursor-pointer"
                         >
                           <X size={14} />
                         </button>
@@ -266,7 +266,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           {canAddPlayer && (
             <button
               onClick={addPlayer}
-              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-zinc-700/50 text-sm text-zinc-500 hover:text-zinc-300 hover:border-zinc-500 transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-ink-rule text-sm text-ink-4 hover:text-ink-2 hover:border-ink-rule-strong transition-colors cursor-pointer"
             >
               <Plus size={14} /> Add player
             </button>
@@ -277,13 +277,13 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
         <div className="flex gap-3 justify-end mt-1">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-lg text-sm font-medium text-ink-3 hover:bg-surface-base hover:text-ink-1 transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleStart}
-            className="px-5 py-2 rounded-lg text-sm font-bold bg-indigo-500 text-white hover:bg-indigo-400 shadow-md shadow-indigo-500/20 transition-all cursor-pointer"
+            className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
           >
             Start game
           </button>

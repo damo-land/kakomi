@@ -14,11 +14,11 @@ function phaseText(state: GameState): string {
   switch (state.phase) {
     case 'placing': return 'Placement phase';
     case 'selecting':
-    case 'moving': return 'Move piece';
+    case 'moving': return 'Move & build';
     case 'walling': return 'Place wall';
     case 'finished':
       if (state.winner === 'draw') return 'Draw!';
-      return `${PLAYER_CONFIG[state.winner as PlayerColor].name} wins!`;
+      return `${PLAYER_CONFIG[state.winner as PlayerColor].displayName} wins!`;
   }
 }
 
@@ -29,7 +29,7 @@ function placementHint(state: GameState): string | null {
   const fixedStones = state.players.length * fixedPerPlayer;
   const placeIndex = state.stonesPlaced - fixedStones;
   if (placeIndex >= order.length) return null;
-  return `${PLAYER_CONFIG[order[placeIndex]].name}: place a stone`;
+  return `${PLAYER_CONFIG[order[placeIndex]].displayName}: place a stone`;
 }
 
 export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
@@ -50,7 +50,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
     if (isAIThinking) {
       return (
         <span className="animate-pulse">
-          <span className={turnConfig.text}>{turnConfig.name}</span> is thinking...
+          <span className={turnConfig.text}>{turnConfig.displayName}</span> is thinking...
         </span>
       );
     }
@@ -68,7 +68,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
             {handicappedPlayers.map((p, i) => (
               <span key={p}>
                 {i > 0 && ', '}
-                <span className={PLAYER_CONFIG[p].text}>{PLAYER_CONFIG[p].name}</span> +{state.handicaps[p]}
+                <span className={PLAYER_CONFIG[p].text}>{PLAYER_CONFIG[p].displayName}</span> +{state.handicaps[p]}
               </span>
             ))}
           </span>
@@ -79,11 +79,11 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
   })();
 
   return (
-    <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5 flex flex-col">
+    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5 flex flex-col">
       {/* Turn info: phase + timer + hint */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">
-          <div className={`text-xl font-bold ${isActionPhase ? turnConfig.text : 'text-zinc-400'}`}>
+          <div className={`text-xl font-serif font-medium tracking-tight ${isActionPhase ? turnConfig.text : 'text-ink-3'}`}>
             {phaseText(state)}
           </div>
           {timerDisplay && (
@@ -92,14 +92,14 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
                 ? turnConfig.textBright
                 : state.turnTimeRemaining <= 20
                 ? turnConfig.text
-                : 'text-zinc-500'
+                : 'text-ink-4'
             }`}>
               {timerDisplay}
             </div>
           )}
         </div>
         {hint && (
-          <div className="text-sm text-zinc-500">
+          <div className="text-sm text-ink-3">
             {hint}
           </div>
         )}
@@ -118,28 +118,28 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
               key={player}
               className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-300 ${
                 isActive
-                  ? `bg-zinc-800 ${config.borderActive}`
-                  : 'bg-zinc-800/80 border-zinc-700/50'
+                  ? 'bg-accent/8 border-accent-dim'
+                  : 'bg-surface-base border-ink-rule'
               }`}
             >
               {identity && (
                 <Identicon seed={identity.seed} color={config.rgba} size={28} />
               )}
-              <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-zinc-400'}`}>
+              <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-ink-3'}`}>
                 {state.mode === 'online' && identity?.name
                   ? identity.name
                   : (state.mode === 'local' && player === soloHumanColor && profile?.display_name)
                     ? profile.display_name
-                    : config.name}
+                    : config.displayName}
                 {state.aiConfig[player] !== undefined && (
-                  <span className="text-xs text-zinc-600 ml-1.5">AI</span>
+                  <span className="text-xs text-ink-4 ml-1.5">AI</span>
                 )}
               </span>
-              <span className={`font-mono font-bold text-xl ${config.text}`}>
+              <span className={`font-mono font-bold text-xl tabular-nums ${config.text}`}>
                 {(state.handicaps[player] ?? 0) > 0 ? (
                   <>
                     {score - state.handicaps[player]!}
-                    <span className="text-zinc-500 text-base">+{state.handicaps[player]}</span>
+                    <span className="text-ink-4 text-base">+{state.handicaps[player]}</span>
                   </>
                 ) : (
                   score

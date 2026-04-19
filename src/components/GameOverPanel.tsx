@@ -31,7 +31,7 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
     const identity = state.userIdentities[player];
     if (state.mode === 'online' && identity?.name) return identity.name;
     if (state.mode === 'local' && player === soloHumanColor && profile?.display_name) return profile.display_name;
-    return config.name;
+    return config.displayName;
   }
 
   useEffect(() => {
@@ -47,13 +47,13 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
             playerCount: state.players.length,
             players: state.players.map(p => ({
               color: p,
-              name: PLAYER_CONFIG[p].name,
+              name: PLAYER_CONFIG[p].displayName,
               score: state.scores[p] ?? 0,
             })),
-            winner: isDraw ? 'draw' : PLAYER_CONFIG[winnerColor].name,
+            winner: isDraw ? 'draw' : PLAYER_CONFIG[winnerColor].displayName,
             scoreHistory: state.scoreHistory.map(s =>
               Object.fromEntries(state.players.map(p => [
-                PLAYER_CONFIG[p].name,
+                PLAYER_CONFIG[p].displayName,
                 s[p] ?? 0,
               ]))
             ),
@@ -79,15 +79,21 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex flex-col gap-4 p-5 bg-zinc-900 rounded-2xl border border-zinc-700/50 w-full animate-fade-in">
-      {/* Winner */}
-      <div className="flex items-center gap-3 mb-6">
-        {!isDraw && winnerConfig && winnerIdentity && (
-          <Identicon seed={winnerIdentity.seed} color={winnerConfig.rgba} size={32} />
-        )}
-        <span className="text-xl font-extrabold text-zinc-100">
-          {isDraw ? 'Draw!' : `${getPlayerName(winnerColor)} wins!`}
-        </span>
+    <div className="flex flex-col gap-4 p-5 bg-surface-raised rounded-2xl border border-ink-rule w-full animate-fade-in">
+      {/* Winner — ceremonial */}
+      <div className="text-center py-6 relative overflow-hidden">
+        <span aria-hidden className="absolute inset-0 flex items-center justify-center text-[180px] font-serif text-surface-raised leading-none pointer-events-none select-none">囲</span>
+        <div className="relative">
+          <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-accent-dim mb-2">Match complete</div>
+          {!isDraw && winnerIdentity && winnerConfig && (
+            <div className="flex justify-center mb-3">
+              <Identicon seed={winnerIdentity.seed} color={winnerConfig.rgba} size={32} />
+            </div>
+          )}
+          <h2 className="font-serif font-medium text-2xl tracking-tight text-ink-1">
+            {isDraw ? 'A draw.' : `${getPlayerName(winnerColor)} surrounds the board.`}
+          </h2>
+        </div>
       </div>
 
       {/* Final scores */}
@@ -98,18 +104,18 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
             const score = state.scores[player] ?? 0;
             const isWinner = player === winnerColor;
             return (
-              <div key={player} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${isWinner ? 'bg-zinc-800' : ''}`}>
+              <div key={player} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${isWinner ? 'bg-surface-base' : ''}`}>
                 {identity && (
                   <Identicon seed={identity.seed} color={config.rgba} size={18} />
                 )}
-                <span className={`text-sm flex-1 ${isWinner ? 'text-zinc-100 font-semibold' : 'text-zinc-400'}`}>
+                <span className={`text-sm flex-1 ${isWinner ? 'text-ink-1 font-semibold' : 'text-ink-3'}`}>
                   {getPlayerName(player)}
                 </span>
-                <span className={`font-mono font-bold text-sm ${config.text}`}>
+                <span className={`font-mono font-bold text-sm tabular-nums ${config.text}`}>
                   {(state.handicaps[player] ?? 0) > 0 ? (
                     <>
                       {score - state.handicaps[player]!}
-                      <span className="text-zinc-500 text-xs">+{state.handicaps[player]}</span>
+                      <span className="text-ink-4 text-xs">+{state.handicaps[player]}</span>
                     </>
                   ) : (
                     score
@@ -125,24 +131,24 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
 
       {/* LLM Analysis — scrollable */}
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-zinc-500">Game analysis</span>
+        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Game analysis</span>
         {analysisLoading && (
-          <span className="text-xs text-zinc-500 italic animate-pulse">Analyzing game...</span>
+          <span className="text-xs text-ink-4 italic animate-pulse">Analyzing game...</span>
         )}
         {analysis && (
           <div className="max-h-32 overflow-y-auto scrollbar-subtle">
-            <p className="text-xs text-zinc-400 italic leading-relaxed">{analysis}</p>
+            <p className="text-xs text-ink-2 italic leading-relaxed">{analysis}</p>
           </div>
         )}
         {analysisError && (
-          <span className="text-xs text-zinc-600 italic">Analysis unavailable — start Ollama to enable</span>
+          <span className="text-xs text-ink-4 italic">Analysis unavailable — start Ollama to enable</span>
         )}
       </div>
 
       {/* Play again */}
       <button
         onClick={onPlayAgain}
-        className="mt-1 px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-500 text-white hover:bg-indigo-400 shadow-lg shadow-indigo-500/20 transition-all cursor-pointer active:scale-95"
+        className="mt-1 px-5 py-2.5 rounded-xl text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-lg shadow-accent/20 transition-all cursor-pointer active:scale-95"
       >
         Play again
       </button>
