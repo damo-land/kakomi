@@ -56,38 +56,38 @@ export function Cell({
 
   const wallColorClass = (info: WallEdgeInfo) => {
     if (info.owner && info.owner !== 'edge') {
-      return PLAYER_CONFIG[info.owner].wallBg;
+      return PLAYER_CONFIG[info.owner].wallClass;
     }
     return '';
   };
 
   return (
     <div
-      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded sm:rounded-lg border border-zinc-700/50
-        ${isSelected ? 'bg-zinc-700/60' : 'bg-zinc-800'}
+      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded sm:rounded-lg border border-ink-rule
+        ${isSelected ? 'bg-surface-overlay' : 'bg-surface-board'}
         ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
       `}
       style={territoryStyle}
     >
       {/* Placed wall overlays */}
       {walls.top.owner && walls.top.owner !== 'edge' && (
-        <div className={`absolute -top-[2px] left-2 right-2 h-[3px] ${wallColorClass(walls.top)} rounded-full z-10 pointer-events-none`} />
+        <div className={`absolute -top-[2px] left-1.5 right-1.5 h-[5px] ${wallColorClass(walls.top)} rounded-sm z-10 pointer-events-none animate-wall-set origin-left`} />
       )}
       {walls.bottom.owner && walls.bottom.owner !== 'edge' && (
-        <div className={`absolute -bottom-[2px] left-2 right-2 h-[3px] ${wallColorClass(walls.bottom)} rounded-full z-10 pointer-events-none`} />
+        <div className={`absolute -bottom-[2px] left-1.5 right-1.5 h-[5px] ${wallColorClass(walls.bottom)} rounded-sm z-10 pointer-events-none animate-wall-set origin-left`} />
       )}
       {walls.left.owner && walls.left.owner !== 'edge' && (
-        <div className={`absolute top-2 -left-[2px] bottom-2 w-[3px] ${wallColorClass(walls.left)} rounded-full z-10 pointer-events-none`} />
+        <div className={`absolute top-1.5 -left-[2px] bottom-1.5 w-[5px] ${wallColorClass(walls.left)} rounded-sm z-10 pointer-events-none animate-wall-set origin-top`} style={{transformOrigin: 'top'}} />
       )}
       {walls.right.owner && walls.right.owner !== 'edge' && (
-        <div className={`absolute top-2 -right-[2px] bottom-2 w-[3px] ${wallColorClass(walls.right)} rounded-full z-10 pointer-events-none`} />
+        <div className={`absolute top-1.5 -right-[2px] bottom-1.5 w-[5px] ${wallColorClass(walls.right)} rounded-sm z-10 pointer-events-none animate-wall-set origin-top`} style={{transformOrigin: 'top'}} />
       )}
 
       {/* Legal move indicator */}
       {isLegalMove && !cell.stone && phase === 'moving' && (
         <button
           onClick={onCellClick}
-          className="absolute inset-0 flex items-center justify-center cursor-pointer z-10 hover:bg-zinc-700/40 rounded-lg transition-colors"
+          className="absolute inset-0 flex items-center justify-center cursor-pointer z-10 hover:bg-surface-overlay rounded-lg transition-colors"
         >
           <div className={`w-3 h-3 rounded-full ${PLAYER_CONFIG[currentPlayer].dotBg}`} />
         </button>
@@ -102,7 +102,7 @@ export function Cell({
       {isClickable && !cell.stone && phase !== 'moving' && (
         <button
           onClick={onCellClick}
-          className="absolute inset-0 hover:bg-zinc-700/40 cursor-pointer transition-all duration-200 z-10 rounded-lg"
+          className="absolute inset-0 hover:bg-surface-overlay cursor-pointer transition-all duration-200 z-10 rounded-lg"
         />
       )}
 
@@ -110,12 +110,17 @@ export function Cell({
       {cell.stone && (
         <button
           onClick={isClickable ? onCellClick : undefined}
-          className={`rounded-full shadow-lg transition-all duration-300 flex items-center justify-center animate-stone-pop
-            ${PLAYER_CONFIG[cell.stone].bg} ${PLAYER_CONFIG[cell.stone].shadow}
-            ${isSelected ? 'scale-110 ring-2 ring-white/50' : ''}
+          className={`rounded-full transition-all duration-300 flex items-center justify-center animate-stone-pop
+            ${PLAYER_CONFIG[cell.stone].stoneClass}
+            ${isSelected ? 'scale-110 ring-2 ring-accent/70' : ''}
             ${isClickable ? 'hover:scale-110 cursor-pointer hover:brightness-110' : 'cursor-default'}
           `}
-          style={{ width: '65%', height: '65%', minWidth: 20, minHeight: 20, maxWidth: 52, maxHeight: 52 }}
+          style={{
+            width: '65%',
+            height: '65%',
+            minWidth: 20, minHeight: 20, maxWidth: 52, maxHeight: 52,
+            boxShadow: '0 1px 0 rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.5), inset 0 -2px 3px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
+          }}
         />
       )}
 
