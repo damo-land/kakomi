@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Noto_Sans, Noto_Sans_Mono } from "next/font/google";
+import { Noto_Sans, Noto_Sans_Mono, Noto_Serif_JP } from "next/font/google";
 import { AuthProvider } from "@/contexts/AuthContext";
 import "./globals.css";
 
@@ -15,6 +15,12 @@ const notoMono = Noto_Sans_Mono({
   weight: ["400", "500", "600", "700"],
 });
 
+const notoSerifJp = Noto_Serif_JP({
+  variable: "--font-noto-serif-jp",
+  weight: ["400", "500", "700"],
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Wall Go",
   description: "A strategic board game of walls and territory",
@@ -28,7 +34,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${notoSans.variable} ${notoMono.variable} antialiased`}
+        className={`${notoSans.variable} ${notoMono.variable} ${notoSerifJp.variable} antialiased`}
       >
         <AuthProvider>
           {children}
