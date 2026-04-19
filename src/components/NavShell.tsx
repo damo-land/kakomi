@@ -16,28 +16,29 @@ export function NavShell({ children }: NavShellProps) {
   const { user, profile, signOut } = useAuth();
 
   return (
-    <div className="min-h-dvh min-w-0 bg-zinc-800 flex">
+    <div className="min-h-dvh min-w-0 bg-surface-base flex">
       {/* Nav panel — same as Game.tsx */}
-      <nav className="w-56 shrink-0 flex flex-col bg-zinc-900 rounded-2xl border border-zinc-700/50 m-4 p-5">
-        <Link href="/" className="text-2xl font-extrabold tracking-tight text-zinc-100 px-2 py-2">
-          Wall Go
+      <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
+        <Link href="/" className="flex items-center gap-2.5 px-2 py-2">
+          <span className="font-serif text-accent text-2xl leading-none">囲</span>
+          <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
         </Link>
-        <div className="border-t border-zinc-700/40 mx-2 my-3" />
+        <div className="border-t border-ink-rule mx-2 my-3" />
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
           <PlusCircle size={18} className="opacity-60" /> New game
         </Link>
         <Link
           href="/play"
-          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
           <Globe size={18} className="opacity-60" /> Play online
         </Link>
         <Link
           href="/leaderboard"
-          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
           <Award size={18} className="opacity-60" /> Leaderboard
         </Link>
@@ -46,14 +47,14 @@ export function NavShell({ children }: NavShellProps) {
           <div className="flex flex-col gap-1 mt-1">
             <Link
               href="/profile"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
             >
               <User size={16} className="opacity-60" />
               <span className="truncate">{profile?.display_name || profile?.username || 'Profile'}</span>
             </Link>
             <button
               onClick={() => signOut()}
-              className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-ink-4 hover:text-ink-2 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
             >
               <LogOut size={16} className="opacity-60" /> Sign out
             </button>
@@ -61,7 +62,7 @@ export function NavShell({ children }: NavShellProps) {
         ) : (
           <Link
             href="/login"
-            className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+            className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
           >
             <User size={16} className="opacity-60" /> Sign in
           </Link>
