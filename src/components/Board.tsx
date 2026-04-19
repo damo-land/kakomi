@@ -17,6 +17,14 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
   const COL_LABELS = Array.from({ length: boardSize }, (_, i) => String.fromCharCode(65 + i));
   const ROW_LABELS = Array.from({ length: boardSize }, (_, i) => String(boardSize - i));
 
+  // Last move indicator — highlight from/to cells of the most recent move
+  const lastMove = state.moveLog.length > 0 ? state.moveLog[state.moveLog.length - 1] : null;
+  const lastMoveKeys = new Set<string>();
+  if (lastMove) {
+    lastMoveKeys.add(posKey(lastMove.from));
+    lastMoveKeys.add(posKey(lastMove.to));
+  }
+
   const legalMoveKeys = new Set(legalMoves.map(posKey));
   const legalWallMap = new Map<string, WallSide[]>();
   for (const w of legalWalls) {
@@ -97,6 +105,7 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
                     legalWallSides={wallSides}
                     territoryOwner={territoryOwner}
                     isNeutralLocked={isNeutralLocked}
+                    isLastMove={lastMoveKeys.has(key)}
                     isFinished={isFinished}
                     onCellClick={() => onCellClick(pos)}
                     onWallClick={(side) => onWallClick({ pos, side })}

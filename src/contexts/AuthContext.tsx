@@ -63,10 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getUser().then(({ data: { user: u } }: { data: { user: User | null } }) => {
       setUser(u);
       if (u) {
-        fetchProfile(u).then(() => setLoading(false));
+        fetchProfile(u).catch(() => {}).finally(() => setLoading(false));
       } else {
         setLoading(false);
       }
+    }).catch(() => {
+      setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(

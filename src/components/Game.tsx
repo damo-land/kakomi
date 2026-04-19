@@ -58,7 +58,7 @@ export function Game() {
   });
 
   // Record completed local games to the user's profile
-  useLocalGameRecorder(state, user?.id);
+  const { ratingChange } = useLocalGameRecorder(state, user?.id);
 
   const handleCellClick = useCallback((pos: Pos) => {
     if (isAITurn) return;
@@ -177,7 +177,7 @@ export function Game() {
               </div>
               <div className="w-72 shrink-0 flex flex-col gap-3">
                 {isFinished ? (
-                  <GameOverPanel state={state} onPlayAgain={handleNewGame} />
+                  <GameOverPanel state={state} onPlayAgain={handleNewGame} ratingChange={ratingChange} />
                 ) : (
                   <>
                     <InfoPanel state={state} isAIThinking={isAIThinking} />
@@ -241,7 +241,7 @@ export function Game() {
           <div className="w-full max-w-md flex flex-col gap-4">
             <InfoPanel state={state} isAIThinking={isAIThinking} />
             {isFinished && (
-              <GameOverPanel state={state} onPlayAgain={handleNewGame} />
+              <GameOverPanel state={state} onPlayAgain={handleNewGame} ratingChange={ratingChange} />
             )}
           </div>
         </div>
