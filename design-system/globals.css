@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+:root {
+  /* Surfaces — dark-first, warm ink undertone */
+  --surface-void:    oklch(0.08 0.008 160);
+  --surface-base:    oklch(0.14 0.010 160);
+  --surface-raised:  oklch(0.18 0.012 160);
+  --surface-sunken:  oklch(0.11 0.010 160);
+  --surface-overlay: oklch(0.22 0.014 160);
+  --surface-board:   oklch(0.20 0.015 155);
+
+  /* Ink */
+  --ink-1: oklch(0.96 0.008 85);
+  --ink-2: oklch(0.78 0.010 85);
+  --ink-3: oklch(0.58 0.010 85);
+  --ink-4: oklch(0.42 0.010 85);
+  --ink-rule: oklch(0.28 0.008 160);
+  --ink-rule-strong: oklch(0.35 0.010 160);
+
+  /* Players */
+  --p-vermilion: oklch(0.64 0.175 25);
+  --p-indigo:    oklch(0.58 0.160 265);
+  --p-moss:      oklch(0.62 0.120 155);
+  --p-amber:     oklch(0.72 0.140 75);
+
+  /* Ritual gold */
+  --accent: oklch(0.78 0.100 78);
+  --accent-dim: oklch(0.55 0.070 78);
+
+  /* Semantic */
+  --sem-win:   oklch(0.72 0.130 135);
+  --sem-warn:  oklch(0.75 0.140 70);
+  --sem-error: oklch(0.62 0.170 25);
+  --sem-info:  oklch(0.68 0.100 230);
+
+  --background: var(--surface-void);
+  --foreground: var(--ink-1);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-surface-void:    var(--surface-void);
+  --color-surface-base:    var(--surface-base);
+  --color-surface-raised:  var(--surface-raised);
+  --color-surface-sunken:  var(--surface-sunken);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-board:   var(--surface-board);
+
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-ink-rule: var(--ink-rule);
+  --color-ink-rule-strong: var(--ink-rule-strong);
+
+  --color-p-vermilion: var(--p-vermilion);
+  --color-p-indigo:    var(--p-indigo);
+  --color-p-moss:      var(--p-moss);
+  --color-p-amber:     var(--p-amber);
+
+  --color-accent:     var(--accent);
+  --color-accent-dim: var(--accent-dim);
+
+  --color-sem-win:   var(--sem-win);
+  --color-sem-warn:  var(--sem-warn);
+  --color-sem-error: var(--sem-error);
+  --color-sem-info:  var(--sem-info);
+
+  --font-sans:  var(--font-noto-sans);
+  --font-mono:  var(--font-noto-mono);
+  --font-serif: var(--font-noto-serif-jp);
+
+  --animate-pulse-slow: pulse-slow 2s ease-in-out infinite;
+  --animate-pulse-fast: pulse-fast 1s ease-in-out infinite;
+  --animate-stone-pop: stone-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-wall-set: wall-set 0.18s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.3s ease-out both;
+  --animate-dialog-in: dialog-in 0.25s ease-out both;
+  --animate-ring-pulse: ring-pulse 2.5s ease-in-out infinite;
+}
+
+body {
+  background: var(--surface-void);
+  color: var(--ink-1);
+  font-family: var(--font-noto-sans), sans-serif;
+}
+
+dialog::backdrop {
+  background: oklch(0.05 0.008 160 / 0.7);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes stone-pop {
+  0%   { transform: scale(0);    opacity: 0; }
+  60%  { transform: scale(1.12); }
+  100% { transform: scale(1);    opacity: 1; }
+}
+@keyframes wall-set {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes pulse-slow { 0%,100%{opacity:0.2} 50%{opacity:0.4} }
+@keyframes pulse-fast { 0%,100%{opacity:0.3} 50%{opacity:0.6} }
+@keyframes ring-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--ring-color, oklch(0.78 0.100 78 / 0.35)); }
+  50%      { box-shadow: 0 0 16px 4px var(--ring-color, oklch(0.78 0.100 78 / 0.35)); }
+}
+
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.35 0.010 160 / 0.5) transparent;
+}
+.scrollbar-subtle::-webkit-scrollbar { width: 4px; }
+.scrollbar-subtle::-webkit-scrollbar-track { background: transparent; }
+.scrollbar-subtle::-webkit-scrollbar-thumb { background: oklch(0.35 0.010 160 / 0.5); border-radius: 2px; }

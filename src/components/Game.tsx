@@ -15,6 +15,7 @@ import { TimerBar } from './TimerBar';
 import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
+import { MoveHistory } from './MoveHistory';
 import { Pos, WallAction, Handicaps, PlayerColor, AIDifficulty } from '@/lib/types';
 
 const mqSubscribe = (cb: () => void) => {
@@ -25,7 +26,7 @@ const mqSubscribe = (cb: () => void) => {
 const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
 const mqServerSnapshot = () => false;
 
-const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-surface-raised text-ink-3 border-ink-rule hover:bg-surface-overlay hover:text-ink-1 active:scale-95';
+const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-[120ms] cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-surface-raised text-ink-3 border-ink-rule hover:bg-surface-overlay hover:text-ink-1 active:scale-95';
 
 export function Game() {
   const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
@@ -97,7 +98,9 @@ export function Game() {
   }, [newGame]);
 
   return (
-    <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col">
+    <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
+      {/* Background flourish */}
+      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60">囲</span>
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
         turnTimeLimit={state.turnTimeLimit}
@@ -186,6 +189,7 @@ export function Game() {
                         <RotateCw size={18} /> Redo
                       </button>
                     </div>
+                    <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
                   </>
                 )}
               </div>

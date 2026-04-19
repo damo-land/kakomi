@@ -39,7 +39,7 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
     <div className="relative flex bg-surface-base rounded-lg p-1">
       {/* Sliding pill */}
       <div
-        className="absolute top-1 bottom-1 rounded-md bg-accent shadow-md shadow-accent/20 transition-all duration-200 ease-out"
+        className="absolute top-1 bottom-1 rounded-md bg-accent shadow-md shadow-accent/20 transition-all duration-[240ms] ease-out"
         style={{
           width: `calc(${100 / options.length}% - 0px)`,
           left: `calc(${(selectedIndex * 100) / options.length}% + 0px)`,
@@ -49,7 +49,7 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
         <button
           key={String(opt.value)}
           onClick={() => onChange(opt.value)}
-          className={`relative z-10 flex-1 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+          className={`relative z-10 flex-1 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors duration-[240ms] cursor-pointer ${
             opt.value === value ? 'text-surface-void' : 'text-ink-3 hover:text-ink-1'
           }`}
         >
@@ -195,7 +195,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           <table className="w-full border-separate border-spacing-y-1">
             <thead>
               <tr>
-                <th className="text-sm font-normal text-zinc-400 text-left pl-1 pb-1">Players</th>
+                <th className="text-sm font-normal text-ink-3 text-left pl-1 pb-1">Players</th>
                 <th className="text-xs font-normal text-ink-4 text-left pl-2 pb-1">Type</th>
                 <th className="text-xs font-normal text-ink-4 text-center pb-1 w-20">Handicap</th>
                 <th className="w-[30px]" />

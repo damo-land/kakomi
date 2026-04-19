@@ -54,9 +54,9 @@ export function RatingChart({ history }: RatingChartProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-3">
-        <span className="text-2xl font-bold text-zinc-100">{Math.round(current)}</span>
+        <span className="text-2xl font-bold font-mono tabular-nums text-ink-1">{Math.round(current)}</span>
         {trend !== 0 && (
-          <span className={`text-sm font-medium ${trend > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <span className={`text-sm font-medium font-mono ${trend > 0 ? 'text-sem-win' : 'text-sem-error'}`}>
             {trend > 0 ? '+' : ''}{Math.round(trend)}
           </span>
         )}
@@ -71,7 +71,7 @@ export function RatingChart({ history }: RatingChartProps) {
               y1={yScale(v)}
               x2={width - marginRight}
               y2={yScale(v)}
-              stroke="rgb(63, 63, 70)"
+              stroke="var(--ink-rule)"
               strokeWidth="0.5"
               strokeDasharray="4 4"
             />
@@ -79,7 +79,7 @@ export function RatingChart({ history }: RatingChartProps) {
               x={marginLeft - 8}
               y={yScale(v) + 4}
               textAnchor="end"
-              fill="rgb(113, 113, 122)"
+              fill="var(--ink-4)"
               fontSize="10"
               fontFamily="var(--font-noto-sans)"
             >
@@ -91,22 +91,22 @@ export function RatingChart({ history }: RatingChartProps) {
         {/* Fill gradient */}
         <defs>
           <linearGradient id="ratingFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgb(99, 102, 241)" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="rgb(99, 102, 241)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         <path d={fillPath} fill="url(#ratingFill)" />
 
         {/* Line */}
-        <path d={linePath} fill="none" stroke="rgb(99, 102, 241)" strokeWidth="2" strokeLinejoin="round" />
+        <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
 
         {/* Current point */}
         <circle
           cx={xScale(history.length - 1)}
           cy={yScale(current)}
           r="4"
-          fill="rgb(99, 102, 241)"
-          stroke="rgb(24, 24, 27)"
+          fill="var(--accent)"
+          stroke="var(--surface-void)"
           strokeWidth="2"
         />
 
@@ -117,7 +117,7 @@ export function RatingChart({ history }: RatingChartProps) {
             y1={yScale(1500)}
             x2={width - marginRight}
             y2={yScale(1500)}
-            stroke="rgb(161, 161, 170)"
+            stroke="var(--ink-3)"
             strokeWidth="0.5"
             strokeDasharray="2 3"
           />

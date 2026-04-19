@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="text-zinc-500">Loading...</div>}>
+    <Suspense fallback={<div className="text-ink-4">Loading...</div>}>
       <SignupForm />
     </Suspense>
   );
@@ -76,12 +76,12 @@ function SignupForm() {
   if (success) {
     return (
       <div className="w-full max-w-sm flex flex-col gap-4 text-center">
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100">Check your email</h1>
-        <p className="text-sm text-zinc-400">
-          We&apos;ve sent a confirmation link to <span className="text-zinc-200">{email}</span>.
+        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Check your email</h1>
+        <p className="text-sm text-ink-3">
+          We&apos;ve sent a confirmation link to <span className="text-ink-1">{email}</span>.
           Click the link to activate your account.
         </p>
-        <Link href="/login" className="text-sm text-indigo-400 hover:text-indigo-300 transition-colors">
+        <Link href="/login" className="text-sm text-accent hover:text-accent-dim transition-colors">
           Back to sign in
         </Link>
       </div>
@@ -91,13 +91,13 @@ function SignupForm() {
   return (
     <div className="w-full max-w-sm flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100">Create an account</h1>
-        <p className="text-sm text-zinc-500 mt-2">Join Wall Go and play online</p>
+        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Create an account</h1>
+        <p className="text-sm text-ink-3 mt-2">Join Wall Go and play online</p>
       </div>
 
       <button
         onClick={handleGoogleLogin}
-        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium hover:bg-zinc-700 transition-colors cursor-pointer"
+        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-lg bg-surface-raised border border-ink-rule text-ink-1 font-medium hover:bg-surface-overlay transition-colors cursor-pointer"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -109,38 +109,38 @@ function SignupForm() {
       </button>
 
       <div className="flex items-center gap-3">
-        <div className="flex-1 h-px bg-zinc-700/50" />
-        <span className="text-xs text-zinc-500">or</span>
-        <div className="flex-1 h-px bg-zinc-700/50" />
+        <div className="flex-1 h-px bg-ink-rule" />
+        <span className="text-xs text-ink-4">or</span>
+        <div className="flex-1 h-px bg-ink-rule" />
       </div>
 
       <form onSubmit={handleSignup} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="username" className="text-sm text-zinc-400">Username</label>
+          <label htmlFor="username" className="text-sm text-ink-3">Username</label>
           <input
             id="username"
             type="text"
             value={username}
             onChange={e => setUsername(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
             placeholder="your-username"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-sm text-zinc-400">Email</label>
+          <label htmlFor="email" className="text-sm text-ink-3">Email</label>
           <input
             id="email"
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
             placeholder="you@example.com"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-sm text-zinc-400">Password</label>
+          <label htmlFor="password" className="text-sm text-ink-3">Password</label>
           <input
             id="password"
             type="password"
@@ -148,27 +148,27 @@ function SignupForm() {
             onChange={e => setPassword(e.target.value)}
             required
             minLength={6}
-            className="px-3 py-2.5 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
             placeholder="At least 6 characters"
           />
         </div>
 
         {error && (
-          <p className="text-sm text-rose-400">{error}</p>
+          <p className="text-sm text-sem-error">{error}</p>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="px-4 py-2.5 rounded-lg bg-indigo-500 text-white font-semibold text-sm hover:bg-indigo-400 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-sm hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? 'Creating account...' : 'Create account'}
         </button>
       </form>
 
-      <p className="text-sm text-zinc-500 text-center">
+      <p className="text-sm text-ink-3 text-center">
         Already have an account?{' '}
-        <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} className="text-indigo-400 hover:text-indigo-300 transition-colors">
+        <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} className="text-accent hover:text-accent-dim transition-colors">
           Sign in
         </Link>
       </p>

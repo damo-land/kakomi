@@ -6,10 +6,10 @@ import type { SerializedMove } from '@/lib/supabase/types';
  * Each game uses channel name `game:{gameId}`.
  */
 export type GameMessage =
-  | { type: 'action'; move: SerializedMove; player: PlayerColor }
-  | { type: 'placement'; pos: [number, number]; player: PlayerColor; turn: number }
-  | { type: 'timeout'; player: PlayerColor }
-  | { type: 'resign'; player: PlayerColor }
+  | { type: 'action'; move: SerializedMove; player: PlayerColor; seq: number }
+  | { type: 'placement'; pos: [number, number]; player: PlayerColor; turn: number; seq: number }
+  | { type: 'timeout'; player: PlayerColor; seq: number }
+  | { type: 'resign'; player: PlayerColor; seq: number }
   | { type: 'ping' };
 
 export const GAME_CHANNEL_PREFIX = 'game:';

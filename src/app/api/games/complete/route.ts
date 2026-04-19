@@ -101,6 +101,17 @@ export async function POST(request: Request) {
     scoreB = 1;
   }
 
+  // Dampen rating impact for handicapped games.
+  // Handicaps give bonus territory points, making the outcome less indicative
+  // of true skill difference. We pull scores toward 0.5 (draw) proportionally.
+  const handicaps: Record<string, number> = game.handicaps || {};
+  const totalHandicap = Object.values(handicaps).reduce((sum: number, v: number) => sum + Math.abs(v), 0);
+  if (totalHandicap > 0) {
+    const dampening = 1 / (1 + totalHandicap * 0.15);
+    scoreR = 0.5 + (scoreR - 0.5) * dampening;
+    scoreB = 0.5 + (scoreB - 0.5) * dampening;
+  }
+
   // Update ratings
   const playerR: GlickoPlayer = { rating: ratingR.rating, rd: ratingR.rd, volatility: ratingR.volatility };
   const playerB: GlickoPlayer = { rating: ratingB.rating, rd: ratingB.rd, volatility: ratingB.volatility };
@@ -108,10 +119,10 @@ export async function POST(request: Request) {
   const newRatingR = glicko2Update(playerR, [{ opponent: playerB, score: scoreR }]);
   const newRatingB = glicko2Update(playerB, [{ opponent: playerR, score: scoreB }]);
 
-  // Determine result type for stats
-  const rWin = scoreR === 1 ? 1 : 0;
-  const rLoss = scoreR === 0 ? 1 : 0;
-  const rDraw = scoreR === 0.5 ? 1 : 0;
+  // Determine result type for stats (use original winner, not dampened scores)
+  const isDraw = game.winner === 'draw';
+  const rWon = game.winner === 'R';
+  const bWon = game.winner === 'B';
 
   // Update both ratings in the database (using admin client to bypass RLS)
   await Promise.all([
@@ -122,9 +133,9 @@ export async function POST(request: Request) {
         rd: newRatingR.rd,
         volatility: newRatingR.volatility,
         games_played: ratingR.games_played + 1,
-        wins: ratingR.wins + rWin,
-        losses: ratingR.losses + rLoss,
-        draws: ratingR.draws + rDraw,
+        wins: ratingR.wins + (rWon ? 1 : 0),
+        losses: ratingR.losses + (bWon ? 1 : 0),
+        draws: ratingR.draws + (isDraw ? 1 : 0),
         last_game_at: new Date().toISOString(),
       })
       .eq('user_id', game.player_r)
@@ -137,9 +148,9 @@ export async function POST(request: Request) {
         rd: newRatingB.rd,
         volatility: newRatingB.volatility,
         games_played: ratingB.games_played + 1,
-        wins: ratingB.wins + (1 - rWin - rDraw),
-        losses: ratingB.losses + (1 - (1 - rWin - rDraw) - rDraw),
-        draws: ratingB.draws + rDraw,
+        wins: ratingB.wins + (bWon ? 1 : 0),
+        losses: ratingB.losses + (rWon ? 1 : 0),
+        draws: ratingB.draws + (isDraw ? 1 : 0),
         last_game_at: new Date().toISOString(),
       })
       .eq('user_id', game.player_b)

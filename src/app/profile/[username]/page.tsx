@@ -63,7 +63,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
     return (
       <NavShell>
         <div className="flex items-center justify-center h-full">
-          <p className="text-zinc-500">Loading...</p>
+          <p className="text-ink-4">Loading...</p>
         </div>
       </NavShell>
     );
@@ -73,8 +73,8 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
     return (
       <NavShell>
         <div className="flex flex-col items-center justify-center h-full gap-4">
-          <p className="text-rose-400">{error || 'Player not found'}</p>
-          <Link href="/" className="text-sm text-zinc-400 hover:text-zinc-200 transition-colors">
+          <p className="text-sem-error">{error || 'Player not found'}</p>
+          <Link href="/" className="text-sm text-ink-3 hover:text-ink-1 transition-colors">
             Back home
           </Link>
         </div>
@@ -88,19 +88,19 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
   return (
     <NavShell>
       <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100">
+        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">
           {profile.display_name || profile.username}
         </h1>
 
         {/* Profile info */}
-        <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5 flex items-center gap-5">
-          <div className="w-14 h-14 rounded-full bg-zinc-700 flex items-center justify-center text-xl font-bold text-zinc-300 shrink-0">
+        <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5 flex items-center gap-5">
+          <div className="w-14 h-14 rounded-full bg-surface-overlay flex items-center justify-center text-xl font-bold text-ink-2 shrink-0">
             {(profile.display_name || profile.username).charAt(0).toUpperCase()}
           </div>
           <div>
-            <h2 className="text-lg font-bold text-zinc-100">{profile.display_name || profile.username}</h2>
-            <p className="text-sm text-zinc-500">@{profile.username}</p>
-            <p className="text-xs text-zinc-600 mt-1">
+            <h2 className="text-lg font-bold text-ink-1">{profile.display_name || profile.username}</h2>
+            <p className="text-sm text-ink-3">@{profile.username}</p>
+            <p className="text-xs text-ink-4 mt-1">
               Joined {new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
             </p>
           </div>
@@ -114,8 +114,8 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
               onClick={() => setSelectedBoardSize(size)}
               className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer border ${
                 selectedBoardSize === size
-                  ? 'bg-zinc-700/50 text-zinc-200 border-zinc-600'
-                  : 'bg-zinc-800/50 text-zinc-500 border-zinc-700/40 hover:text-zinc-300 hover:border-zinc-600'
+                  ? 'bg-surface-overlay text-ink-1 border-ink-rule-strong'
+                  : 'bg-surface-base text-ink-3 border-ink-rule hover:text-ink-1 hover:border-ink-rule-strong'
               }`}
             >
               {size} × {size}
@@ -126,8 +126,8 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
         <StatsCard rating={currentRating} />
 
         {filteredHistory.length > 1 && (
-          <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5">
-            <h3 className="text-sm font-medium text-zinc-400 mb-4">Rating over time</h3>
+          <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
+            <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-4">Rating over time</h3>
             <RatingChart history={filteredHistory} />
           </div>
         )}

@@ -116,7 +116,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
           return (
             <div
               key={player}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-300 ${
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-[240ms] ${
                 isActive
                   ? 'bg-accent/8 border-accent-dim'
                   : 'bg-surface-base border-ink-rule'

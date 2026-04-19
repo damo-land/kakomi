@@ -63,7 +63,7 @@ export function Cell({
 
   return (
     <div
-      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-500 rounded sm:rounded-lg border border-ink-rule
+      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-[420ms] rounded sm:rounded-lg border border-ink-rule
         ${isSelected ? 'bg-surface-overlay' : 'bg-surface-board'}
         ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
       `}
@@ -102,7 +102,7 @@ export function Cell({
       {isClickable && !cell.stone && phase !== 'moving' && (
         <button
           onClick={onCellClick}
-          className="absolute inset-0 hover:bg-surface-overlay cursor-pointer transition-all duration-200 z-10 rounded-lg"
+          className="absolute inset-0 hover:bg-surface-overlay cursor-pointer transition-all duration-[120ms] z-10 rounded-lg"
         />
       )}
 
@@ -110,7 +110,7 @@ export function Cell({
       {cell.stone && (
         <button
           onClick={isClickable ? onCellClick : undefined}
-          className={`rounded-full transition-all duration-300 flex items-center justify-center animate-stone-pop
+          className={`rounded-full transition-all duration-[240ms] flex items-center justify-center animate-stone-pop
             ${PLAYER_CONFIG[cell.stone].stoneClass}
             ${isSelected ? 'scale-110 ring-2 ring-accent/70' : ''}
             ${isClickable ? 'hover:scale-110 cursor-pointer hover:brightness-110' : 'cursor-default'}

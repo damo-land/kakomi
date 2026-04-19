@@ -9,8 +9,8 @@ interface StatsCardProps {
 export function StatsCard({ rating }: StatsCardProps) {
   if (!rating) {
     return (
-      <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5">
-        <p className="text-sm text-zinc-500">No rated games played at this board size yet.</p>
+      <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
+        <p className="text-sm text-ink-3">No rated games played at this board size yet.</p>
       </div>
     );
   }
@@ -19,7 +19,7 @@ export function StatsCard({ rating }: StatsCardProps) {
   const winRate = totalGames > 0 ? ((rating.wins / totalGames) * 100).toFixed(1) : '0';
 
   return (
-    <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5">
+    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <StatItem
           label="Rating"
@@ -52,10 +52,10 @@ function StatItem({ label, value, subtext, highlight }: {
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-zinc-500 uppercase tracking-wide">{label}</span>
-      <span className={`text-lg font-bold ${highlight ? 'text-indigo-300' : 'text-zinc-200'}`}>
+      <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">{label}</span>
+      <span className={`text-lg font-bold font-mono tabular-nums ${highlight ? 'text-accent' : 'text-ink-1'}`}>
         {value}
-        {subtext && <span className="text-xs font-normal text-zinc-500 ml-1">{subtext}</span>}
+        {subtext && <span className="text-xs font-normal text-ink-4 ml-1">{subtext}</span>}
       </span>
     </div>
   );

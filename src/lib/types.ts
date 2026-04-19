@@ -135,6 +135,13 @@ export type PlayerType = 'human' | AIDifficulty;
 
 export type GameMode = 'local' | 'online';
 
+export interface MoveLogEntry {
+  player: PlayerColor;
+  from: Pos;
+  to: Pos;
+  wall: WallAction;
+}
+
 export interface GameState {
   board: Cell[][];
   boardSize: number;
@@ -157,6 +164,7 @@ export interface GameState {
   handicaps: Handicaps;
   history: GameSnapshot[];
   future: GameSnapshot[];
+  moveLog: MoveLogEntry[];
   userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
   scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
   influenceHistory: Array<Partial<Record<PlayerColor, number>>>;
