@@ -2,6 +2,7 @@
 
 import { GameState, PlayerColor, PLAYER_CONFIG } from '@/lib/types';
 import { placingOrder, getPlacementConfig } from '@/utils/board';
+import { useAuth } from '@/contexts/AuthContext';
 import { Identicon } from './Identicon';
 
 interface InfoPanelProps {
@@ -32,8 +33,13 @@ function placementHint(state: GameState): string | null {
 }
 
 export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
+  const { profile } = useAuth();
   const isActionPhase = state.phase !== 'placing' && state.phase !== 'finished';
   const turnConfig = PLAYER_CONFIG[state.currentPlayer];
+
+  // In local mode, show the signed-in user's name for the sole human player
+  const humanPlayers = state.players.filter(p => state.aiConfig[p] === undefined);
+  const soloHumanColor = humanPlayers.length === 1 ? humanPlayers[0] : null;
 
   const timerDisplay = isActionPhase && state.turnTimeLimit > 0
     ? `${state.turnTimeRemaining}s`
@@ -120,7 +126,11 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
                 <Identicon seed={identity.seed} color={config.rgba} size={28} />
               )}
               <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-zinc-400'}`}>
-                {config.name}
+                {state.mode === 'online' && identity?.name
+                  ? identity.name
+                  : (state.mode === 'local' && player === soloHumanColor && profile?.display_name)
+                    ? profile.display_name
+                    : config.name}
                 {state.aiConfig[player] !== undefined && (
                   <span className="text-xs text-zinc-600 ml-1.5">AI</span>
                 )}

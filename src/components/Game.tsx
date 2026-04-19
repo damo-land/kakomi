@@ -1,10 +1,13 @@
 'use client';
 
 import { useState, useCallback, useSyncExternalStore } from 'react';
-import { PlusCircle, HelpCircle, RotateCcw, RotateCw } from 'react-feather';
+import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Globe, Award } from 'react-feather';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/store/gameStore';
 import { useTimer } from '@/hooks/useTimer';
 import { useAI } from '@/hooks/useAI';
+import { useLocalGameRecorder } from '@/hooks/useLocalGameRecorder';
 import { Board } from './Board';
 import { InfoPanel } from './InfoPanel';
 import { RulesPanel } from './RulesPanel';
@@ -26,6 +29,7 @@ const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-n
 
 export function Game() {
   const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
+  const { user, profile, signOut } = useAuth();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
   const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
@@ -51,6 +55,9 @@ export function Game() {
     onAIMove: handleAIMove,
     onAIPlace: handleAIPlace,
   });
+
+  // Record completed local games to the user's profile
+  useLocalGameRecorder(state, user?.id);
 
   const handleCellClick = useCallback((pos: Pos) => {
     if (isAITurn) return;
@@ -113,6 +120,18 @@ export function Game() {
             >
               <PlusCircle size={18} className="opacity-60" /> New game
             </button>
+            <Link
+              href="/play"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+            >
+              <Globe size={18} className="opacity-60" /> Play online
+            </Link>
+            <Link
+              href="/leaderboard"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+            >
+              <Award size={18} className="opacity-60" /> Leaderboard
+            </Link>
             <div className="flex-1" />
             <button
               onClick={() => setRulesOpen(true)}
@@ -120,6 +139,30 @@ export function Game() {
             >
               <HelpCircle size={18} className="opacity-60" /> Rules
             </button>
+            {user ? (
+              <div className="flex flex-col gap-1 mt-1">
+                <Link
+                  href="/profile"
+                  className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+                >
+                  <User size={16} className="opacity-60" />
+                  <span className="truncate">{profile?.display_name || profile?.username || 'Profile'}</span>
+                </Link>
+                <button
+                  onClick={() => signOut()}
+                  className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+                >
+                  <LogOut size={16} className="opacity-60" /> Sign out
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-400 hover:text-zinc-200 transition-colors rounded-lg hover:bg-zinc-800/60"
+              >
+                <User size={16} className="opacity-60" /> Sign in
+              </Link>
+            )}
           </nav>
 
           {/* Board + info panel grouped, centered as a unit */}
@@ -157,12 +200,24 @@ export function Game() {
             <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 mr-auto">
               Wall Go
             </h1>
+            <Link href="/play" className={btnClass}>
+              Online
+            </Link>
             <button onClick={handleNewGame} className={btnClass}>
               New game
             </button>
             <button onClick={() => setRulesOpen(true)} className={btnClass}>
               Rules
             </button>
+            {user ? (
+              <Link href="/profile" className={btnClass}>
+                <User size={14} />
+              </Link>
+            ) : (
+              <Link href="/login" className={btnClass}>
+                Sign in
+              </Link>
+            )}
           </div>
 
           <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
