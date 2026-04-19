@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { PlayerColor, GameState, PLAYER_CONFIG } from '@/lib/types';
+import { useAuth } from '@/contexts/AuthContext';
 import { Identicon } from './Identicon';
 import { ScoreChart } from './ScoreChart';
 
@@ -11,6 +12,7 @@ interface GameOverPanelProps {
 }
 
 export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
+  const { profile } = useAuth();
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(true);
   const [analysisError, setAnalysisError] = useState(false);
@@ -19,6 +21,18 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
   const winnerColor = state.winner as PlayerColor;
   const winnerConfig = !isDraw ? PLAYER_CONFIG[winnerColor] : null;
   const winnerIdentity = !isDraw ? state.userIdentities[winnerColor] : null;
+
+  // Determine which player is the signed-in human (only when exactly 1 human)
+  const humanPlayers = state.players.filter(p => state.aiConfig[p] === undefined);
+  const soloHumanColor = humanPlayers.length === 1 ? humanPlayers[0] : null;
+
+  function getPlayerName(player: PlayerColor): string {
+    const config = PLAYER_CONFIG[player];
+    const identity = state.userIdentities[player];
+    if (state.mode === 'online' && identity?.name) return identity.name;
+    if (state.mode === 'local' && player === soloHumanColor && profile?.display_name) return profile.display_name;
+    return config.name;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +86,7 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
           <Identicon seed={winnerIdentity.seed} color={winnerConfig.rgba} size={32} />
         )}
         <span className="text-xl font-extrabold text-zinc-100">
-          {isDraw ? 'Draw!' : `${winnerConfig!.name} wins!`}
+          {isDraw ? 'Draw!' : `${getPlayerName(winnerColor)} wins!`}
         </span>
       </div>
 
@@ -89,7 +103,7 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
                   <Identicon seed={identity.seed} color={config.rgba} size={18} />
                 )}
                 <span className={`text-sm flex-1 ${isWinner ? 'text-zinc-100 font-semibold' : 'text-zinc-400'}`}>
-                  {config.name}
+                  {getPlayerName(player)}
                 </span>
                 <span className={`font-mono font-bold text-sm ${config.text}`}>
                   {(state.handicaps[player] ?? 0) > 0 ? (

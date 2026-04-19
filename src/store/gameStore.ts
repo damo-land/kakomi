@@ -1,6 +1,7 @@
 import { useReducer, useCallback } from 'react';
 import {
   AIDifficulty,
+  GameMode,
   GameState,
   GameSnapshot,
   Handicaps,
@@ -35,7 +36,12 @@ type Action =
   | { type: 'TIMEOUT' }
   | { type: 'NEW_GAME'; timeLimit: number; boardSize: number; players: PlayerColor[]; handicaps: Handicaps; aiConfig: Partial<Record<PlayerColor, AIDifficulty>> }
   | { type: 'AI_MOVE'; action: PlayerAction }
-  | { type: 'AI_PLACE'; pos: Pos };
+  | { type: 'AI_PLACE'; pos: Pos }
+  | { type: 'SET_GAME_ID'; gameId: string }
+  | { type: 'REMOTE_ACTION'; action: PlayerAction }
+  | { type: 'REMOTE_PLACE'; pos: Pos }
+  | { type: 'RESIGN'; player: PlayerColor }
+  | { type: 'SET_ONLINE_GAME'; gameId: string; localPlayer: PlayerColor; boardSize: number; timeLimit: number; players: PlayerColor[]; handicaps: Handicaps; identities?: Partial<Record<PlayerColor, UserIdentity>> };
 
 function createSnapshot(state: GameState): GameSnapshot {
   return {
@@ -112,6 +118,9 @@ function createInitialState(
     userIdentities: identities,
     scoreHistory: [{ ...emptyScores }],
     influenceHistory: [{ ...emptyScores }],
+    mode: 'local',
+    gameId: null,
+    localPlayer: null,
   };
 }
 
@@ -596,6 +605,101 @@ function reducer(state: GameState, action: Action): GameState {
       return createInitialState(state.turnTimeLimit, state.boardSize, [...state.players], state.handicaps, { ...state.aiConfig }, true);
     }
 
+    case 'SET_GAME_ID': {
+      return { ...state, gameId: action.gameId };
+    }
+
+    case 'SET_ONLINE_GAME': {
+      const newState = createInitialState(
+        action.timeLimit,
+        action.boardSize,
+        action.players,
+        action.handicaps,
+        {},
+        true,
+      );
+      newState.mode = 'online';
+      newState.gameId = action.gameId;
+      newState.localPlayer = action.localPlayer;
+      if (action.identities) {
+        newState.userIdentities = { ...newState.userIdentities, ...action.identities };
+      }
+      return newState;
+    }
+
+    case 'REMOTE_ACTION': {
+      // Apply a remote player's complete action (same logic as AI_MOVE but for remote players)
+      if (state.phase !== 'selecting') return state;
+
+      const { from, to, wall } = action.action;
+      const player = state.currentPlayer;
+
+      const newState = {
+        ...state,
+        board: cloneBoard(state.board),
+        history: [...state.history, createSnapshot(state)],
+        future: [],
+      };
+
+      if (to.x !== from.x || to.y !== from.y) {
+        newState.board[from.y][from.x].stone = null;
+        newState.board[to.y][to.x].stone = player;
+      }
+
+      placeWall(newState.board, wall, player);
+      updateTerritoryAndScores(newState);
+      advanceTurn(newState);
+
+      return newState;
+    }
+
+    case 'REMOTE_PLACE': {
+      if (state.phase !== 'placing') return state;
+
+      const { pos } = action;
+      if (state.board[pos.y][pos.x].stone !== null) return state;
+
+      const newState = {
+        ...state,
+        board: cloneBoard(state.board),
+        history: [...state.history, createSnapshot(state)],
+        future: [],
+      };
+
+      const order = placingOrder(newState.players, newState.boardSize);
+      const { fixedPerPlayer } = getPlacementConfig(newState.boardSize, newState.players.length);
+      const fixedStones = newState.players.length * fixedPerPlayer;
+      const placeIndex = newState.stonesPlaced - fixedStones;
+      if (placeIndex >= order.length) return state;
+
+      const playerToPlace = order[placeIndex];
+
+      newState.board[pos.y][pos.x].stone = playerToPlace;
+      newState.stonesPlaced++;
+
+      const nextPlaceIndex = newState.stonesPlaced - fixedStones;
+      if (nextPlaceIndex >= order.length) {
+        newState.phase = 'selecting';
+        newState.currentPlayer = 'R';
+        newState.turnTimeRemaining = newState.turnTimeLimit;
+        updateTerritoryAndScores(newState);
+      } else {
+        newState.currentPlayer = order[nextPlaceIndex];
+      }
+
+      return newState;
+    }
+
+    case 'RESIGN': {
+      if (state.phase === 'finished') return state;
+      const remaining = state.players.filter(p => p !== action.player);
+      return {
+        ...state,
+        phase: 'finished',
+        winner: remaining.length === 1 ? remaining[0] : determineWinner(state.board, state.players, state.handicaps),
+      };
+    }
+
     default:
       return state;
   }
@@ -621,9 +725,20 @@ export function useGameStore() {
     dispatch({ type: 'AI_MOVE', action }), []);
   const aiPlace = useCallback((pos: Pos) =>
     dispatch({ type: 'AI_PLACE', pos }), []);
+  const setGameId = useCallback((gameId: string) =>
+    dispatch({ type: 'SET_GAME_ID', gameId }), []);
+  const setOnlineGame = useCallback((gameId: string, localPlayer: PlayerColor, boardSize: number, timeLimit: number, players: PlayerColor[], handicaps: Handicaps, identities?: Partial<Record<PlayerColor, UserIdentity>>) =>
+    dispatch({ type: 'SET_ONLINE_GAME', gameId, localPlayer, boardSize, timeLimit, players, handicaps, identities }), []);
+  const remoteAction = useCallback((action: PlayerAction) =>
+    dispatch({ type: 'REMOTE_ACTION', action }), []);
+  const remotePlace = useCallback((pos: Pos) =>
+    dispatch({ type: 'REMOTE_PLACE', pos }), []);
+  const resign = useCallback((player: PlayerColor) =>
+    dispatch({ type: 'RESIGN', player }), []);
 
   return {
     state,
+    dispatch,
     placeStone,
     selectPiece,
     moveTo,
@@ -638,5 +753,10 @@ export function useGameStore() {
     newGame,
     aiMove,
     aiPlace,
+    setGameId,
+    setOnlineGame,
+    remoteAction,
+    remotePlace,
+    resign,
   };
 }

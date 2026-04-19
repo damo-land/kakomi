@@ -113,6 +113,8 @@ export type AIDifficulty = 'beginner' | 'advanced' | 'expert';
 
 export type PlayerType = 'human' | AIDifficulty;
 
+export type GameMode = 'local' | 'online';
+
 export interface GameState {
   board: Cell[][];
   boardSize: number;
@@ -138,6 +140,10 @@ export interface GameState {
   userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
   scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
   influenceHistory: Array<Partial<Record<PlayerColor, number>>>;
+  // Multiplayer fields
+  mode: GameMode;
+  gameId: string | null;
+  localPlayer: PlayerColor | null;
 }
 
 export interface GameSnapshot {
