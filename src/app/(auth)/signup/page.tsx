@@ -36,8 +36,10 @@ function SignupForm() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
-      setError('Username can only contain letters, numbers, hyphens, and underscores');
+    const normalizedUsername = username.trim().toLowerCase();
+
+    if (!/^[a-z0-9_-]+$/.test(normalizedUsername)) {
+      setError('Username can only contain lowercase letters, numbers, hyphens, and underscores');
       setLoading(false);
       return;
     }
@@ -46,7 +48,7 @@ function SignupForm() {
       email,
       password,
       options: {
-        data: { username, display_name: username },
+        data: { username: normalizedUsername, display_name: normalizedUsername },
         emailRedirectTo: `${window.location.origin}/callback?redirect=${encodeURIComponent(redirect)}`,
       },
     });

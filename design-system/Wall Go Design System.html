@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wall Go — Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--f-sans);
+    background: var(--surface-void);
+    color: var(--ink-1);
+    font-size: var(--t-body);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  a { color: inherit; }
+
+  /* ------- Page shell ------- */
+  .page {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 80px 48px 120px;
+  }
+
+  /* ------- Masthead ------- */
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 48px;
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--ink-rule);
+    margin-bottom: 80px;
+  }
+  .masthead .kanji {
+    font-family: var(--f-serif);
+    font-size: 180px;
+    line-height: 0.8;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: -0.04em;
+    margin: 0;
+  }
+  .masthead h1 {
+    font-family: var(--f-serif);
+    font-weight: 500;
+    font-size: 72px;
+    line-height: 1;
+    margin: 0 0 16px 0;
+    letter-spacing: -0.02em;
+  }
+  .masthead .sub {
+    color: var(--ink-3);
+    font-size: var(--t-body);
+    max-width: 52ch;
+    margin: 0;
+  }
+  .masthead .tag {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-dim);
+    margin-bottom: 24px;
+    display: block;
+  }
+
+  /* ------- Section ------- */
+  section { margin-bottom: 96px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ink-rule);
+  }
+  .section-head .num {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--accent-dim);
+    letter-spacing: 0.14em;
+    padding-top: 6px;
+  }
+  .section-head h2 {
+    font-family: var(--f-serif);
+    font-weight: 500;
+    font-size: var(--t-h1);
+    margin: 0;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .section-head .note {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-size: var(--t-small);
+    max-width: 36ch;
+    text-align: right;
+  }
+  .section-sub {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 40px 0 16px;
+  }
+
+  /* ------- Grid helpers ------- */
+  .grid { display: grid; gap: 16px; }
+  .g-2 { grid-template-columns: repeat(2, 1fr); }
+  .g-3 { grid-template-columns: repeat(3, 1fr); }
+  .g-4 { grid-template-columns: repeat(4, 1fr); }
+  .g-5 { grid-template-columns: repeat(5, 1fr); }
+  .g-6 { grid-template-columns: repeat(6, 1fr); }
+
+  /* ------- Swatch ------- */
+  .swatch {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .swatch .chip {
+    aspect-ratio: 16 / 11;
+    position: relative;
+  }
+  .swatch .meta {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--ink-rule);
+  }
+  .swatch .name {
+    font-family: var(--f-sans);
+    font-weight: 600;
+    font-size: var(--t-small);
+    color: var(--ink-1);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .swatch .name .cjk {
+    font-family: var(--f-serif);
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .swatch .val {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+    margin-top: 4px;
+  }
+  .swatch .role {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    margin-top: 2px;
+  }
+
+  /* ------- Stone preview on chip ------- */
+  .chip-stone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-board);
+  }
+  .stone-preview {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    position: relative;
+  }
+  .stone-preview::after {
+    content: '';
+    position: absolute;
+    inset: 3px 6px 8px 3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.4), transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ------- Type specimens ------- */
+  .type-spec {
+    display: grid;
+    grid-template-columns: 140px 1fr auto;
+    gap: 24px;
+    align-items: baseline;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--ink-rule);
+  }
+  .type-spec .lbl {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .type-spec .specimen { color: var(--ink-1); }
+  .type-spec .meta {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-4);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* ------- Buttons ------- */
+  .btn {
+    font-family: var(--f-sans);
+    font-weight: 600;
+    font-size: var(--t-small);
+    padding: 10px 18px;
+    border-radius: var(--r-md);
+    border: 1px solid transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background var(--dur-fast) var(--ease-ink), border-color var(--dur-fast), transform var(--dur-fast);
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--ink-1);
+    color: var(--surface-void);
+  }
+  .btn-primary:hover { background: oklch(0.88 0.012 85); }
+  .btn-accent {
+    background: var(--accent);
+    color: var(--surface-void);
+  }
+  .btn-accent:hover { background: oklch(0.85 0.105 78); }
+  .btn-secondary {
+    background: var(--surface-raised);
+    color: var(--ink-1);
+    border-color: var(--ink-rule-strong);
+  }
+  .btn-secondary:hover { background: var(--surface-overlay); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .btn-ghost:hover { color: var(--ink-1); background: var(--surface-raised); }
+  .btn-danger {
+    background: transparent;
+    color: var(--sem-error);
+    border-color: color-mix(in oklch, var(--sem-error) 40%, transparent);
+  }
+  .btn-danger:hover { background: color-mix(in oklch, var(--sem-error) 12%, transparent); }
+  .btn-sm { padding: 6px 12px; font-size: var(--t-micro); }
+  .btn-lg { padding: 14px 24px; font-size: var(--t-body); }
+
+  /* ------- Card ------- */
+  .card {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    padding: 20px;
+  }
+  .card-title {
+    font-family: var(--f-serif);
+    font-weight: 500;
+    font-size: var(--t-h3);
+    margin: 0 0 4px;
+  }
+  .card-sub {
+    font-size: var(--t-small);
+    color: var(--ink-3);
+    margin: 0 0 16px;
+  }
+
+  /* ------- Form ------- */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .input {
+    font-family: var(--f-sans);
+    font-size: var(--t-body);
+    padding: 10px 14px;
+    background: var(--surface-sunken);
+    color: var(--ink-1);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-md);
+    outline: none;
+    transition: border-color var(--dur-fast);
+  }
+  .input:focus { border-color: var(--accent-dim); }
+  .input::placeholder { color: var(--ink-4); }
+
+  /* ------- Nav preview ------- */
+  .nav-preview {
+    background: var(--surface-base);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 32px;
+  }
+  .nav-brand {
+    font-family: var(--f-serif);
+    font-size: 20px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-brand .brand-mark {
+    font-family: var(--f-serif);
+    font-weight: 400;
+    font-size: 24px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .nav-link {
+    font-size: var(--t-small);
+    color: var(--ink-3);
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    transition: color var(--dur-fast), background var(--dur-fast);
+  }
+  .nav-link:hover { color: var(--ink-1); }
+  .nav-link.active { color: var(--ink-1); background: var(--surface-raised); }
+  .nav-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* ------- Modal preview ------- */
+  .modal-preview {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule-strong);
+    border-radius: var(--r-lg);
+    padding: 28px;
+    max-width: 440px;
+    box-shadow: var(--sh-lg);
+  }
+
+  /* ------- Tag / pill ------- */
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: var(--r-full);
+    background: var(--surface-sunken);
+    border: 1px solid var(--ink-rule);
+    color: var(--ink-2);
+  }
+  .tag-pill .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ------- Board preview ------- */
+  .board-wrap {
+    background: var(--surface-sunken);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .board {
+    --cell: 56px;
+    --size: 7;
+    width: calc(var(--cell) * var(--size));
+    height: calc(var(--cell) * var(--size));
+    background: var(--surface-board);
+    border-radius: var(--r-md);
+    position: relative;
+    box-shadow: inset 0 0 0 1px oklch(0.28 0.010 160), inset 0 2px 0 rgba(255,255,255,0.04), 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .board .grid-lines {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, oklch(0.28 0.010 160) 1px, transparent 1px),
+      linear-gradient(to bottom, oklch(0.28 0.010 160) 1px, transparent 1px);
+    background-size: var(--cell) var(--cell);
+    background-position: 0 0;
+    border-radius: var(--r-md);
+  }
+  .board .cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--size), 1fr); grid-template-rows: repeat(var(--size), 1fr); }
+  .board .cell { position: relative; }
+
+  /* Stone */
+  .stone {
+    position: absolute;
+    width: 76%;
+    height: 76%;
+    top: 12%;
+    left: 12%;
+    border-radius: 50%;
+    box-shadow: var(--sh-stone);
+  }
+  .stone::after {
+    content: '';
+    position: absolute;
+    inset: 10% 18% 30% 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 60%);
+  }
+  .stone.vermilion { background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%); }
+  .stone.indigo    { background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%); }
+  .stone.moss      { background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%); }
+  .stone.amber     { background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); }
+
+  /* Walls — sit between cells, architectural */
+  .wall {
+    position: absolute;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 0 6px rgba(0,0,0,0.4);
+    z-index: 2;
+  }
+  .wall.h { height: 7px; }      /* horizontal — between vertically adjacent cells */
+  .wall.v { width: 7px; }       /* vertical — between horizontally adjacent cells */
+  .wall.vermilion { background: linear-gradient(180deg, var(--p-vermilion-glow), var(--p-vermilion)); }
+  .wall.indigo    { background: linear-gradient(180deg, var(--p-indigo-glow), var(--p-indigo)); }
+  .wall.moss      { background: linear-gradient(180deg, var(--p-moss-glow), var(--p-moss)); }
+  .wall.amber     { background: linear-gradient(180deg, var(--p-amber-glow), var(--p-amber)); }
+
+  /* Turn indicator — ring of gold around active stone */
+  .stone.active {
+    box-shadow: var(--sh-stone), var(--sh-glow-turn);
+  }
+
+  /* Cell highlight / last-move */
+  .cell.last-move::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 1px solid var(--accent-dim);
+    border-radius: var(--r-sm);
+    opacity: 0.6;
+  }
+  .cell.valid-placement::before {
+    content: '';
+    position: absolute;
+    inset: 40%;
+    border-radius: 50%;
+    background: var(--ink-3);
+    opacity: 0.25;
+  }
+
+  /* Board coords */
+  .board-coords {
+    position: absolute;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--ink-4);
+  }
+  .board-coords.top, .board-coords.bottom { left: 0; right: 0; display: flex; justify-content: space-around; }
+  .board-coords.top { top: -18px; }
+  .board-coords.bottom { bottom: -18px; }
+  .board-coords.left, .board-coords.right { top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-around; }
+  .board-coords.left { left: -18px; }
+  .board-coords.right { right: -18px; }
+
+  /* ------- Player HUD ------- */
+  .player-hud {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-md);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: border-color var(--dur-med), background var(--dur-med);
+  }
+  .player-hud .p-stone {
+    width: 28px; height: 28px; border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: var(--sh-stone);
+    position: relative;
+  }
+  .player-hud .p-stone::after {
+    content: '';
+    position: absolute;
+    inset: 15%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 60%);
+  }
+  .player-hud .p-stone.vermilion { background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%); }
+  .player-hud .p-stone.indigo { background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 70%); }
+  .player-hud .p-stone.moss { background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 70%); }
+  .player-hud .p-stone.amber { background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 70%); }
+
+  .player-hud .p-info { flex: 1; min-width: 0; }
+  .player-hud .p-name {
+    font-weight: 600;
+    font-size: var(--t-small);
+    color: var(--ink-1);
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .player-hud .p-badge {
+    font-family: var(--f-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    padding: 1px 5px;
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-sm);
+  }
+  .player-hud .p-meta {
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+  .player-hud .p-score {
+    font-family: var(--f-mono);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink-1);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .player-hud.active {
+    background: color-mix(in oklch, var(--accent) 8%, var(--surface-raised));
+    border-color: var(--accent-dim);
+  }
+  .player-hud.active .p-stone {
+    box-shadow: var(--sh-stone), 0 0 0 2px oklch(0.78 0.100 78 / 0.4);
+  }
+
+  /* ------- Timer ------- */
+  .timer {
+    font-family: var(--f-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--ink-1);
+    letter-spacing: -0.02em;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .timer .ms { font-size: 14px; color: var(--ink-3); }
+  .timer.low { color: var(--sem-error); }
+
+  /* ------- Move history ------- */
+  .move-list {
+    font-family: var(--f-mono);
+    font-size: var(--t-small);
+    display: grid;
+    grid-template-columns: 32px 1fr 1fr 1fr 1fr;
+    gap: 2px 12px;
+    align-items: center;
+  }
+  .move-list .mh-h {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ink-rule);
+    margin-bottom: 6px;
+  }
+  .move-list .mv {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    padding: 3px 0;
+  }
+  .move-list .mv-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .move-list .mv-dot.vermilion { background: var(--p-vermilion); }
+  .move-list .mv-dot.indigo { background: var(--p-indigo); }
+  .move-list .mv-dot.moss { background: var(--p-moss); }
+  .move-list .mv-dot.amber { background: var(--p-amber); }
+  .move-list .mv.current { color: var(--ink-1); }
+  .move-list .mv .coord { color: var(--ink-3); font-size: 11px; }
+
+  /* ------- Mini wordmark showcase ------- */
+  .wordmark-show {
+    background: var(--surface-base);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    padding: 48px;
+    display: flex;
+    gap: 40px;
+    align-items: center;
+  }
+  .wm-hero {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .wm-hero .mark {
+    font-family: var(--f-serif);
+    font-weight: 400;
+    font-size: 96px;
+    color: var(--accent);
+    line-height: 0.8;
+  }
+  .wm-hero .wm {
+    font-family: var(--f-serif);
+    font-weight: 500;
+    font-size: 56px;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+  }
+  .wm-notes {
+    border-left: 1px solid var(--ink-rule);
+    padding-left: 24px;
+    font-size: var(--t-small);
+    color: var(--ink-3);
+    max-width: 34ch;
+  }
+  .wm-notes strong { color: var(--ink-1); font-weight: 600; }
+
+  /* ------- Example-screen frame ------- */
+  .frame {
+    background: var(--surface-void);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    box-shadow: var(--sh-lg);
+  }
+  .frame-topbar {
+    background: var(--surface-sunken);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ink-rule);
+    display: flex;
+    gap: 6px;
+  }
+  .frame-topbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-rule-strong); }
+
+  /* ------- Lobby example ------- */
+  .lobby {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 620px;
+    background: var(--surface-void);
+  }
+  .lobby-side {
+    background: var(--surface-base);
+    border-right: 1px solid var(--ink-rule);
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .lobby-side .brand {
+    font-family: var(--f-serif);
+    font-size: 24px;
+    font-weight: 500;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .lobby-side .brand .mk { color: var(--accent); font-size: 32px; line-height: 1; }
+  .lobby-side nav { display: flex; flex-direction: column; gap: 2px; }
+  .lobby-side nav a {
+    color: var(--ink-2);
+    text-decoration: none;
+    padding: 8px 10px;
+    font-size: var(--t-small);
+    border-radius: var(--r-sm);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .lobby-side nav a.active { background: var(--surface-raised); color: var(--ink-1); }
+  .lobby-side nav a:hover { color: var(--ink-1); }
+  .lobby-side .side-label {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    padding: 0 10px;
+    margin-bottom: 4px;
+  }
+  .lobby-main {
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow: hidden;
+  }
+  .lobby-main h3 {
+    font-family: var(--f-serif);
+    font-weight: 500;
+    font-size: 32px;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .lobby-main .lobby-sub {
+    color: var(--ink-3);
+    font-size: var(--t-small);
+    margin: -16px 0 0;
+  }
+  .match-tile {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-lg);
+    padding: 18px;
+    transition: border-color var(--dur-fast), transform var(--dur-fast);
+    cursor: pointer;
+  }
+  .match-tile:hover { border-color: var(--ink-rule-strong); transform: translateY(-1px); }
+  .match-tile h4 {
+    font-family: var(--f-serif);
+    font-size: var(--t-h3);
+    font-weight: 500;
+    margin: 0 0 2px;
+  }
+  .match-tile p {
+    font-size: var(--t-small);
+    color: var(--ink-3);
+    margin: 0 0 14px;
+    line-height: 1.5;
+  }
+  .match-tile .stats {
+    display: flex;
+    gap: 14px;
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+    border-top: 1px solid var(--ink-rule);
+    padding-top: 12px;
+  }
+  .match-tile .stats span b { color: var(--ink-1); font-weight: 500; margin-left: 4px; }
+  .match-tile .players-chip {
+    display: inline-flex;
+    gap: 3px;
+    margin-bottom: 12px;
+  }
+  .match-tile .players-chip i {
+    width: 14px; height: 14px; border-radius: 50%;
+    display: block;
+  }
+
+  /* ------- In-game example ------- */
+  .ingame {
+    display: grid;
+    grid-template-columns: 240px 1fr 300px;
+    min-height: 720px;
+    background: var(--surface-void);
+  }
+  .ingame-left, .ingame-right {
+    background: var(--surface-base);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .ingame-left { border-right: 1px solid var(--ink-rule); }
+  .ingame-right { border-left: 1px solid var(--ink-rule); }
+  .ingame-center {
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  .ingame .phase-banner {
+    width: 100%;
+    max-width: 520px;
+    padding: 10px 18px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-md);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: var(--t-small);
+  }
+  .ingame .phase-banner .phase-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .ingame .phase-banner strong {
+    color: var(--ink-1);
+    font-family: var(--f-serif);
+    font-weight: 500;
+  }
+  .ingame .phase-banner .spacer { flex: 1; }
+  .ingame .phase-banner .muted { color: var(--ink-3); font-family: var(--f-mono); font-size: var(--t-micro); letter-spacing: 0.08em; }
+
+  .ingame .kanji-bg {
+    position: absolute;
+    right: -20px;
+    bottom: -40px;
+    font-family: var(--f-serif);
+    font-size: 220px;
+    color: oklch(0.20 0.010 160);
+    opacity: 0.5;
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  /* ------- Motion demo ------- */
+  .motion-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .motion-card {
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-md);
+    padding: 14px;
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+  }
+  .motion-card strong {
+    font-family: var(--f-sans);
+    color: var(--ink-1);
+    font-weight: 600;
+    font-size: var(--t-small);
+    display: block;
+    margin-bottom: 4px;
+    letter-spacing: 0;
+  }
+
+  /* radii/shadow demo */
+  .radii-row { display: flex; gap: 14px; align-items: flex-end; }
+  .radii-row .demo {
+    flex: 1;
+    background: var(--surface-raised);
+    border: 1px solid var(--ink-rule);
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: flex-end;
+    padding: 8px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--ink-3);
+  }
+  .shadow-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 24px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-lg); }
+  .shadow-row .demo {
+    background: var(--surface-raised);
+    padding: 24px;
+    border-radius: var(--r-md);
+    font-family: var(--f-mono);
+    font-size: var(--t-micro);
+    color: var(--ink-3);
+    text-align: center;
+  }
+
+  /* ------- TOC ------- */
+  .toc {
+    position: sticky;
+    top: 20px;
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    background: oklch(0.10 0.010 160 / 0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--ink-rule);
+    border-radius: var(--r-full);
+    width: fit-content;
+    margin: 0 auto 48px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .toc a {
+    padding: 8px 12px;
+    color: var(--ink-3);
+    text-decoration: none;
+    border-radius: var(--r-full);
+  }
+  .toc a:hover { color: var(--ink-1); }
+
+  /* ------- Spacing demo ------- */
+  .space-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; align-items: end; }
+  .space-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); }
+  .space-cell .box { width: 100%; background: var(--accent-dim); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ============ MASTHEAD ============ -->
+  <header class="masthead">
+    <div>
+      <span class="tag">Wall Go · Design System v0.1 · April 2026</span>
+      <h1>Hall of Stones</h1>
+      <p class="sub">A design language for Wall Go — inspired by the contemplative craft of baduk and the cinematic arena of a strategy tournament. Dark-first, ink-toned, architectural.</p>
+    </div>
+    <div class="kanji" aria-hidden="true">囲</div>
+  </header>
+
+  <nav class="toc">
+    <a href="#foundations">01 Foundations</a>
+    <a href="#color">02 Color</a>
+    <a href="#type">03 Type</a>
+    <a href="#board">04 Board</a>
+    <a href="#components">05 Components</a>
+    <a href="#gamestate">06 Game state</a>
+    <a href="#screens">07 Screens</a>
+  </nav>
+
+  <!-- ============ PRINCIPLES ============ -->
+  <section id="foundations">
+    <div class="section-head">
+      <span class="num">01</span>
+      <h2>Foundations</h2>
+      <span class="note">The mood we design toward. Three pulls in tension.</span>
+    </div>
+
+    <div class="grid g-3">
+      <div class="card">
+        <div class="card-title">Sharp</div>
+        <p style="margin:0; color: var(--ink-2); font-size: var(--t-small); line-height: 1.55;">Every pixel has intent. Hairlines, tabular numerics, precise spacing. The board reads like a circuit diagram — no wasted ornament.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Contemplative</div>
+        <p style="margin:0; color: var(--ink-2); font-size: var(--t-small); line-height: 1.55;">Type breathes. Serif display pulls from Noto Serif JP for ritual weight. Walls settle, they don't slam. Interactions give the player time to think.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Arena</div>
+        <p style="margin:0; color: var(--ink-2); font-size: var(--t-small); line-height: 1.55;">Dark stage, lit players. Accent gold marks the active turn like a spotlight. Score reads at a glance. The room always knows whose move it is.</p>
+      </div>
+    </div>
+
+    <!-- Wordmark -->
+    <div class="section-sub">Wordmark · 囲 kakomi / "to surround"</div>
+    <div class="wordmark-show">
+      <div class="wm-hero">
+        <span class="mark">囲</span>
+        <span class="wm">Wall Go</span>
+      </div>
+      <div class="wm-notes">
+        The kanji 囲 means <em>to enclose or surround</em> — the essential verb of Go itself. Used as a brand mark in gold, paired with a serif wordmark. The character works at any size from favicon (24px) to billboard. Never tilted, stretched, or recolored outside the approved palette.
+      </div>
+    </div>
+
+    <!-- Spacing -->
+    <div class="section-sub">Spacing · 4-point grid</div>
+    <div class="space-row">
+      <div class="space-cell"><div class="box" style="height:4px"></div><span>4</span></div>
+      <div class="space-cell"><div class="box" style="height:8px"></div><span>8</span></div>
+      <div class="space-cell"><div class="box" style="height:12px"></div><span>12</span></div>
+      <div class="space-cell"><div class="box" style="height:16px"></div><span>16</span></div>
+      <div class="space-cell"><div class="box" style="height:24px"></div><span>24</span></div>
+      <div class="space-cell"><div class="box" style="height:32px"></div><span>32</span></div>
+      <div class="space-cell"><div class="box" style="height:48px"></div><span>48</span></div>
+      <div class="space-cell"><div class="box" style="height:64px"></div><span>64</span></div>
+      <div class="space-cell"><div class="box" style="height:96px"></div><span>96</span></div>
+    </div>
+
+    <!-- Radii + Shadow -->
+    <div class="section-sub">Radii & Shadow</div>
+    <div class="grid g-2">
+      <div>
+        <div class="radii-row">
+          <div class="demo" style="border-radius: var(--r-sm);">4 sm</div>
+          <div class="demo" style="border-radius: var(--r-md);">8 md</div>
+          <div class="demo" style="border-radius: var(--r-lg);">12 lg</div>
+          <div class="demo" style="border-radius: var(--r-xl);">16 xl</div>
+        </div>
+      </div>
+      <div class="shadow-row">
+        <div class="demo" style="box-shadow: var(--sh-sm);">sh-sm</div>
+        <div class="demo" style="box-shadow: var(--sh-md);">sh-md</div>
+        <div class="demo" style="box-shadow: var(--sh-lg);">sh-lg</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COLOR ============ -->
+  <section id="color">
+    <div class="section-head">
+      <span class="num">02</span>
+      <h2>Color</h2>
+      <span class="note">Player palette built in OKLCH — all four stones share lightness and chroma for equal visual weight.</span>
+    </div>
+
+    <div class="section-sub">Surfaces · ink tones</div>
+    <div class="grid g-6">
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-void)"></div>
+        <div class="meta">
+          <div class="name">Void</div>
+          <div class="val">--surface-void</div>
+          <div class="role">Page background</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-sunken)"></div>
+        <div class="meta">
+          <div class="name">Sunken</div>
+          <div class="val">--surface-sunken</div>
+          <div class="role">Inset wells</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-base)"></div>
+        <div class="meta">
+          <div class="name">Base</div>
+          <div class="val">--surface-base</div>
+          <div class="role">App surface</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-raised)"></div>
+        <div class="meta">
+          <div class="name">Raised</div>
+          <div class="val">--surface-raised</div>
+          <div class="role">Cards, panels</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-overlay)"></div>
+        <div class="meta">
+          <div class="name">Overlay</div>
+          <div class="val">--surface-overlay</div>
+          <div class="role">Hover, active</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--surface-board)"></div>
+        <div class="meta">
+          <div class="name">Board</div>
+          <div class="val">--surface-board</div>
+          <div class="role">Play surface</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-sub">Players · 4-stone palette</div>
+    <div class="grid g-4">
+      <div class="swatch">
+        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%);"></div></div>
+        <div class="meta">
+          <div class="name">Vermilion <span class="cjk">朱</span></div>
+          <div class="val">oklch(0.64 0.175 25)</div>
+          <div class="role">Player 1 · shu</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%);"></div></div>
+        <div class="meta">
+          <div class="name">Indigo <span class="cjk">藍</span></div>
+          <div class="val">oklch(0.58 0.160 265)</div>
+          <div class="role">Player 2 · ai</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%);"></div></div>
+        <div class="meta">
+          <div class="name">Moss <span class="cjk">苔</span></div>
+          <div class="val">oklch(0.62 0.120 155)</div>
+          <div class="role">Player 3 · koke</div>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%);"></div></div>
+        <div class="meta">
+          <div class="name">Amber <span class="cjk">琥</span></div>
+          <div class="val">oklch(0.72 0.140 75)</div>
+          <div class="role">Player 4 · ko</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-sub">Accent & semantic</div>
+    <div class="grid g-5">
+      <div class="swatch">
+        <div class="chip" style="background: var(--accent)"></div>
+        <div class="meta"><div class="name">Accent gold</div><div class="val">--accent</div><div class="role">Turn indicator, wins</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--sem-win)"></div>
+        <div class="meta"><div class="name">Win</div><div class="val">--sem-win</div><div class="role">Positive</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--sem-warn)"></div>
+        <div class="meta"><div class="name">Warn</div><div class="val">--sem-warn</div><div class="role">Time low, caution</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--sem-error)"></div>
+        <div class="meta"><div class="name">Error</div><div class="val">--sem-error</div><div class="role">Invalid move</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--sem-info)"></div>
+        <div class="meta"><div class="name">Info</div><div class="val">--sem-info</div><div class="role">Spectate, neutral</div></div>
+      </div>
+    </div>
+
+    <div class="section-sub">Ink · text & rules</div>
+    <div class="grid g-5">
+      <div class="swatch">
+        <div class="chip" style="background: var(--ink-1); display:flex; align-items:center; justify-content:center; color: var(--surface-void); font-family: var(--f-serif); font-size: 36px;">Aa</div>
+        <div class="meta"><div class="name">Ink 1 · Primary</div><div class="val">oklch(0.96 0.008 85)</div><div class="role">Body, headings</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--ink-2); display:flex; align-items:center; justify-content:center; color: var(--surface-void); font-family: var(--f-serif); font-size: 36px;">Aa</div>
+        <div class="meta"><div class="name">Ink 2 · Secondary</div><div class="val">oklch(0.78 0.010 85)</div><div class="role">Labels</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--ink-3); display:flex; align-items:center; justify-content:center; color: var(--surface-void); font-family: var(--f-serif); font-size: 36px;">Aa</div>
+        <div class="meta"><div class="name">Ink 3 · Tertiary</div><div class="val">oklch(0.58 0.010 85)</div><div class="role">Muted, metadata</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--ink-4); display:flex; align-items:center; justify-content:center; color: var(--surface-void); font-family: var(--f-serif); font-size: 36px;">Aa</div>
+        <div class="meta"><div class="name">Ink 4 · Disabled</div><div class="val">oklch(0.42 0.010 85)</div><div class="role">Placeholder</div></div>
+      </div>
+      <div class="swatch">
+        <div class="chip" style="background: var(--ink-rule); display:flex; align-items:center; justify-content:center; color: var(--ink-2); font-family: var(--f-mono); font-size: 11px;">rule</div>
+        <div class="meta"><div class="name">Ink Rule</div><div class="val">oklch(0.28 0.008 160)</div><div class="role">Borders</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TYPOGRAPHY ============ -->
+  <section id="type">
+    <div class="section-head">
+      <span class="num">03</span>
+      <h2>Typography</h2>
+      <span class="note">Noto Sans for interface. Noto Serif JP for ritual moments — section titles, wordmark, game-end. Noto Sans Mono for numerics and coordinates.</span>
+    </div>
+
+    <div class="type-spec">
+      <div class="lbl">Display / Serif</div>
+      <div class="specimen" style="font-family: var(--f-serif); font-size: var(--t-display); font-weight: 500; line-height: var(--lh-tight); letter-spacing: -0.02em;">Encircle, divide, endure.</div>
+      <div class="meta">Noto Serif JP · 500 · 56 / 61</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">H1 / Serif</div>
+      <div class="specimen" style="font-family: var(--f-serif); font-size: var(--t-h1); font-weight: 500; line-height: var(--lh-snug); letter-spacing: -0.01em;">Placement phase</div>
+      <div class="meta">Noto Serif JP · 500 · 40 / 52</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">H2 / Serif</div>
+      <div class="specimen" style="font-family: var(--f-serif); font-size: var(--t-h2); font-weight: 500; line-height: var(--lh-snug);">Build walls. Claim territory. Survive.</div>
+      <div class="meta">Noto Serif JP · 500 · 28 / 36</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">H3 / Sans</div>
+      <div class="specimen" style="font-family: var(--f-sans); font-size: var(--t-h3); font-weight: 600; line-height: var(--lh-snug);">Ranked match · 4 players</div>
+      <div class="meta">Noto Sans · 600 · 20 / 26</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">Body / Sans</div>
+      <div class="specimen" style="font-family: var(--f-sans); font-size: var(--t-body); font-weight: 400; line-height: var(--lh-body); max-width: 56ch;">Each player places two stones, then moves a stone and builds one wall per turn. The game ends when every stone is enclosed. The largest enclosed territory wins.</div>
+      <div class="meta">Noto Sans · 400 · 15 / 23</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">Small / Sans</div>
+      <div class="specimen" style="font-family: var(--f-sans); font-size: var(--t-small); font-weight: 500; color: var(--ink-2);">Queue average · 24 seconds</div>
+      <div class="meta">Noto Sans · 500 · 13 / 20</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">Numeric / Mono</div>
+      <div class="specimen" style="font-family: var(--f-mono); font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;">03:42.7 · D5 → E5</div>
+      <div class="meta">Noto Sans Mono · 500 · tabular</div>
+    </div>
+    <div class="type-spec">
+      <div class="lbl">Eyebrow / Mono</div>
+      <div class="specimen" style="font-family: var(--f-mono); font-size: var(--t-micro); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-dim);">Wall Placement · Turn 14</div>
+      <div class="meta">Noto Sans Mono · 500 · tracked</div>
+    </div>
+  </section>
+
+  <!-- ============ BOARD ============ -->
+  <section id="board">
+    <div class="section-head">
+      <span class="num">04</span>
+      <h2>Board, Stones & Walls</h2>
+      <span class="note">The heart of the system. Stones feel weighted; walls feel architectural.</span>
+    </div>
+
+    <div class="grid g-2" style="grid-template-columns: 1.2fr 1fr; align-items: start;">
+      <div class="board-wrap">
+        <div class="board" style="--cell: 54px; --size: 7;">
+          <div class="grid-lines"></div>
+          <span class="board-coords top" aria-hidden="true">
+            <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span>
+          </span>
+          <span class="board-coords left" aria-hidden="true">
+            <span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </span>
+          <div class="cells">
+            <!-- 7x7 = 49 cells; leaving most empty, injecting stones/walls by position -->
+            <!-- row 1 -->
+            <div class="cell"></div><div class="cell"><div class="stone vermilion"></div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone indigo"></div></div><div class="cell"></div>
+            <!-- row 2 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell valid-placement"></div><div class="cell valid-placement"></div><div class="cell"></div><div class="cell"></div>
+            <!-- row 3 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell valid-placement"></div><div class="cell"><div class="stone moss active"></div></div><div class="cell valid-placement"></div><div class="cell"></div><div class="cell"></div>
+            <!-- row 4 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell valid-placement"></div><div class="cell valid-placement"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            <!-- row 5 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            <!-- row 6 -->
+            <div class="cell"></div><div class="cell"><div class="stone indigo"></div></div><div class="cell last-move"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone vermilion"></div></div><div class="cell"></div>
+            <!-- row 7 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone amber"></div></div><div class="cell"></div><div class="cell"></div>
+          </div>
+
+          <!-- Example walls. Positioning: left & top computed vs cell size -->
+          <!-- horizontal wall between row3 col4 and row4 col4 (i.e. between D-row3 and D-row4): top = 4*cell - 3.5, left = 3*cell -->
+          <div class="wall h moss" style="top: calc(4 * 54px - 3.5px); left: calc(3 * 54px); width: 54px;"></div>
+          <div class="wall h moss" style="top: calc(3 * 54px - 3.5px); left: calc(3 * 54px); width: 54px;"></div>
+          <!-- vertical wall on right side of col D row 3: left = 4*cell - 3.5, top = 2*cell -->
+          <div class="wall v moss" style="left: calc(4 * 54px - 3.5px); top: calc(2 * 54px); height: 54px;"></div>
+          <!-- vermilion walls -->
+          <div class="wall h vermilion" style="top: calc(1 * 54px - 3.5px); left: calc(1 * 54px); width: 54px;"></div>
+          <div class="wall v vermilion" style="left: calc(6 * 54px - 3.5px); top: calc(5 * 54px); height: 54px;"></div>
+          <!-- indigo walls -->
+          <div class="wall v indigo" style="left: calc(1 * 54px - 3.5px); top: calc(5 * 54px); height: 54px;"></div>
+          <div class="wall h indigo" style="top: calc(6 * 54px - 3.5px); left: calc(5 * 54px); width: 54px;"></div>
+          <!-- amber -->
+          <div class="wall h amber" style="top: calc(6 * 54px - 3.5px); left: calc(4 * 54px); width: 54px;"></div>
+        </div>
+        <div style="margin-top: 20px; font-family: var(--f-mono); font-size: var(--t-micro); color: var(--ink-4); letter-spacing: 0.1em; text-transform: uppercase;">7×7 Standard · 4-player · Move 14</div>
+      </div>
+
+      <div>
+        <div class="section-sub" style="margin-top: 0;">Anatomy</div>
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-title">Stone</div>
+          <p class="card-sub">76% cell size. Radial gradient from glow-tint (top-left) to base to dim-tint (bottom-right). Inset highlight + drop shadow give weight without cartoon gloss.</p>
+          <div style="display:flex; gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule);">
+            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%); box-shadow: var(--sh-stone);"></div>
+            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%); box-shadow: var(--sh-stone);"></div>
+            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%); box-shadow: var(--sh-stone);"></div>
+            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); box-shadow: var(--sh-stone);"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-title">Wall</div>
+          <p class="card-sub">7px thick. Solid in owner's player color with inner highlight that echoes lacquer. Spans the full width of a cell edge. Rounded 2px corners.</p>
+          <div style="display:flex; gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule); align-items:center;">
+            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-vermilion-glow), var(--p-vermilion)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
+            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-indigo-glow), var(--p-indigo)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
+            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-moss-glow), var(--p-moss)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
+            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-amber-glow), var(--p-amber)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Indicators</div>
+          <p class="card-sub">Active stone carries a gold spotlight ring. Last-moved cell gets a subtle gold inset outline. Valid placements show a muted dot — no color bleed.</p>
+          <div style="display:grid; grid-template-columns: repeat(3,1fr); gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule); align-items:center; text-align: center;">
+            <div>
+              <div style="width:44px; height:44px; border-radius:50%; margin:0 auto 8px; background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); box-shadow: var(--sh-stone), var(--sh-glow-turn);"></div>
+              <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase;">Active</div>
+            </div>
+            <div>
+              <div style="width:44px; height:44px; margin:0 auto 8px; border: 1px solid var(--accent-dim); border-radius: var(--r-sm); opacity: 0.7;"></div>
+              <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase;">Last move</div>
+            </div>
+            <div>
+              <div style="width:44px; height:44px; margin:0 auto 8px; display:flex; align-items:center; justify-content:center;"><span style="width:12px; height:12px; background: var(--ink-3); opacity:0.4; border-radius: 50%;"></span></div>
+              <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase;">Valid target</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMPONENTS ============ -->
+  <section id="components">
+    <div class="section-head">
+      <span class="num">05</span>
+      <h2>Components</h2>
+      <span class="note">Every piece the app needs. Minimal API surface, max composability.</span>
+    </div>
+
+    <div class="section-sub">Buttons</div>
+    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
+      <button class="btn btn-primary">Start new game</button>
+      <button class="btn btn-accent">Your move</button>
+      <button class="btn btn-secondary">Cancel</button>
+      <button class="btn btn-ghost">Skip tutorial</button>
+      <button class="btn btn-danger">Resign</button>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+      <button class="btn btn-primary btn-lg">Join queue</button>
+      <button class="btn btn-secondary">Play against AI</button>
+      <button class="btn btn-secondary btn-sm">Undo</button>
+      <button class="btn btn-ghost btn-sm">Redo</button>
+    </div>
+
+    <div class="section-sub">Tags & pills</div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <span class="tag-pill"><span class="dot"></span>Live match</span>
+      <span class="tag-pill" style="color: var(--ink-1);"><span class="dot" style="background: var(--p-vermilion);"></span>Vermilion</span>
+      <span class="tag-pill" style="color: var(--ink-1);"><span class="dot" style="background: var(--p-indigo);"></span>Indigo</span>
+      <span class="tag-pill" style="color: var(--ink-1);"><span class="dot" style="background: var(--p-moss);"></span>Moss</span>
+      <span class="tag-pill" style="color: var(--ink-1);"><span class="dot" style="background: var(--p-amber);"></span>Amber</span>
+      <span class="tag-pill"><span class="dot" style="background: var(--sem-win);"></span>Won</span>
+      <span class="tag-pill"><span class="dot" style="background: var(--sem-warn);"></span>Timed out</span>
+    </div>
+
+    <div class="section-sub">Navigation</div>
+    <div class="nav-preview">
+      <div class="nav-brand"><span class="brand-mark">囲</span><span>Wall Go</span></div>
+      <a href="#" class="nav-link active">Play</a>
+      <a href="#" class="nav-link">Learn</a>
+      <a href="#" class="nav-link">Spectate</a>
+      <a href="#" class="nav-link">Leaderboard</a>
+      <div class="nav-right">
+        <span class="tag-pill"><span class="dot" style="background: var(--sem-win);"></span>Online</span>
+        <button class="btn btn-primary btn-sm">New game</button>
+      </div>
+    </div>
+
+    <div class="section-sub">Cards</div>
+    <div class="grid g-3">
+      <div class="card">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom: 12px;">
+          <div class="stone-preview" style="width:24px; height:24px; background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%);"></div>
+          <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3);">In Progress</div>
+        </div>
+        <div class="card-title">vs. Sōmei · 4p Ranked</div>
+        <p class="card-sub">Your move — 02:14 remaining</p>
+        <div style="display:flex; gap:8px;"><button class="btn btn-accent btn-sm">Resume</button><button class="btn btn-ghost btn-sm">Resign</button></div>
+      </div>
+      <div class="card" style="position: relative; overflow: hidden;">
+        <div class="card-title">Quick match</div>
+        <p class="card-sub">Matched in under a minute, most of the time.</p>
+        <div style="display:flex; gap:8px;"><button class="btn btn-primary btn-sm">2-player</button><button class="btn btn-secondary btn-sm">3-player</button><button class="btn btn-secondary btn-sm">4-player</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Daily puzzle</div>
+        <p class="card-sub">Find the wall sequence that fully encloses amber in three moves.</p>
+        <div style="display:flex; gap: 12px; align-items:center;">
+          <button class="btn btn-secondary btn-sm">Solve</button>
+          <span style="font-family: var(--f-mono); font-size: var(--t-micro); color: var(--ink-3);">Streak · <b style="color: var(--ink-1);">12 days</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-sub">Form · inputs</div>
+    <div class="grid g-3">
+      <div class="field">
+        <label>Room code</label>
+        <input class="input" placeholder="e.g. H7R-92K" />
+      </div>
+      <div class="field">
+        <label>Display name</label>
+        <input class="input" value="damo" />
+      </div>
+      <div class="field">
+        <label>Preferred stone</label>
+        <input class="input" value="Vermilion · 朱" />
+      </div>
+    </div>
+
+    <div class="section-sub">Modal</div>
+    <div class="modal-preview">
+      <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-dim); margin-bottom: 8px;">Match complete · 4p Ranked</div>
+      <h3 style="font-family: var(--f-serif); font-weight: 500; font-size: 32px; margin: 0 0 8px; letter-spacing: -0.01em;">Moss surrounds the board.</h3>
+      <p style="color: var(--ink-2); font-size: var(--t-small); margin: 0 0 20px; line-height: 1.55;">12 cells enclosed vs. 9 · 7 · 6. Sōmei takes the crown after 41 moves.</p>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-accent">Rematch</button>
+        <button class="btn btn-secondary">Review game</button>
+        <button class="btn btn-ghost">Exit</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME STATE ============ -->
+  <section id="gamestate">
+    <div class="section-head">
+      <span class="num">06</span>
+      <h2>Game State</h2>
+      <span class="note">HUDs, timers, move history. Every piece legible at a glance.</span>
+    </div>
+
+    <div class="section-sub">Player HUD · 4-player stack</div>
+    <div class="grid g-2" style="grid-template-columns: 1fr 1fr;">
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="player-hud active">
+          <div class="p-stone vermilion"></div>
+          <div class="p-info">
+            <div class="p-name">damo <span class="p-badge">You</span></div>
+            <div class="p-meta">1742 · placing stone 2 / 2</div>
+          </div>
+          <div class="p-score">3</div>
+        </div>
+        <div class="player-hud">
+          <div class="p-stone indigo"></div>
+          <div class="p-info">
+            <div class="p-name">Sōmei <span class="p-badge">AI</span></div>
+            <div class="p-meta">02:14 · thinking</div>
+          </div>
+          <div class="p-score">2</div>
+        </div>
+        <div class="player-hud">
+          <div class="p-stone moss"></div>
+          <div class="p-info">
+            <div class="p-name">yuna.k</div>
+            <div class="p-meta">1680 · ready</div>
+          </div>
+          <div class="p-score">2</div>
+        </div>
+        <div class="player-hud">
+          <div class="p-stone amber"></div>
+          <div class="p-info">
+            <div class="p-name">guest_1139</div>
+            <div class="p-meta">1445 · ready</div>
+          </div>
+          <div class="p-score">1</div>
+        </div>
+      </div>
+
+      <!-- Timer + move list -->
+      <div style="display:flex; flex-direction: column; gap: 16px;">
+        <div class="card">
+          <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px;">Your time</div>
+          <div style="display:flex; align-items: baseline; gap: 20px;">
+            <div class="timer">02:14<span class="ms">.7</span></div>
+            <div class="timer low" style="font-size: 16px;">0:09<span class="ms">.2</span></div>
+          </div>
+          <div style="margin-top: 8px; height: 4px; background: var(--surface-sunken); border-radius: 2px; overflow: hidden;">
+            <div style="width: 62%; height: 100%; background: var(--accent);"></div>
+          </div>
+          <div style="display:flex; justify-content: space-between; font-family: var(--f-mono); font-size: 10px; color: var(--ink-4); margin-top: 6px; letter-spacing: 0.08em; text-transform: uppercase;">
+            <span>03:30 total</span><span>+5s / move</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px;">Move history</div>
+          <div class="move-list">
+            <div class="mh-h">#</div>
+            <div class="mh-h">Vermilion</div>
+            <div class="mh-h">Indigo</div>
+            <div class="mh-h">Moss</div>
+            <div class="mh-h">Amber</div>
+
+            <div style="color: var(--ink-4);">1</div>
+            <div class="mv"><span class="mv-dot vermilion"></span>B6</div>
+            <div class="mv"><span class="mv-dot indigo"></span>F6</div>
+            <div class="mv"><span class="mv-dot moss"></span>D4</div>
+            <div class="mv"><span class="mv-dot amber"></span>E3</div>
+
+            <div style="color: var(--ink-4);">2</div>
+            <div class="mv"><span class="mv-dot vermilion"></span>F2</div>
+            <div class="mv"><span class="mv-dot indigo"></span>B2</div>
+            <div class="mv"><span class="mv-dot moss"></span>C5</div>
+            <div class="mv"><span class="mv-dot amber"></span>E5</div>
+
+            <div style="color: var(--ink-4);">3</div>
+            <div class="mv"><span class="mv-dot vermilion"></span>B6→C6 <span class="coord">‖C6↑</span></div>
+            <div class="mv"><span class="mv-dot indigo"></span>B2→B3 <span class="coord">‖B3↓</span></div>
+            <div class="mv"><span class="mv-dot moss"></span>D4→D5 <span class="coord">‖D5←</span></div>
+            <div class="mv"><span class="mv-dot amber"></span>E5→F5 <span class="coord">‖F5↓</span></div>
+
+            <div style="color: var(--ink-4);">4</div>
+            <div class="mv current"><span class="mv-dot vermilion"></span>C6→C5 <span class="coord">‖…</span></div>
+            <div class="mv" style="color: var(--ink-4);">—</div>
+            <div class="mv" style="color: var(--ink-4);">—</div>
+            <div class="mv" style="color: var(--ink-4);">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-sub">Phase banner</div>
+    <div style="display: grid; gap: 12px;">
+      <div class="ingame phase-banner" style="display:flex; padding: 12px 20px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-md); align-items: center; gap: 12px;">
+        <span style="width:8px; height:8px; border-radius:50%; background: var(--accent); box-shadow: 0 0 8px var(--accent);"></span>
+        <span style="font-family: var(--f-serif); font-weight: 500; font-size: var(--t-h3);">Placement phase</span>
+        <span style="color: var(--ink-3); font-size: var(--t-small);">Vermilion · place your second stone</span>
+        <span style="flex:1;"></span>
+        <span style="font-family: var(--f-mono); font-size: var(--t-micro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-4);">Turn 2 of 41</span>
+      </div>
+      <div class="ingame phase-banner" style="display:flex; padding: 12px 20px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-md); align-items: center; gap: 12px;">
+        <span style="width:8px; height:8px; border-radius:50%; background: var(--p-moss); box-shadow: 0 0 8px var(--p-moss);"></span>
+        <span style="font-family: var(--f-serif); font-weight: 500; font-size: var(--t-h3);">Move & build</span>
+        <span style="color: var(--ink-3); font-size: var(--t-small);">Moss · move up to 2 cells, then place one wall</span>
+        <span style="flex:1;"></span>
+        <span style="font-family: var(--f-mono); font-size: var(--t-micro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-4);">Turn 14 of 41</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCREENS ============ -->
+  <section id="screens">
+    <div class="section-head">
+      <span class="num">07</span>
+      <h2>Example Screens</h2>
+      <span class="note">Full applications of the system. Two reference screens — lobby and in-game.</span>
+    </div>
+
+    <div class="section-sub">01 · Lobby</div>
+    <div class="frame">
+      <div class="frame-topbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="lobby">
+        <aside class="lobby-side">
+          <div class="brand"><span class="mk">囲</span><span>Wall Go</span></div>
+          <nav>
+            <a href="#" class="active">◈ &nbsp;Play</a>
+            <a href="#">◇ &nbsp;Learn</a>
+            <a href="#">⤢ &nbsp;Spectate</a>
+            <a href="#">✦ &nbsp;Leaderboard</a>
+            <a href="#">☰ &nbsp;History</a>
+          </nav>
+          <div>
+            <div class="side-label">Friends · 3 online</div>
+            <nav>
+              <a href="#"><span style="width:8px; height:8px; border-radius:50%; background: var(--sem-win);"></span> yuna.k</a>
+              <a href="#"><span style="width:8px; height:8px; border-radius:50%; background: var(--sem-win);"></span> hanuk_93</a>
+              <a href="#"><span style="width:8px; height:8px; border-radius:50%; background: var(--accent);"></span> Sōmei (in game)</a>
+              <a href="#"><span style="width:8px; height:8px; border-radius:50%; background: var(--ink-rule-strong);"></span> minji_o</a>
+            </nav>
+          </div>
+          <div style="margin-top:auto; padding: 12px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-md); font-size: var(--t-small);">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="stone-preview" style="width:24px; height:24px; background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%);"></div>
+              <div>
+                <div style="font-weight:600;">damo</div>
+                <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3);">1742 · vermilion</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+        <main class="lobby-main">
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;">
+            <div>
+              <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-dim); margin-bottom: 8px;">囲 · Evening session</div>
+              <h3>Good evening, damo.</h3>
+              <p class="lobby-sub">Three matches queued near your rating. The board is waiting.</p>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary btn-sm">Custom</button>
+              <button class="btn btn-primary">Quick match</button>
+            </div>
+          </div>
+
+          <div class="grid g-3">
+            <div class="match-tile">
+              <div class="players-chip">
+                <i style="background: var(--p-vermilion);"></i>
+                <i style="background: var(--p-indigo);"></i>
+              </div>
+              <h4>Duel · 7×7</h4>
+              <p>The classic — two minds, one board.</p>
+              <div class="stats">
+                <span>Avg <b>6 min</b></span>
+                <span>Queue <b>~18s</b></span>
+                <span>Rated <b>±40</b></span>
+              </div>
+            </div>
+            <div class="match-tile">
+              <div class="players-chip">
+                <i style="background: var(--p-vermilion);"></i>
+                <i style="background: var(--p-indigo);"></i>
+                <i style="background: var(--p-moss);"></i>
+              </div>
+              <h4>Trial · 7×7</h4>
+              <p>Three-player standoff. Diplomacy starts to matter.</p>
+              <div class="stats">
+                <span>Avg <b>9 min</b></span>
+                <span>Queue <b>~42s</b></span>
+                <span>Rated <b>±30</b></span>
+              </div>
+            </div>
+            <div class="match-tile" style="border-color: var(--accent-dim);">
+              <div class="players-chip">
+                <i style="background: var(--p-vermilion);"></i>
+                <i style="background: var(--p-indigo);"></i>
+                <i style="background: var(--p-moss);"></i>
+                <i style="background: var(--p-amber);"></i>
+              </div>
+              <h4>Council · 7×7 &nbsp;<span style="font-family: var(--f-mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400;">signature</span></h4>
+              <p>The full Wall Go — four players, shifting alliances.</p>
+              <div class="stats">
+                <span>Avg <b>14 min</b></span>
+                <span>Queue <b>~1m</b></span>
+                <span>Rated <b>±25</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+            <div class="card">
+              <div style="display:flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
+                <h4 style="font-family: var(--f-serif); font-weight: 500; font-size: var(--t-h3); margin:0;">Resume</h4>
+                <span style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.1em; text-transform: uppercase;">1 in progress</span>
+              </div>
+              <div style="display:flex; align-items: center; gap: 12px; padding: 10px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-md);">
+                <div style="display:flex; gap: 3px;">
+                  <i style="width:10px; height:10px; border-radius: 50%; background: var(--p-vermilion); display:block;"></i>
+                  <i style="width:10px; height:10px; border-radius: 50%; background: var(--p-moss); display:block;"></i>
+                </div>
+                <div style="flex:1; min-width: 0;">
+                  <div style="font-size: var(--t-small); font-weight: 600;">vs. yuna.k — move 23</div>
+                  <div style="font-family: var(--f-mono); font-size: var(--t-micro); color: var(--ink-3);">Your turn · 04:12</div>
+                </div>
+                <button class="btn btn-accent btn-sm">Resume</button>
+              </div>
+            </div>
+            <div class="card">
+              <div style="display:flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
+                <h4 style="font-family: var(--f-serif); font-weight: 500; font-size: var(--t-h3); margin:0;">Daily puzzle</h4>
+                <span style="font-family: var(--f-mono); font-size: 10px; color: var(--accent-dim); letter-spacing: 0.1em; text-transform: uppercase;">Streak · 12</span>
+              </div>
+              <p style="font-size: var(--t-small); color: var(--ink-2); margin: 0 0 12px;">Vermilion to play. Enclose amber in three walls.</p>
+              <button class="btn btn-secondary btn-sm">Solve today's puzzle</button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <div class="section-sub" style="margin-top: 64px;">02 · In-game</div>
+    <div class="frame">
+      <div class="frame-topbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="ingame" style="position: relative;">
+        <div class="kanji-bg" aria-hidden="true">囲</div>
+
+        <aside class="ingame-left">
+          <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3);">Players · 4</div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="player-hud active">
+              <div class="p-stone vermilion"></div>
+              <div class="p-info">
+                <div class="p-name">damo</div>
+                <div class="p-meta">02:14</div>
+              </div>
+              <div class="p-score">3</div>
+            </div>
+            <div class="player-hud">
+              <div class="p-stone indigo"></div>
+              <div class="p-info">
+                <div class="p-name">Sōmei</div>
+                <div class="p-meta">03:02</div>
+              </div>
+              <div class="p-score">2</div>
+            </div>
+            <div class="player-hud">
+              <div class="p-stone moss"></div>
+              <div class="p-info">
+                <div class="p-name">yuna.k</div>
+                <div class="p-meta">01:48</div>
+              </div>
+              <div class="p-score">2</div>
+            </div>
+            <div class="player-hud">
+              <div class="p-stone amber"></div>
+              <div class="p-info">
+                <div class="p-name">guest_1139</div>
+                <div class="p-meta">02:55</div>
+              </div>
+              <div class="p-score">1</div>
+            </div>
+          </div>
+
+          <div style="margin-top: auto; display:flex; flex-direction: column; gap: 8px;">
+            <button class="btn btn-secondary btn-sm">Offer draw</button>
+            <button class="btn btn-danger btn-sm">Resign</button>
+          </div>
+        </aside>
+
+        <div class="ingame-center">
+          <div class="phase-banner">
+            <span class="phase-dot"></span>
+            <strong>Move & build</strong>
+            <span style="color: var(--ink-3);">Your turn · place one wall after moving</span>
+            <span class="spacer"></span>
+            <span class="muted">Turn 14 / 41</span>
+          </div>
+
+          <div class="board" style="--cell: 60px; --size: 7;">
+            <div class="grid-lines"></div>
+            <span class="board-coords top" aria-hidden="true">
+              <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span>
+            </span>
+            <span class="board-coords bottom" aria-hidden="true">
+              <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span>
+            </span>
+            <span class="board-coords left" aria-hidden="true">
+              <span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+            </span>
+            <span class="board-coords right" aria-hidden="true">
+              <span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+            </span>
+            <div class="cells">
+              <!-- 49 cells -->
+              <div class="cell"></div><div class="cell"><div class="stone vermilion active"></div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone indigo"></div></div><div class="cell"></div>
+              <div class="cell valid-placement"></div><div class="cell last-move"></div><div class="cell valid-placement"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone moss"></div></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone amber"></div></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone moss"></div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone indigo"></div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+              <div class="cell"></div><div class="cell"><div class="stone vermilion"></div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="stone amber"></div></div>
+              <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            </div>
+            <!-- walls -->
+            <div class="wall h vermilion" style="top: calc(1 * 60px - 3.5px); left: calc(1 * 60px); width: 60px;"></div>
+            <div class="wall v vermilion" style="left: calc(2 * 60px - 3.5px); top: calc(0 * 60px); height: 60px;"></div>
+            <div class="wall h indigo" style="top: calc(1 * 60px - 3.5px); left: calc(5 * 60px); width: 60px;"></div>
+            <div class="wall v indigo" style="left: calc(4 * 60px - 3.5px); top: calc(4 * 60px); height: 60px;"></div>
+            <div class="wall h moss" style="top: calc(2 * 60px - 3.5px); left: calc(5 * 60px); width: 60px;"></div>
+            <div class="wall v moss" style="left: calc(3 * 60px - 3.5px); top: calc(3 * 60px); height: 60px;"></div>
+            <div class="wall h amber" style="top: calc(3 * 60px - 3.5px); left: calc(4 * 60px); width: 60px;"></div>
+            <div class="wall v amber" style="left: calc(7 * 60px - 3.5px); top: calc(5 * 60px); height: 60px;"></div>
+          </div>
+
+          <div style="display:flex; gap: 8px; align-items: center; font-family: var(--f-mono); font-size: var(--t-micro); color: var(--ink-4); letter-spacing: 0.08em; text-transform: uppercase;">
+            <button class="btn btn-secondary btn-sm">↶ Undo</button>
+            <button class="btn btn-ghost btn-sm">↷ Redo</button>
+            <span style="margin:0 8px; color: var(--ink-rule-strong);">·</span>
+            <span>B6 → C6 · wall pending</span>
+          </div>
+        </div>
+
+        <aside class="ingame-right">
+          <div class="card" style="padding: 16px;">
+            <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px;">Your time</div>
+            <div class="timer">02:14<span class="ms">.7</span></div>
+            <div style="margin-top: 8px; height: 3px; background: var(--surface-sunken); border-radius: 2px; overflow: hidden;">
+              <div style="width: 62%; height: 100%; background: var(--accent);"></div>
+            </div>
+          </div>
+
+          <div class="card" style="padding: 16px; flex: 1; min-height: 0; display:flex; flex-direction: column;">
+            <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px;">Move history</div>
+            <div class="move-list" style="grid-template-columns: 24px 1fr 1fr 1fr 1fr; font-size: var(--t-micro);">
+              <div class="mh-h">#</div>
+              <div class="mh-h" style="color: var(--p-vermilion);">V</div>
+              <div class="mh-h" style="color: var(--p-indigo);">I</div>
+              <div class="mh-h" style="color: var(--p-moss);">M</div>
+              <div class="mh-h" style="color: var(--p-amber);">A</div>
+
+              <div style="color: var(--ink-4);">11</div>
+              <div class="mv"><span class="mv-dot vermilion"></span>B6</div>
+              <div class="mv"><span class="mv-dot indigo"></span>F6</div>
+              <div class="mv"><span class="mv-dot moss"></span>F5</div>
+              <div class="mv"><span class="mv-dot amber"></span>E5</div>
+
+              <div style="color: var(--ink-4);">12</div>
+              <div class="mv"><span class="mv-dot vermilion"></span>B6→</div>
+              <div class="mv"><span class="mv-dot indigo"></span>F6→</div>
+              <div class="mv"><span class="mv-dot moss"></span>C4</div>
+              <div class="mv"><span class="mv-dot amber"></span>G2</div>
+
+              <div style="color: var(--ink-4);">13</div>
+              <div class="mv"><span class="mv-dot vermilion"></span>C6</div>
+              <div class="mv"><span class="mv-dot indigo"></span>D3</div>
+              <div class="mv"><span class="mv-dot moss"></span>C4→</div>
+              <div class="mv"><span class="mv-dot amber"></span>E5→</div>
+
+              <div style="color: var(--ink-4);">14</div>
+              <div class="mv current"><span class="mv-dot vermilion"></span>…</div>
+              <div class="mv" style="color: var(--ink-4);">—</div>
+              <div class="mv" style="color: var(--ink-4);">—</div>
+              <div class="mv" style="color: var(--ink-4);">—</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding: 14px; background: var(--surface-sunken);">
+            <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px;">Territory · est.</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-family: var(--f-mono); font-size: var(--t-small);">
+              <div style="display:flex; align-items:center; gap:8px;"><i style="width:8px; height:8px; border-radius:50%; background: var(--p-vermilion);"></i><span style="color: var(--ink-2);">Vermilion</span><span style="margin-left:auto; color: var(--ink-1); font-weight: 500;">9</span></div>
+              <div style="display:flex; align-items:center; gap:8px;"><i style="width:8px; height:8px; border-radius:50%; background: var(--p-indigo);"></i><span style="color: var(--ink-2);">Indigo</span><span style="margin-left:auto; color: var(--ink-1); font-weight: 500;">7</span></div>
+              <div style="display:flex; align-items:center; gap:8px;"><i style="width:8px; height:8px; border-radius:50%; background: var(--p-moss);"></i><span style="color: var(--ink-2);">Moss</span><span style="margin-left:auto; color: var(--ink-1); font-weight: 500;">11</span></div>
+              <div style="display:flex; align-items:center; gap:8px;"><i style="width:8px; height:8px; border-radius:50%; background: var(--p-amber);"></i><span style="color: var(--ink-2);">Amber</span><span style="margin-left:auto; color: var(--ink-1); font-weight: 500;">6</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MOTION ============ -->
+  <section>
+    <div class="section-head">
+      <span class="num">08</span>
+      <h2>Motion</h2>
+      <span class="note">Easing curves named for craft. Stones settle. Walls set. Phases breathe.</span>
+    </div>
+    <div class="motion-grid">
+      <div class="motion-card">
+        <strong>Ink</strong>
+        cubic-bezier(0.2, 0.6, 0.2, 1)<br>
+        UI transitions, hover states
+      </div>
+      <div class="motion-card">
+        <strong>Stone</strong>
+        cubic-bezier(0.34, 1.56, 0.64, 1)<br>
+        Stone landing, slight overshoot
+      </div>
+      <div class="motion-card">
+        <strong>Fast · 120ms</strong>
+        Buttons, focus, small state
+      </div>
+      <div class="motion-card">
+        <strong>Med · 240ms</strong>
+        Cards, panels, turn change
+      </div>
+      <div class="motion-card">
+        <strong>Slow · 420ms</strong>
+        Phase banners, modal entry
+      </div>
+      <div class="motion-card">
+        <strong>Stone drop</strong>
+        scale 0.6→1 · 240ms stone ease
+      </div>
+      <div class="motion-card">
+        <strong>Wall set</strong>
+        scaleX 0→1 · 180ms ink ease
+      </div>
+      <div class="motion-card">
+        <strong>Turn pulse</strong>
+        ring opacity 0.2→0.5 · 1.4s loop
+      </div>
+    </div>
+  </section>
+
+  <footer style="margin-top: 80px; padding-top: 32px; border-top: 1px solid var(--ink-rule); display:flex; justify-content: space-between; align-items: center;">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <span style="font-family: var(--f-serif); font-size: 28px; color: var(--accent); line-height: 1;">囲</span>
+      <div>
+        <div style="font-family: var(--f-serif); font-weight: 500; font-size: var(--t-body);">Wall Go Design System</div>
+        <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-4);">Hall of Stones · v0.1 · April 2026</div>
+      </div>
+    </div>
+    <div style="font-size: var(--t-small); color: var(--ink-3); max-width: 40ch; text-align: right;">Encircle. Divide. Endure.</div>
+  </footer>
+
+</div>
+
+</body>
+</html>

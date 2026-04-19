@@ -51,13 +51,20 @@ export default function ProfilePage() {
     if (profile) setDisplayName(profile.display_name || '');
   }, [profile]);
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const handleSaveProfile = async () => {
     if (!user) return;
+    setSaveError(null);
     const supabase = createClient();
-    await supabase
+    const { error: updateError } = await supabase
       .from('profiles')
       .update({ display_name: displayName })
       .eq('id', user.id);
+    if (updateError) {
+      setSaveError('Failed to save. Please try again.');
+      return;
+    }
     await refreshProfile();
     setEditing(false);
   };
@@ -114,10 +121,11 @@ export default function ProfilePage() {
           profile={profile}
           editing={editing}
           displayName={displayName}
+          error={saveError}
           onDisplayNameChange={setDisplayName}
           onEdit={() => setEditing(true)}
           onSave={handleSaveProfile}
-          onCancel={() => { setEditing(false); setDisplayName(profile.display_name || ''); }}
+          onCancel={() => { setEditing(false); setDisplayName(profile.display_name || ''); setSaveError(null); }}
         />
 
         {/* Board size tabs */}

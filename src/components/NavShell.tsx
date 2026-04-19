@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, Globe, Award, HelpCircle, User, LogOut } from 'react-feather';
+import { PlusCircle, Globe, Award, User, LogOut } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface NavShellProps {

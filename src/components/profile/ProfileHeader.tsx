@@ -7,6 +7,7 @@ interface ProfileHeaderProps {
   profile: Profile;
   editing: boolean;
   displayName: string;
+  error?: string | null;
   onDisplayNameChange: (name: string) => void;
   onEdit: () => void;
   onSave: () => void;
@@ -17,6 +18,7 @@ export function ProfileHeader({
   profile,
   editing,
   displayName,
+  error,
   onDisplayNameChange,
   onEdit,
   onSave,
@@ -54,6 +56,7 @@ export function ProfileHeader({
             >
               <X size={16} />
             </button>
+            {error && <span className="text-xs text-rose-400">{error}</span>}
           </div>
         ) : (
           <div className="flex items-center gap-2">
