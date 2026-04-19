@@ -11,16 +11,16 @@ interface GameHistoryProps {
 export function GameHistory({ games, userId }: GameHistoryProps) {
   if (games.length === 0) {
     return (
-      <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5">
-        <h3 className="text-sm font-medium text-zinc-400 mb-3">Game history</h3>
-        <p className="text-sm text-zinc-500">No games played yet.</p>
+      <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
+        <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-3">Game history</h3>
+        <p className="text-sm text-ink-3">No games played yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 p-5">
-      <h3 className="text-sm font-medium text-zinc-400 mb-3">Game history</h3>
+    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
+      <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-3">Game history</h3>
       <div className="flex flex-col gap-1">
         {games.map(game => {
           const isPlayerR = game.player_r === userId;
@@ -39,9 +39,9 @@ export function GameHistory({ games, userId }: GameHistoryProps) {
           }
 
           const resultColors = {
-            win: 'text-emerald-400',
-            loss: 'text-rose-400',
-            draw: 'text-zinc-400',
+            win: 'text-sem-win',
+            loss: 'text-sem-error',
+            draw: 'text-ink-3',
           };
 
           const resultLabels = {
@@ -55,19 +55,19 @@ export function GameHistory({ games, userId }: GameHistoryProps) {
 
           const inner = (
             <>
-              <span className={`text-sm font-bold w-6 text-center ${resultColors[result]}`}>
+              <span className={`text-sm font-bold font-mono w-6 text-center ${resultColors[result]}`}>
                 {resultLabels[result]}
               </span>
-              <span className="text-sm text-zinc-300 flex-1">
+              <span className="text-sm text-ink-2 font-mono tabular-nums flex-1">
                 {myScore} – {opponentScore}
               </span>
               {isLocalGame && (
-                <span className="text-xs text-zinc-600">vs AI</span>
+                <span className="text-xs text-ink-4">vs AI</span>
               )}
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-ink-3 font-mono tabular-nums">
                 {game.board_size}×{game.board_size}
               </span>
-              <span className="text-xs text-zinc-600">
+              <span className="text-xs text-ink-4">
                 {game.completed_at
                   ? new Date(game.completed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
                   : ''}
@@ -86,7 +86,7 @@ export function GameHistory({ games, userId }: GameHistoryProps) {
             <Link
               key={game.id}
               href={`/play/${game.id}`}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-zinc-700/30 transition-colors group"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-overlay transition-colors group"
             >
               {inner}
             </Link>

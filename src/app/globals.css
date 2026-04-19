@@ -43,6 +43,13 @@
   --sh-stone-inset: inset 0 -2px 3px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
   --sh-glow-turn: 0 0 0 2px oklch(0.78 0.100 78 / 0.35), 0 0 18px oklch(0.78 0.100 78 / 0.22);
 
+  /* Motion — named easing curves + durations */
+  --ease-ink: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --ease-stone: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+  --dur-slow: 420ms;
+
   /* Legacy — keep for compat */
   --background: var(--surface-void);
   --foreground: var(--ink-1);
@@ -86,11 +93,11 @@
 
   --animate-pulse-slow: pulse-slow 2s ease-in-out infinite;
   --animate-pulse-fast: pulse-fast 1s ease-in-out infinite;
-  --animate-stone-pop: stone-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-wall-set: wall-set 0.18s cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  --animate-fade-in: fade-in 0.3s ease-out both;
-  --animate-dialog-in: dialog-in 0.25s ease-out both;
-  --animate-ring-pulse: ring-pulse 2.5s ease-in-out infinite;
+  --animate-stone-pop: stone-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-wall-set: wall-set 180ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  --animate-fade-in: fade-in 420ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  --animate-dialog-in: dialog-in 420ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  --animate-ring-pulse: ring-pulse 1.4s ease-in-out infinite;
 }
 
 body {
@@ -106,9 +113,8 @@ dialog::backdrop {
 
 /* Keyframes — keep existing + add wall-set */
 @keyframes stone-pop {
-  0%   { transform: scale(0);    opacity: 0; }
-  60%  { transform: scale(1.12); }
-  100% { transform: scale(1);    opacity: 1; }
+  0%   { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1);   opacity: 1; }
 }
 
 @keyframes wall-set {
@@ -137,8 +143,8 @@ dialog::backdrop {
 }
 
 @keyframes ring-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 var(--ring-color, oklch(0.78 0.100 78 / 0.35)); }
-  50%      { box-shadow: 0 0 16px 4px var(--ring-color, oklch(0.78 0.100 78 / 0.35)); }
+  0%, 100% { box-shadow: 0 0 0 0 var(--ring-color, oklch(0.78 0.100 78 / 0.2)); }
+  50%      { box-shadow: 0 0 16px 4px var(--ring-color, oklch(0.78 0.100 78 / 0.5)); }
 }
 
 .scrollbar-subtle {

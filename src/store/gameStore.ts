@@ -5,6 +5,7 @@ import {
   GameState,
   GameSnapshot,
   Handicaps,
+  MoveLogEntry,
   Phase,
   PlayerAction,
   PlayerColor,
@@ -115,6 +116,7 @@ function createInitialState(
     handicaps,
     history: [],
     future: [],
+    moveLog: [],
     userIdentities: identities,
     scoreHistory: [{ ...emptyScores }],
     influenceHistory: [{ ...emptyScores }],
@@ -411,9 +413,18 @@ function reducer(state: GameState, action: Action): GameState {
       );
       if (!isLegal) return state;
 
+      // Record the completed move
+      const logEntry: MoveLogEntry = {
+        player: state.currentPlayer,
+        from: state.selectedPiece!,
+        to: state.movedTo!,
+        wall,
+      };
+
       const newState = {
         ...state,
         board: cloneBoard(state.board),
+        moveLog: [...state.moveLog, logEntry],
       };
 
       placeWall(newState.board, wall, state.currentPlayer);
@@ -482,6 +493,7 @@ function reducer(state: GameState, action: Action): GameState {
         legalWalls: [],
         history: newHistory,
         future: [...state.future, createSnapshot(state)],
+        moveLog: snapshot.phase === 'selecting' ? state.moveLog.slice(0, -1) : state.moveLog,
         winner: null,
         territories: emptyTerritories,
         neutralLocked: new Set<string>(),
@@ -540,11 +552,14 @@ function reducer(state: GameState, action: Action): GameState {
       const { from, to, wall } = action.action;
       const player = state.currentPlayer;
 
+      const aiLogEntry: MoveLogEntry = { player, from, to, wall };
+
       const newState = {
         ...state,
         board: cloneBoard(state.board),
         history: [...state.history, createSnapshot(state)],
         future: [],
+        moveLog: [...state.moveLog, aiLogEntry],
       };
 
       // Apply move
@@ -634,11 +649,14 @@ function reducer(state: GameState, action: Action): GameState {
       const { from, to, wall } = action.action;
       const player = state.currentPlayer;
 
+      const remoteLogEntry: MoveLogEntry = { player, from, to, wall };
+
       const newState = {
         ...state,
         board: cloneBoard(state.board),
         history: [...state.history, createSnapshot(state)],
         future: [],
+        moveLog: [...state.moveLog, remoteLogEntry],
       };
 
       if (to.x !== from.x || to.y !== from.y) {

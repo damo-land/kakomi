@@ -178,14 +178,7 @@
     height: 44px;
     border-radius: 50%;
     position: relative;
-  }
-  .stone-preview::after {
-    content: '';
-    position: absolute;
-    inset: 3px 6px 8px 3px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.4), transparent 60%);
-    pointer-events: none;
+    box-shadow: var(--sh-stone), var(--sh-stone-inset);
   }
 
   /* ------- Type specimens ------- */
@@ -406,45 +399,37 @@
   .board .cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--size), 1fr); grid-template-rows: repeat(var(--size), 1fr); }
   .board .cell { position: relative; }
 
-  /* Stone */
+  /* Stone — matte lacquer. Flat color + subtle bottom inner shadow. */
   .stone {
     position: absolute;
-    width: 76%;
-    height: 76%;
-    top: 12%;
-    left: 12%;
+    width: 72%;
+    height: 72%;
+    top: 14%;
+    left: 14%;
     border-radius: 50%;
-    box-shadow: var(--sh-stone);
+    box-shadow: var(--sh-stone), var(--sh-stone-inset);
   }
-  .stone::after {
-    content: '';
-    position: absolute;
-    inset: 10% 18% 30% 10%;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 60%);
-  }
-  .stone.vermilion { background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%); }
-  .stone.indigo    { background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%); }
-  .stone.moss      { background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%); }
-  .stone.amber     { background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); }
+  .stone.vermilion { background: var(--p-vermilion); }
+  .stone.indigo    { background: var(--p-indigo); }
+  .stone.moss      { background: var(--p-moss); }
+  .stone.amber     { background: var(--p-amber); }
 
-  /* Walls — sit between cells, architectural */
+  /* Walls — flat inlaid bars, no gradient sheen. */
   .wall {
     position: absolute;
-    border-radius: 2px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 0 6px rgba(0,0,0,0.4);
+    border-radius: 1px;
     z-index: 2;
   }
-  .wall.h { height: 7px; }      /* horizontal — between vertically adjacent cells */
-  .wall.v { width: 7px; }       /* vertical — between horizontally adjacent cells */
-  .wall.vermilion { background: linear-gradient(180deg, var(--p-vermilion-glow), var(--p-vermilion)); }
-  .wall.indigo    { background: linear-gradient(180deg, var(--p-indigo-glow), var(--p-indigo)); }
-  .wall.moss      { background: linear-gradient(180deg, var(--p-moss-glow), var(--p-moss)); }
-  .wall.amber     { background: linear-gradient(180deg, var(--p-amber-glow), var(--p-amber)); }
+  .wall.h { height: 6px; }
+  .wall.v { width: 6px; }
+  .wall.vermilion { background: var(--p-vermilion); }
+  .wall.indigo    { background: var(--p-indigo); }
+  .wall.moss      { background: var(--p-moss); }
+  .wall.amber     { background: var(--p-amber); }
 
   /* Turn indicator — ring of gold around active stone */
   .stone.active {
-    box-shadow: var(--sh-stone), var(--sh-glow-turn);
+    box-shadow: var(--sh-stone), var(--sh-stone-inset), var(--sh-glow-turn);
   }
 
   /* Cell highlight / last-move */
@@ -494,20 +479,13 @@
   .player-hud .p-stone {
     width: 28px; height: 28px; border-radius: 50%;
     flex-shrink: 0;
-    box-shadow: var(--sh-stone);
+    box-shadow: var(--sh-stone), var(--sh-stone-inset);
     position: relative;
   }
-  .player-hud .p-stone::after {
-    content: '';
-    position: absolute;
-    inset: 15%;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), transparent 60%);
-  }
-  .player-hud .p-stone.vermilion { background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%); }
-  .player-hud .p-stone.indigo { background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 70%); }
-  .player-hud .p-stone.moss { background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 70%); }
-  .player-hud .p-stone.amber { background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 70%); }
+  .player-hud .p-stone.vermilion { background: var(--p-vermilion); }
+  .player-hud .p-stone.indigo { background: var(--p-indigo); }
+  .player-hud .p-stone.moss { background: var(--p-moss); }
+  .player-hud .p-stone.amber { background: var(--p-amber); }
 
   .player-hud .p-info { flex: 1; min-width: 0; }
   .player-hud .p-name {
@@ -547,7 +525,7 @@
     border-color: var(--accent-dim);
   }
   .player-hud.active .p-stone {
-    box-shadow: var(--sh-stone), 0 0 0 2px oklch(0.78 0.100 78 / 0.4);
+    box-shadow: var(--sh-stone), var(--sh-stone-inset), 0 0 0 2px oklch(0.78 0.100 78 / 0.4);
   }
 
   /* ------- Timer ------- */
@@ -1058,7 +1036,7 @@
     <div class="section-sub">Players · 4-stone palette</div>
     <div class="grid g-4">
       <div class="swatch">
-        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%);"></div></div>
+        <div class="chip chip-stone"><div class="stone-preview" style="background: var(--p-vermilion);"></div></div>
         <div class="meta">
           <div class="name">Vermilion <span class="cjk">朱</span></div>
           <div class="val">oklch(0.64 0.175 25)</div>
@@ -1066,7 +1044,7 @@
         </div>
       </div>
       <div class="swatch">
-        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%);"></div></div>
+        <div class="chip chip-stone"><div class="stone-preview" style="background: var(--p-indigo);"></div></div>
         <div class="meta">
           <div class="name">Indigo <span class="cjk">藍</span></div>
           <div class="val">oklch(0.58 0.160 265)</div>
@@ -1074,7 +1052,7 @@
         </div>
       </div>
       <div class="swatch">
-        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%);"></div></div>
+        <div class="chip chip-stone"><div class="stone-preview" style="background: var(--p-moss);"></div></div>
         <div class="meta">
           <div class="name">Moss <span class="cjk">苔</span></div>
           <div class="val">oklch(0.62 0.120 155)</div>
@@ -1082,7 +1060,7 @@
         </div>
       </div>
       <div class="swatch">
-        <div class="chip chip-stone"><div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%);"></div></div>
+        <div class="chip chip-stone"><div class="stone-preview" style="background: var(--p-amber);"></div></div>
         <div class="meta">
           <div class="name">Amber <span class="cjk">琥</span></div>
           <div class="val">oklch(0.72 0.140 75)</div>
@@ -1250,10 +1228,10 @@
           <div class="card-title">Stone</div>
           <p class="card-sub">76% cell size. Radial gradient from glow-tint (top-left) to base to dim-tint (bottom-right). Inset highlight + drop shadow give weight without cartoon gloss.</p>
           <div style="display:flex; gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule);">
-            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 60%, oklch(0.48 0.150 25) 100%); box-shadow: var(--sh-stone);"></div>
-            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-indigo-glow), var(--p-indigo) 60%, oklch(0.42 0.140 265) 100%); box-shadow: var(--sh-stone);"></div>
-            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-moss-glow), var(--p-moss) 60%, oklch(0.46 0.100 155) 100%); box-shadow: var(--sh-stone);"></div>
-            <div class="stone-preview" style="background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); box-shadow: var(--sh-stone);"></div>
+            <div class="stone-preview" style="background: var(--p-vermilion);"></div>
+            <div class="stone-preview" style="background: var(--p-indigo);"></div>
+            <div class="stone-preview" style="background: var(--p-moss);"></div>
+            <div class="stone-preview" style="background: var(--p-amber);"></div>
           </div>
         </div>
 
@@ -1261,10 +1239,10 @@
           <div class="card-title">Wall</div>
           <p class="card-sub">7px thick. Solid in owner's player color with inner highlight that echoes lacquer. Spans the full width of a cell edge. Rounded 2px corners.</p>
           <div style="display:flex; gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule); align-items:center;">
-            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-vermilion-glow), var(--p-vermilion)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
-            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-indigo-glow), var(--p-indigo)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
-            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-moss-glow), var(--p-moss)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
-            <div style="width: 60px; height: 7px; border-radius: 2px; background: linear-gradient(180deg, var(--p-amber-glow), var(--p-amber)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);"></div>
+            <div style="width: 60px; height: 6px; border-radius: 1px; background: var(--p-vermilion);"></div>
+            <div style="width: 60px; height: 6px; border-radius: 1px; background: var(--p-indigo);"></div>
+            <div style="width: 60px; height: 6px; border-radius: 1px; background: var(--p-moss);"></div>
+            <div style="width: 60px; height: 6px; border-radius: 1px; background: var(--p-amber);"></div>
           </div>
         </div>
 
@@ -1273,7 +1251,7 @@
           <p class="card-sub">Active stone carries a gold spotlight ring. Last-moved cell gets a subtle gold inset outline. Valid placements show a muted dot — no color bleed.</p>
           <div style="display:grid; grid-template-columns: repeat(3,1fr); gap: 16px; padding-top: 12px; border-top: 1px solid var(--ink-rule); align-items:center; text-align: center;">
             <div>
-              <div style="width:44px; height:44px; border-radius:50%; margin:0 auto 8px; background: radial-gradient(circle at 35% 30%, var(--p-amber-glow), var(--p-amber) 60%, oklch(0.56 0.120 75) 100%); box-shadow: var(--sh-stone), var(--sh-glow-turn);"></div>
+              <div style="width:44px; height:44px; border-radius:50%; margin:0 auto 8px; background: var(--p-amber); box-shadow: var(--sh-stone), var(--sh-stone-inset), var(--sh-glow-turn);"></div>
               <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase;">Active</div>
             </div>
             <div>
@@ -1341,7 +1319,7 @@
     <div class="grid g-3">
       <div class="card">
         <div style="display:flex; align-items:center; gap:10px; margin-bottom: 12px;">
-          <div class="stone-preview" style="width:24px; height:24px; background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%);"></div>
+          <div class="stone-preview" style="width:24px; height:24px; background: var(--p-vermilion);"></div>
           <div style="font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3);">In Progress</div>
         </div>
         <div class="card-title">vs. Sōmei · 4p Ranked</div>
@@ -1541,7 +1519,7 @@
           </div>
           <div style="margin-top:auto; padding: 12px; background: var(--surface-sunken); border: 1px solid var(--ink-rule); border-radius: var(--r-md); font-size: var(--t-small);">
             <div style="display:flex; align-items:center; gap:10px;">
-              <div class="stone-preview" style="width:24px; height:24px; background: radial-gradient(circle at 35% 30%, var(--p-vermilion-glow), var(--p-vermilion) 70%);"></div>
+              <div class="stone-preview" style="width:24px; height:24px; background: var(--p-vermilion);"></div>
               <div>
                 <div style="font-weight:600;">damo</div>
                 <div style="font-family: var(--f-mono); font-size: 10px; color: var(--ink-3);">1742 · vermilion</div>

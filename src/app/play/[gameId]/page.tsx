@@ -13,6 +13,7 @@ import { useTimer } from '@/hooks/useTimer';
 import { Board } from '@/components/Board';
 import { InfoPanel } from '@/components/InfoPanel';
 import { GameOverPanel } from '@/components/GameOverPanel';
+import { MoveHistory } from '@/components/MoveHistory';
 import { TimerBar } from '@/components/TimerBar';
 import { LowTimeGlow } from '@/components/LowTimeGlow';
 import type { GameRecord } from '@/lib/supabase/types';
@@ -176,17 +177,17 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
 
   if (loading) {
     return (
-      <div className="min-h-dvh bg-zinc-900 flex items-center justify-center">
-        <p className="text-zinc-400">Loading game...</p>
+      <div className="min-h-dvh bg-surface-void flex items-center justify-center">
+        <p className="text-ink-3">Loading game...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-dvh bg-zinc-900 flex flex-col items-center justify-center gap-4">
-        <p className="text-rose-400">{error}</p>
-        <Link href="/play" className="text-sm text-zinc-400 hover:text-zinc-200 transition-colors">
+      <div className="min-h-dvh bg-surface-void flex flex-col items-center justify-center gap-4">
+        <p className="text-sem-error">{error}</p>
+        <Link href="/play" className="text-sm text-ink-3 hover:text-ink-1 transition-colors">
           Back to lobby
         </Link>
       </div>
@@ -194,7 +195,10 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
   }
 
   return (
-    <div className="min-h-dvh min-w-0 bg-zinc-800 transition-colors flex flex-col">
+    <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
+      {/* Background flourish — faded 囲 kanji */}
+      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60">囲</span>
+
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
         turnTimeLimit={state.turnTimeLimit}
@@ -202,80 +206,100 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
         phase={state.phase}
       />
 
-      <div className="flex-1 flex min-h-0">
-        {/* Nav panel */}
-        <nav className="w-56 shrink-0 flex flex-col bg-zinc-900 rounded-2xl border border-zinc-700/50 m-4 p-5">
-          <Link
-            href="/"
-            className="text-2xl font-extrabold tracking-tight text-zinc-100 px-2 py-2"
-          >
-            Wall Go
-          </Link>
-          <div className="border-t border-zinc-700/40 mx-2 my-3" />
-
-          {/* Connection status */}
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            {connectionStatus === 'connected' ? (
-              <Wifi size={14} className="text-emerald-400" />
-            ) : (
-              <WifiOff size={14} className="text-rose-400" />
-            )}
-            <span className={connectionStatus === 'connected' ? 'text-emerald-400' : 'text-rose-400'}>
-              {connectionStatus === 'connected' ? 'Connected' : connectionStatus === 'connecting' ? 'Connecting...' : 'Disconnected'}
-            </span>
-          </div>
-
-          {/* Opponent status */}
-          <div className="flex items-center gap-2 px-3 py-2 text-sm text-zinc-500">
-            <span className={`w-2 h-2 rounded-full ${opponentOnline ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
-            {opponentOnline ? 'Opponent online' : 'Waiting for opponent'}
-          </div>
-
-          {/* Turn indicator */}
-          {!isFinished && (
-            <div className="px-3 py-2 mt-2">
-              <span className={`text-sm font-medium ${isMyTurn ? 'text-indigo-300' : 'text-zinc-500'}`}>
-                {isMyTurn ? 'Your turn' : "Opponent's turn"}
-              </span>
+      <div className="flex-1 flex min-h-0 relative z-10">
+        {/* Left — Player HUD */}
+        <div className="w-60 shrink-0 flex flex-col m-4 gap-3">
+          {/* Brand + nav */}
+          <div className="flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2">
+              <span className="font-serif text-accent text-xl leading-none">囲</span>
+              <span className="font-serif text-ink-1 text-base font-medium tracking-tight">Wall Go</span>
+            </Link>
+            <div className="flex items-center gap-1.5">
+              {connectionStatus === 'connected' ? (
+                <Wifi size={12} className="text-sem-win" />
+              ) : (
+                <WifiOff size={12} className="text-sem-error" />
+              )}
+              <span className={`w-2 h-2 rounded-full ${opponentOnline ? 'bg-sem-win' : 'bg-ink-4'}`} />
             </div>
-          )}
+          </div>
+
+          {/* Players label */}
+          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Players · {state.players.length}</span>
+
+          {/* Player HUD cards */}
+          <InfoPanel state={state} isAIThinking={false} />
 
           <div className="flex-1" />
 
+          {/* Actions at bottom */}
           {!isFinished && (
             <button
               onClick={handleResignClick}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer rounded-lg hover:bg-zinc-800/60"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-sem-error transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
             >
               <Flag size={16} className="opacity-60" /> Resign
             </button>
           )}
-
           <Link
             href="/play"
-            className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-zinc-500 hover:text-zinc-300 transition-colors rounded-lg hover:bg-zinc-800/60"
+            className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-ink-2 transition-colors rounded-lg hover:bg-surface-raised"
           >
             <ArrowLeft size={16} className="opacity-60" /> Back to lobby
           </Link>
-        </nav>
+        </div>
 
-        {/* Board + info panel */}
-        <div className="flex-1 flex items-center justify-center min-w-0 p-6">
-          <div className="flex items-start gap-6 w-full max-w-[calc(100dvh-160px+312px)]">
-            <div className="flex-1 min-w-0 flex flex-col items-center">
-              <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+        {/* Center — Board */}
+        <div className="flex-1 flex flex-col items-center justify-center min-w-0 p-4">
+          {/* Phase banner */}
+          {!isFinished && (
+            <div className="flex items-center gap-3 px-5 py-2.5 mb-4 bg-surface-sunken border border-ink-rule rounded-md">
+              <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
+              <span className="font-serif font-medium text-ink-1">
+                {state.phase === 'placing' ? 'Placement phase' : isMyTurn ? 'Your move' : "Opponent's move"}
+              </span>
             </div>
-            <div className="w-72 shrink-0 flex flex-col gap-3">
-              {isFinished ? (
-                <GameOverPanel
-                  state={state}
-                  onPlayAgain={() => router.push('/play')}
-                />
-              ) : (
-                <InfoPanel state={state} isAIThinking={false} />
+          )}
+          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+        </div>
+
+        {/* Right — Info panel / Game over */}
+        <div className="w-72 shrink-0 flex flex-col gap-3 m-4">
+          {isFinished ? (
+            <GameOverPanel
+              state={state}
+              onPlayAgain={() => router.push('/play')}
+            />
+          ) : (
+            <>
+              {/* Timer card */}
+              {state.turnTimeLimit > 0 && (
+                <div className="bg-surface-raised rounded-xl border border-ink-rule p-4">
+                  <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Your time</span>
+                  <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink-1">
+                    {Math.floor(state.turnTimeRemaining / 60).toString().padStart(2, '0')}:{(state.turnTimeRemaining % 60).toString().padStart(2, '0')}
+                  </div>
+                  {/* Progress bar */}
+                  <div className="mt-3 h-1 bg-surface-sunken rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-accent transition-all duration-1000 ease-linear rounded-full"
+                      style={{ width: `${Math.max(0, (state.turnTimeRemaining / state.turnTimeLimit) * 100)}%` }}
+                    />
+                  </div>
+                </div>
               )}
-            </div>
-          </div>
+
+              {/* Turn indicator */}
+              <div className="px-4 py-3 bg-surface-raised rounded-xl border border-ink-rule">
+                <span className={`text-sm font-medium ${isMyTurn ? 'text-accent' : 'text-ink-4'}`}>
+                  {isMyTurn ? 'Your turn' : "Opponent's turn"}
+                </span>
+              </div>
+
+              <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
+            </>
+          )}
         </div>
       </div>
 

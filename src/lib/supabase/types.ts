@@ -36,6 +36,7 @@ export interface GameRecord {
   rated: boolean;
   created_at: string;
   completed_at: string | null;
+  last_move_at: string | null;
 }
 
 export interface SerializedMove {
