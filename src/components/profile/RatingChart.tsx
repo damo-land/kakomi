@@ -110,13 +110,13 @@ export function RatingChart({ history }: RatingChartProps) {
           strokeWidth="2"
         />
 
-        {/* 1500 baseline */}
-        {yMin < 1500 && yMax > 1500 && (
+        {/* 1000 baseline (starting rating) */}
+        {yMin < 1000 && yMax > 1000 && (
           <line
             x1={marginLeft}
-            y1={yScale(1500)}
+            y1={yScale(1000)}
             x2={width - marginRight}
-            y2={yScale(1500)}
+            y2={yScale(1000)}
             stroke="var(--ink-3)"
             strokeWidth="0.5"
             strokeDasharray="2 3"

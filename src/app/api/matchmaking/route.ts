@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     .eq('board_size', board_size)
     .single();
 
-  const userRating = rating?.rating ?? 1500;
+  const userRating = rating?.rating ?? 1000;
 
   // Check if user is already in queue
   const { data: existingEntry } = await supabase

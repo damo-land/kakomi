@@ -161,7 +161,7 @@ export function glicko2Update(
  */
 export function defaultRating(): GlickoPlayer {
   return {
-    rating: 1500,
+    rating: 1000,
     rd: 350,
     volatility: 0.06,
   };

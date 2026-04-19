@@ -1,21 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { PlayerColor, GameState, PLAYER_CONFIG } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Identicon } from './Identicon';
 import { ScoreChart } from './ScoreChart';
+import type { RatingChange } from '@/hooks/useLocalGameRecorder';
 
 interface GameOverPanelProps {
   state: GameState;
   onPlayAgain: () => void;
+  ratingChange?: RatingChange | null;
 }
 
-export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
+export function GameOverPanel({ state, onPlayAgain, ratingChange }: GameOverPanelProps) {
   const { profile } = useAuth();
-  const [analysis, setAnalysis] = useState<string | null>(null);
-  const [analysisLoading, setAnalysisLoading] = useState(true);
-  const [analysisError, setAnalysisError] = useState(false);
 
   const isDraw = state.winner === 'draw';
   const winnerColor = state.winner as PlayerColor;
@@ -33,50 +31,6 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
     if (state.mode === 'local' && player === soloHumanColor && profile?.display_name) return profile.display_name;
     return config.displayName;
   }
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchAnalysis() {
-      try {
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            boardSize: state.boardSize,
-            playerCount: state.players.length,
-            players: state.players.map(p => ({
-              color: p,
-              name: PLAYER_CONFIG[p].displayName,
-              score: state.scores[p] ?? 0,
-            })),
-            winner: isDraw ? 'draw' : PLAYER_CONFIG[winnerColor].displayName,
-            scoreHistory: state.scoreHistory.map(s =>
-              Object.fromEntries(state.players.map(p => [
-                PLAYER_CONFIG[p].displayName,
-                s[p] ?? 0,
-              ]))
-            ),
-          }),
-        });
-
-        if (!res.ok) throw new Error('Failed');
-        const data = await res.json();
-        if (!cancelled) {
-          setAnalysis(data.analysis);
-          setAnalysisLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setAnalysisError(true);
-          setAnalysisLoading(false);
-        }
-      }
-    }
-
-    fetchAnalysis();
-    return () => { cancelled = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col gap-4 p-5 bg-surface-raised rounded-2xl border border-ink-rule w-full animate-fade-in">
@@ -129,21 +83,18 @@ export function GameOverPanel({ state, onPlayAgain }: GameOverPanelProps) {
       {/* Advantage chart */}
       <ScoreChart scoreHistory={state.scoreHistory} players={state.players} />
 
-      {/* LLM Analysis — scrollable */}
-      <div className="flex flex-col gap-1">
-        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Game analysis</span>
-        {analysisLoading && (
-          <span className="text-xs text-ink-4 italic animate-pulse">Analyzing game...</span>
-        )}
-        {analysis && (
-          <div className="max-h-32 overflow-y-auto scrollbar-subtle">
-            <p className="text-xs text-ink-2 italic leading-relaxed">{analysis}</p>
-          </div>
-        )}
-        {analysisError && (
-          <span className="text-xs text-ink-4 italic">Analysis unavailable — start Ollama to enable</span>
-        )}
-      </div>
+      {/* Rating change indicator */}
+      {ratingChange && (
+        <div className="flex items-center justify-center gap-2 py-2 animate-fade-in">
+          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Rating</span>
+          <span className="font-mono text-sm font-bold tabular-nums text-ink-2">
+            {Math.round(ratingChange.after)}
+          </span>
+          <span className={`font-mono text-sm font-bold tabular-nums ${ratingChange.change >= 0 ? 'text-sem-win' : 'text-sem-error'}`}>
+            {ratingChange.change >= 0 ? '+' : ''}{ratingChange.change}
+          </span>
+        </div>
+      )}
 
       {/* Play again */}
       <button
