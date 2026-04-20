@@ -32,14 +32,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
 
   const fetchProfile = useCallback(async (u: User) => {
-    console.log('[Auth] fetchProfile called for:', u.id.slice(0, 8));
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', u.id)
       .single();
-
-    console.log('[Auth] fetchProfile result:', { data: !!data, error: error?.code, errorMsg: error?.message });
 
     if (data) {
       setProfile(data);
@@ -63,41 +60,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, fetchProfile]);
 
   useEffect(() => {
-    let aborted = false;
-
     supabase.auth.getUser().then(({ data: { user: u } }: { data: { user: User | null } }) => {
-      console.log('[Auth] getUser resolved, aborted:', aborted, 'user:', u?.id?.slice(0, 8));
-      if (aborted) return;
       setUser(u);
       if (u) {
-        fetchProfile(u).catch((e) => { console.error('[Auth] fetchProfile error:', e); }).finally(() => { if (!aborted) setLoading(false); });
+        fetchProfile(u).catch(() => {}).finally(() => setLoading(false));
       } else {
         setLoading(false);
       }
-    }).catch((e: unknown) => {
-      console.error('[Auth] getUser error:', e);
-      if (!aborted) setLoading(false);
+    }).catch(() => {
+      setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event: string, session: { user: User | null } | null) => {
-        if (aborted) return;
+      (_event: string, session: { user: User | null } | null) => {
         const newUser = session?.user ?? null;
         setUser(newUser);
         if (newUser) {
-          await fetchProfile(newUser);
+          fetchProfile(newUser).catch(() => {}).finally(() => setLoading(false));
         } else {
           setProfile(null);
           setNeedsOnboarding(false);
+          setLoading(false);
         }
-        if (!aborted) setLoading(false);
       },
     );
 
-    return () => {
-      aborted = true;
-      subscription.unsubscribe();
-    };
+    return () => subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signOut = useCallback(async () => {
