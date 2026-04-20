@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useCallback, useSyncExternalStore } from 'react';
+import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Globe, Award } from 'react-feather';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/store/gameStore';
 import { useTimer } from '@/hooks/useTimer';
@@ -33,7 +34,15 @@ export function Game() {
   const { user, profile, signOut } = useAuth();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
+  const searchParams = useSearchParams();
   const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
+
+  useEffect(() => {
+    if (searchParams.get('new') !== null) {
+      setNewGameOpen(true);
+      window.history.replaceState(null, '', '/');
+    }
+  }, [searchParams]);
 
   const overlayOpen = rulesOpen || newGameOpen;
   const isFinished = state.phase === 'finished';
@@ -115,7 +124,10 @@ export function Game() {
           <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
             <h1 className="flex items-center gap-2.5 px-2 py-2">
               <span className="font-serif text-accent text-2xl leading-none">囲</span>
-              <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
+              <div className="flex flex-col">
+                <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
+                <span className="text-[10px] text-ink-4 tracking-wide">Wall Go, online.</span>
+              </div>
             </h1>
             <div className="border-t border-ink-rule mx-2 my-3" />
             <button
@@ -204,7 +216,10 @@ export function Game() {
           <div className="w-full max-w-md flex flex-row gap-1.5">
             <h1 className="flex items-center gap-2 mr-auto">
               <span className="font-serif text-accent text-2xl leading-none">囲</span>
-              <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
+              <div className="flex flex-col">
+                <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
+                <span className="text-[10px] text-ink-4 tracking-wide">Wall Go, online.</span>
+              </div>
             </h1>
             <Link href="/play" className={btnClass}>
               Online

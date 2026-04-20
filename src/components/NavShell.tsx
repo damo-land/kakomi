@@ -21,11 +21,14 @@ export function NavShell({ children }: NavShellProps) {
       <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
         <Link href="/" className="flex items-center gap-2.5 px-2 py-2">
           <span className="font-serif text-accent text-2xl leading-none">囲</span>
-          <span className="font-serif text-ink-1 text-lg font-medium tracking-tight">Wall Go</span>
+          <div className="flex flex-col">
+            <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
+            <span className="text-[10px] text-ink-4 tracking-wide">Wall Go, online.</span>
+          </div>
         </Link>
         <div className="border-t border-ink-rule mx-2 my-3" />
         <Link
-          href="/"
+          href="/?new"
           className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
           <PlusCircle size={18} className="opacity-60" /> New game

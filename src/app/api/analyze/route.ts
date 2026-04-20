@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     const finalScores = body.players.map(p => `${p.name} ${p.score}`).join(', ');
 
-    const prompt = `You are a Wall Go game commentator. Analyze this completed game briefly (2-3 sentences). Do not use markdown.
+    const prompt = `You are a Kakomi (Wall Go) game commentator. Analyze this completed game briefly (2-3 sentences). Do not use markdown.
 
 Game: ${body.boardSize}x${body.boardSize} board, ${body.playerCount} players
 Final score: ${finalScores}

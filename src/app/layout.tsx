@@ -22,8 +22,8 @@ const notoSerifJp = Noto_Serif_JP({
 });
 
 export const metadata: Metadata = {
-  title: "Wall Go",
-  description: "A strategic board game of walls and territory",
+  title: "Kakomi · Wall Go online",
+  description: "Kakomi — play Wall Go online. Move stones, build walls, claim territory.",
 };
 
 export default function RootLayout({

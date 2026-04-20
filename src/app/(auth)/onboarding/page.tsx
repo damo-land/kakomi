@@ -103,7 +103,7 @@ export default function OnboardingPage() {
   return (
     <div className="w-full max-w-sm flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Welcome to Wall Go</h1>
+        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Welcome to Kakomi</h1>
         <p className="text-sm text-ink-3 mt-2">Set up your profile to get started</p>
       </div>
 
