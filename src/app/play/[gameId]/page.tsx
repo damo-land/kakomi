@@ -212,10 +212,10 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
           {/* Brand + nav */}
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
-              <span className="font-serif text-accent text-xl leading-none">囲</span>
+              <span className="font-serif text-accent text-2xl leading-none">囲</span>
               <div className="flex flex-col">
-                <span className="font-serif text-ink-1 text-base font-medium tracking-tight leading-tight">Kakomi</span>
-                <span className="text-[9px] text-ink-4 tracking-wide">Wall Go, online.</span>
+                <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
+                <span className="text-[10px] text-ink-3 tracking-wide">Wall Go, online.</span>
               </div>
             </Link>
             <div className="flex items-center gap-1.5">

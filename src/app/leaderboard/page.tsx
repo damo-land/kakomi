@@ -44,7 +44,7 @@ export default function LeaderboardPage() {
       <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
         <div>
           <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Current season · {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
-          <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1 mt-1">Leaderboard</h1>
+          <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1 mt-1">Leaderboard</h1>
         </div>
 
         {/* Board size tabs */}
@@ -68,7 +68,7 @@ export default function LeaderboardPage() {
           <p className="text-ink-4 text-center py-8">Loading...</p>
         ) : entries.length === 0 ? (
           <div className="bg-surface-raised rounded-2xl border border-ink-rule p-8 text-center">
-            <p className="text-ink-3">No rated games played yet at this board size.</p>
+            <p className="text-[15px] leading-[23px] text-ink-2">No rated matches at this board size yet.</p>
           </div>
         ) : (
           <div className="bg-surface-raised rounded-2xl border border-ink-rule overflow-hidden">
@@ -102,13 +102,13 @@ export default function LeaderboardPage() {
                     <td className="px-4 py-4">
                       <Link
                         href={`/profile/${entry.profiles.username}`}
-                        className="text-sm font-medium text-ink-1 hover:text-accent transition-colors"
+                        className="text-[15px] leading-[23px] font-medium text-ink-1 hover:text-accent transition-colors"
                       >
                         {entry.profiles.display_name || entry.profiles.username}
                       </Link>
                     </td>
                     <td className="px-4 py-4 text-right">
-                      <span className="text-sm font-bold font-mono tabular-nums text-ink-1">{Math.round(entry.rating)}</span>
+                      <span className="text-[15px] leading-[23px] font-bold font-mono tabular-nums text-ink-1">{Math.round(entry.rating)}</span>
                       <span className="text-xs text-ink-4 ml-1">±{Math.round(entry.rd)}</span>
                     </td>
                     <td className="px-4 py-4 text-right text-sm font-mono tabular-nums text-ink-3 hidden sm:table-cell">

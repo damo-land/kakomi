@@ -46,9 +46,9 @@ export default function LobbyPage() {
       <NavShell>
         <div className="max-w-lg mx-auto px-6 py-8 flex flex-col gap-6 items-center justify-center min-h-[60vh]">
           <span className="font-serif text-accent text-5xl leading-none">囲</span>
-          <h1 className="text-xl font-serif font-medium text-ink-1">Sign in to play online</h1>
-          <p className="text-sm text-ink-3 text-center">Create an account to find opponents and track your rating.</p>
-          <a href="/login?redirect=/play" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-sm border border-ink-rule hover:bg-surface-raised transition-colors">
+          <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">Sign in to play online</h1>
+          <p className="text-[15px] leading-[23px] text-ink-1 text-center">Create an account to find opponents and track your rating.</p>
+          <a href="/login?redirect=/play" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-[15px] leading-[23px] border border-ink-rule hover:bg-surface-raised transition-colors">
             Sign in
           </a>
         </div>
@@ -60,9 +60,9 @@ export default function LobbyPage() {
     return (
       <NavShell>
         <div className="max-w-lg mx-auto px-6 py-8 flex flex-col gap-6 items-center justify-center min-h-[60vh]">
-          <h1 className="text-xl font-serif font-medium text-ink-1">Complete your profile</h1>
-          <p className="text-sm text-ink-3 text-center">Set up your username before playing online.</p>
-          <a href="/onboarding" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-sm border border-ink-rule hover:bg-surface-raised transition-colors">
+          <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">Complete your profile</h1>
+          <p className="text-[15px] leading-[23px] text-ink-1 text-center">Set up your username before playing online.</p>
+          <a href="/onboarding" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-[15px] leading-[23px] border border-ink-rule hover:bg-surface-raised transition-colors">
             Set up profile
           </a>
         </div>
@@ -85,7 +85,7 @@ export default function LobbyPage() {
           <h1 className="text-3xl sm:text-4xl font-serif font-medium tracking-tight text-ink-1">
             {greeting}, {displayName}.
           </h1>
-          <p className="text-ink-3 mt-2">The board is waiting.</p>
+          <p className="text-[15px] leading-[23px] text-ink-2 mt-2">The board is waiting.</p>
         </div>
 
         {/* Mode tiles */}
@@ -115,8 +115,8 @@ export default function LobbyPage() {
                 </div>
 
                 <div>
-                  <h3 className="font-serif font-medium text-lg text-ink-1">{tile.title}</h3>
-                  <p className="text-sm text-ink-3 mt-1">{tile.desc}</p>
+                  <h3 className="font-serif font-medium text-[20px] leading-[26px] text-ink-1">{tile.title}</h3>
+                  <p className="text-[15px] leading-[23px] text-ink-2 mt-1">{tile.desc}</p>
                 </div>
 
                 <div className="w-full border-t border-ink-rule mt-1 pt-3">
@@ -134,7 +134,7 @@ export default function LobbyPage() {
           {status === 'idle' && (
             <button
               onClick={() => findMatch(selectedSize)}
-              className="px-8 py-3 rounded-lg bg-accent text-surface-void font-semibold text-base hover:brightness-110 transition-all duration-[120ms] cursor-pointer"
+              className="px-8 py-3 rounded-lg bg-accent text-surface-void font-semibold text-[15px] leading-[23px] hover:brightness-110 transition-all duration-[120ms] cursor-pointer"
             >
               Find match
             </button>

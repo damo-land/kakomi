@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, Globe, Award, User, LogOut } from 'react-feather';
+import { PlusCircle, Globe, Award, User, LogOut, Heart } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface NavShellProps {
@@ -16,14 +16,14 @@ export function NavShell({ children }: NavShellProps) {
   const { user, profile, signOut } = useAuth();
 
   return (
-    <div className="min-h-dvh min-w-0 bg-surface-base flex">
+    <div className="h-dvh min-w-0 bg-surface-base flex overflow-hidden">
       {/* Nav panel — same as Game.tsx */}
       <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
-        <Link href="/" className="flex items-center gap-2.5 px-2 py-2">
-          <span className="font-serif text-accent text-2xl leading-none">囲</span>
+        <Link href="/" className="flex items-center gap-3 px-2 py-2">
+          <span className="font-serif text-accent text-4xl leading-none">囲</span>
           <div className="flex flex-col">
-            <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
-            <span className="text-[10px] text-ink-4 tracking-wide">Wall Go, online.</span>
+            <span className="font-serif text-ink-1 text-xl font-medium tracking-tight leading-tight">Kakomi</span>
+            <span className="text-[11px] text-ink-3 tracking-wide">Wall Go, online.</span>
           </div>
         </Link>
         <div className="border-t border-ink-rule mx-2 my-3" />
@@ -44,6 +44,12 @@ export function NavShell({ children }: NavShellProps) {
           className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
           <Award size={18} className="opacity-60" /> Leaderboard
+        </Link>
+        <Link
+          href="/about"
+          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
+        >
+          <Heart size={18} className="opacity-60" /> About
         </Link>
         <div className="flex-1" />
         {user ? (

@@ -24,6 +24,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "onnxruntime-node": "^1.24.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
