@@ -143,26 +143,26 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange }: GameOverPane
       {showSignIn && (
         <div className="flex flex-col gap-3 p-4 rounded-xl bg-surface-base border border-ink-rule animate-fade-in">
           <div className="text-center">
-            <h3 className="text-sm font-semibold text-ink-1">Save your game?</h3>
-            <p className="text-xs text-ink-3 mt-1">
-              Create a free account to track your rating, save game history, and climb the leaderboard.
+            <h3 className="text-[15px] leading-[23px] font-semibold text-ink-1">Save your match?</h3>
+            <p className="text-[13px] leading-[20px] text-ink-2 mt-1">
+              Create a free account to track your rating, save match history, and climb the leaderboard.
             </p>
           </div>
           <div className="flex gap-2">
             <Link
               href="/signup"
-              className="flex-1 text-center px-4 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 transition-all"
+              className="flex-1 text-center px-4 py-2 rounded-lg text-[13px] leading-[20px] font-bold bg-accent text-surface-void hover:brightness-110 transition-all"
             >
               Sign up
             </Link>
             <button
               onClick={() => { setShowSignIn(false); dismissSignInPrompt(); }}
-              className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-ink-3 bg-surface-raised border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer"
+              className="flex-1 px-4 py-2 rounded-lg text-[13px] leading-[20px] font-medium text-ink-3 bg-surface-raised border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer"
             >
-              Maybe later
+              Skip
             </button>
           </div>
-          <Link href="/login" className="text-center text-xs text-ink-4 hover:text-ink-2 transition-colors">
+          <Link href="/login" className="text-center text-[13px] leading-[20px] text-ink-3 hover:text-ink-2 transition-colors">
             Already have an account? Sign in
           </Link>
         </div>

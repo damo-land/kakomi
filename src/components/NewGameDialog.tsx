@@ -17,12 +17,12 @@ const TIME_PRESETS = [
   { label: '\u221E', value: 0 },
 ];
 
-function getPlayerTypeOptions(boardSize: number): { value: PlayerType; label: string; enabled: boolean }[] {
+function getPlayerTypeOptions(): { value: PlayerType; label: string; enabled: boolean }[] {
   return [
     { value: 'human', label: 'Human', enabled: true },
     { value: 'beginner', label: 'AI — beginner', enabled: true },
     { value: 'advanced', label: 'AI — advanced', enabled: true },
-    { value: 'expert', label: 'AI — expert', enabled: boardSize === 7 },
+    { value: 'expert', label: 'AI — expert (still training)', enabled: false },
   ];
 }
 
@@ -96,19 +96,6 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     if (open) dialog.showModal();
     else dialog.close();
   }, [open]);
-
-  // Reset expert selections when board size changes away from 7×7
-  useEffect(() => {
-    if (boardSize !== 7) {
-      setPlayerTypes(prev => {
-        const next = { ...prev };
-        for (const [k, v] of Object.entries(next)) {
-          if (v === 'expert') next[k as PlayerColor] = 'advanced';
-        }
-        return next;
-      });
-    }
-  }, [boardSize]);
 
   const canAddPlayer = players.length < 4;
   const canRemovePlayer = players.length > 2;
@@ -222,9 +209,9 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                           onChange={e => setPlayerType(player, e.target.value as PlayerType)}
                           className={typeSelectClass(type)}
                         >
-                          {getPlayerTypeOptions(boardSize).map(opt => (
+                          {getPlayerTypeOptions().map(opt => (
                             <option key={opt.value} value={opt.value} disabled={!opt.enabled}>
-                              {opt.label}{!opt.enabled ? ' (7×7 only)' : ''}
+                              {opt.label}
                             </option>
                           ))}
                         </select>

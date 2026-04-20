@@ -51,13 +51,13 @@ function LoginForm() {
   return (
     <div className="w-full max-w-sm flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Sign in to Kakomi</h1>
-        <p className="text-sm text-ink-3 mt-2">Play online, track your progress</p>
+        <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1">Sign in to Kakomi</h1>
+        <p className="text-[15px] leading-[23px] text-ink-2 mt-2">Play online, track your progress</p>
       </div>
 
       <button
         onClick={handleGoogleLogin}
-        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-lg bg-surface-raised border border-ink-rule text-ink-1 font-medium hover:bg-surface-overlay transition-colors cursor-pointer"
+        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-lg bg-surface-raised border border-ink-rule text-ink-1 text-[15px] leading-[23px] font-medium hover:bg-surface-overlay transition-colors cursor-pointer"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -76,26 +76,26 @@ function LoginForm() {
 
       <form onSubmit={handleEmailLogin} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-sm text-ink-3">Email</label>
+          <label htmlFor="email" className="text-[13px] leading-[20px] text-ink-2">Email</label>
           <input
             id="email"
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
             placeholder="you@example.com"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-sm text-ink-3">Password</label>
+          <label htmlFor="password" className="text-[13px] leading-[20px] text-ink-2">Password</label>
           <input
             id="password"
             type="password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
             placeholder="Your password"
           />
         </div>
@@ -107,13 +107,13 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-sm hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-[15px] leading-[23px] hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
 
-      <p className="text-sm text-ink-3 text-center">
+      <p className="text-[13px] leading-[20px] text-ink-2 text-center">
         Don&apos;t have an account?{' '}
         <Link href={`/signup?redirect=${encodeURIComponent(redirect)}`} className="text-accent hover:text-accent-dim transition-colors">
           Sign up

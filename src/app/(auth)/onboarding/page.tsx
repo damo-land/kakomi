@@ -103,32 +103,32 @@ export default function OnboardingPage() {
   return (
     <div className="w-full max-w-sm flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Welcome to Kakomi</h1>
-        <p className="text-sm text-ink-3 mt-2">Set up your profile to get started</p>
+        <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1">Welcome to Kakomi</h1>
+        <p className="text-[15px] leading-[23px] text-ink-2 mt-2">Set up your profile to get started</p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="displayName" className="text-sm text-ink-3">Display name</label>
+          <label htmlFor="displayName" className="text-[13px] leading-[20px] text-ink-2">Display name</label>
           <input
             id="displayName"
             type="text"
             value={displayName}
             onChange={e => setDisplayName(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
             placeholder="How others will see you"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="username" className="text-sm text-ink-3">Username</label>
+          <label htmlFor="username" className="text-[13px] leading-[20px] text-ink-2">Username</label>
           <input
             id="username"
             type="text"
             value={username}
             onChange={e => setUsername(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-sm focus:outline-none focus:border-accent transition-colors"
+            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
             placeholder="your-username"
           />
           <p className="text-xs text-ink-4">Lowercase letters, numbers, hyphens, underscores. Min 3 characters.</p>
@@ -141,7 +141,7 @@ export default function OnboardingPage() {
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-sm hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-[15px] leading-[23px] hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? 'Saving...' : 'Continue'}
         </button>

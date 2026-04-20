@@ -7,7 +7,7 @@
   --surface-raised:  oklch(0.18 0.012 160);
   --surface-sunken:  oklch(0.11 0.010 160);
   --surface-overlay: oklch(0.22 0.014 160);
-  --surface-board:   oklch(0.20 0.015 155);
+  --surface-board:   oklch(0.28 0.015 155);
 
   /* Ink — text + borders */
   --ink-1: oklch(0.96 0.008 85);
