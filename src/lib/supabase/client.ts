@@ -16,6 +16,15 @@ export function createClient() {
     );
   }
 
-  client = createBrowserClient(url, key);
+  client = createBrowserClient(url, key, {
+    auth: {
+      flowType: 'pkce',
+      // Bypass Web Locks API to avoid deadlock in React Strict Mode
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      lock: (async (_name: string, _acquireTimeout: number, fn: () => any) => {
+        return await fn();
+      }) as any,
+    },
+  });
   return client;
 }
