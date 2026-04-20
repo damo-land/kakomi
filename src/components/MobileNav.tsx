@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Globe, Award, User, Plus } from 'react-feather';
+import { Award, User, Heart, Plus } from 'react-feather';
 
 interface MobileNavProps {
   onNewGame?: () => void;
@@ -33,36 +33,36 @@ export function MobileNav({ onNewGame }: MobileNavProps) {
   );
 
   return (
-    <nav className="fixed bottom-4 left-4 right-4 z-50 flex items-end justify-around px-3 pt-2 pb-2 rounded-2xl bg-surface-void/95 backdrop-blur-md border border-ink-rule shadow-xl shadow-black/40">
-      {/* Online */}
-      <Link href="/play" className={tabClass(pathname === '/play' || pathname.startsWith('/play/'))}>
-        <Globe size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">Online</span>
-      </Link>
-
+    <nav className="fixed bottom-4 left-4 right-4 z-50 flex items-end justify-around px-4 pt-2 pb-2 rounded-2xl bg-surface-void/95 backdrop-blur-md border border-ink-rule shadow-xl shadow-black/40">
       {/* Ranks */}
       <Link href="/leaderboard" className={tabClass(pathname === '/leaderboard')}>
         <Award size={20} strokeWidth={1.8} />
         <span className="text-[10px] font-medium">Ranks</span>
       </Link>
 
-      {/* New — elevated center button */}
-      {newGameEl}
-
       {/* About */}
       <Link href="/about" className={tabClass(pathname === '/about')}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="16" x2="12" y2="12" />
-          <line x1="12" y1="8" x2="12.01" y2="8" />
-        </svg>
+        <Heart size={20} strokeWidth={1.8} />
         <span className="text-[10px] font-medium">About</span>
       </Link>
+
+      {/* New — elevated center button */}
+      {newGameEl}
 
       {/* Profile */}
       <Link href="/profile" className={tabClass(pathname === '/profile' || pathname.startsWith('/profile/'))}>
         <User size={20} strokeWidth={1.8} />
         <span className="text-[10px] font-medium">Profile</span>
+      </Link>
+
+      {/* Home / Play */}
+      <Link href="/" className={tabClass(pathname === '/')}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="9" cy="9" r="2" />
+          <circle cx="15" cy="15" r="2" />
+        </svg>
+        <span className="text-[10px] font-medium">Play</span>
       </Link>
     </nav>
   );

@@ -117,7 +117,7 @@ export default function AboutPage() {
               <section>
                 <h3 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Setup</h3>
                 <ul className="list-disc ml-5 space-y-1.5">
-                  <li>Choose a board size (7x7, 9x9, or 13x13) and 2 to 4 players</li>
+                  <li>The board is 7x7 with 2 to 4 players</li>
                   <li>Each player starts with stones in fixed corner positions</li>
                   <li>Additional stones are placed in a <strong>snake draft</strong> (1-2-2-1) to balance the advantage of placing first</li>
                   <li>After placement, the player who <strong>did not place last</strong> moves first</li>
@@ -183,8 +183,8 @@ export default function AboutPage() {
               </section>
 
               <section>
-                <h3 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">AI opponent</h3>
-                <p>Any player can be set to AI in the new match dialog. The AI evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during AI turns.</p>
+                <h3 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Bot opponent</h3>
+                <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
               </section>
             </div>
           )}

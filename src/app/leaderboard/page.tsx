@@ -18,7 +18,7 @@ interface LeaderboardEntry {
 
 export default function LeaderboardPage() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [boardSize, setBoardSize] = useState(7);
+  const boardSize = 7;
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -45,23 +45,6 @@ export default function LeaderboardPage() {
         <div>
           <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Current season · {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
           <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1 mt-1">Leaderboard</h1>
-        </div>
-
-        {/* Board size tabs */}
-        <div className="flex gap-2">
-          {[7, 9, 13].map(size => (
-            <button
-              key={size}
-              onClick={() => setBoardSize(size)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer border ${
-                boardSize === size
-                  ? 'bg-surface-overlay text-ink-1 border-ink-rule-strong'
-                  : 'bg-surface-base text-ink-3 border-ink-rule hover:text-ink-1 hover:border-ink-rule-strong'
-              }`}
-            >
-              {size} × {size}
-            </button>
-          ))}
         </div>
 
         {loading ? (

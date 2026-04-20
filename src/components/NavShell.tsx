@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PlusCircle, Globe, Award, User, LogOut, Heart } from 'react-feather';
+import { PlusCircle, Award, User, LogOut, Heart } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
 import { MobileNav } from './MobileNav';
 
@@ -31,13 +31,7 @@ export function NavShell({ children }: NavShellProps) {
           href="/?new"
           className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
         >
-          <PlusCircle size={18} className="opacity-60" /> New game
-        </Link>
-        <Link
-          href="/play"
-          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
-        >
-          <Globe size={18} className="opacity-60" /> Play online
+          <PlusCircle size={18} className="opacity-60" /> New match
         </Link>
         <Link
           href="/leaderboard"

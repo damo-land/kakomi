@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const body = await request.json();
   const { board_size } = body;
 
-  if (![7, 9, 13].includes(board_size)) {
+  if (![7].includes(board_size)) {
     return NextResponse.json({ error: 'Invalid board size' }, { status: 400 });
   }
 

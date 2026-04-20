@@ -10,7 +10,11 @@ export type GameMessage =
   | { type: 'placement'; pos: [number, number]; player: PlayerColor; turn: number; seq: number }
   | { type: 'timeout'; player: PlayerColor; seq: number }
   | { type: 'resign'; player: PlayerColor; seq: number }
-  | { type: 'ping' };
+  | { type: 'ping' }
+  | { type: 'rematch_request'; player: PlayerColor }
+  | { type: 'rematch_accept'; player: PlayerColor; gameId: string }
+  | { type: 'rematch_decline'; player: PlayerColor }
+  | { type: 'left'; player: PlayerColor };
 
 export const GAME_CHANNEL_PREFIX = 'game:';
 

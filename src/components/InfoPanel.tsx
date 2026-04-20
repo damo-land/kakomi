@@ -132,7 +132,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
                     ? profile.display_name
                     : config.displayName}
                 {state.aiConfig[player] !== undefined && (
-                  <span className="text-xs text-ink-4 ml-1.5">AI</span>
+                  <span className="text-xs text-ink-4 ml-1.5">Bot</span>
                 )}
               </span>
               <span className={`font-mono font-bold text-xl tabular-nums ${config.text}`}>
