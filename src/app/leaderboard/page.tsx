@@ -29,10 +29,11 @@ export default function LeaderboardPage() {
       .from('ratings')
       .select('user_id, rating, rd, games_played, wins, losses, draws, profiles(username, display_name)')
       .eq('board_size', boardSize)
-      .gte('games_played', 5)
+      .gte('games_played', 1)
       .order('rating', { ascending: false })
       .limit(100)
-      .then(({ data }: { data: unknown }) => {
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (error) console.error('[Leaderboard] fetch error:', error);
         setEntries((data as unknown as LeaderboardEntry[]) || []);
         setLoading(false);
       });
@@ -67,7 +68,7 @@ export default function LeaderboardPage() {
           <p className="text-ink-4 text-center py-8">Loading...</p>
         ) : entries.length === 0 ? (
           <div className="bg-surface-raised rounded-2xl border border-ink-rule p-8 text-center">
-            <p className="text-ink-3">No players with 5+ rated games yet.</p>
+            <p className="text-ink-3">No rated games played yet at this board size.</p>
           </div>
         ) : (
           <div className="bg-surface-raised rounded-2xl border border-ink-rule overflow-hidden">

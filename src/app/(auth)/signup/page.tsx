@@ -92,7 +92,7 @@ function SignupForm() {
     <div className="w-full max-w-sm flex flex-col gap-6">
       <div className="text-center">
         <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Create an account</h1>
-        <p className="text-sm text-ink-3 mt-2">Join Wall Go and play online</p>
+        <p className="text-sm text-ink-3 mt-2">Join Kakomi and play online</p>
       </div>
 
       <button
