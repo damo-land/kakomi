@@ -35,7 +35,7 @@ export function RulesPanel({ open, onClose }: RulesPanelProps) {
           <section>
             <h3 className="font-semibold text-base text-ink-1 mb-2">Setup</h3>
             <ul className="list-disc ml-5 space-y-1">
-              <li>Choose a board size (7×7, 9×9, or 13×13) and 2–4 players</li>
+              <li>The board is 7×7 with 2 to 4 players</li>
               <li>Each player starts with pieces in fixed corner positions</li>
               <li>Additional pieces are placed in a <strong>snake draft</strong> (1-2-2-1) to balance the advantage of placing first</li>
               <li>After placement, the player who <strong>did not place last</strong> moves first</li>
@@ -101,8 +101,8 @@ export function RulesPanel({ open, onClose }: RulesPanelProps) {
           </section>
 
           <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">AI opponent</h3>
-            <p>Any player can be set to AI in the new game dialog. The AI evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during AI turns.</p>
+            <h3 className="font-semibold text-base text-ink-1 mb-2">Bot opponent</h3>
+            <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
           </section>
         </div>
 

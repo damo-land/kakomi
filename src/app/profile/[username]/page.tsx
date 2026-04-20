@@ -15,7 +15,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [games, setGames] = useState<GameRecord[]>([]);
   const [ratingHistory, setRatingHistory] = useState<{ rating: number; created_at: string; board_size: number }[]>([]);
-  const [selectedBoardSize, setSelectedBoardSize] = useState(7);
+  const selectedBoardSize = 7;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,22 +106,6 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
           </div>
         </div>
 
-        {/* Board size tabs */}
-        <div className="flex gap-2">
-          {[7, 9, 13].map(size => (
-            <button
-              key={size}
-              onClick={() => setSelectedBoardSize(size)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer border ${
-                selectedBoardSize === size
-                  ? 'bg-surface-overlay text-ink-1 border-ink-rule-strong'
-                  : 'bg-surface-base text-ink-3 border-ink-rule hover:text-ink-1 hover:border-ink-rule-strong'
-              }`}
-            >
-              {size} × {size}
-            </button>
-          ))}
-        </div>
 
         <StatsCard rating={currentRating} />
 

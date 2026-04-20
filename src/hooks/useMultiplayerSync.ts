@@ -15,6 +15,10 @@ interface MultiplayerSyncProps {
   onRemotePlace: (pos: Pos) => void;
   onResign: (player: PlayerColor) => void;
   onRecordMove: (move: import('@/lib/supabase/types').SerializedMove) => void;
+  onRematchRequest?: () => void;
+  onRematchAccept?: (newGameId: string) => void;
+  onRematchDecline?: () => void;
+  onOpponentLeft?: () => void;
 }
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -27,6 +31,10 @@ export function useMultiplayerSync({
   onRemotePlace,
   onResign,
   onRecordMove,
+  onRematchRequest,
+  onRematchAccept,
+  onRematchDecline,
+  onOpponentLeft,
 }: MultiplayerSyncProps) {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const [opponentOnline, setOpponentOnline] = useState(false);
@@ -47,6 +55,15 @@ export function useMultiplayerSync({
   onRemoteActionRef.current = onRemoteAction;
   onRemotePlaceRef.current = onRemotePlace;
   onResignRef.current = onResign;
+
+  const onRematchRequestRef = useRef(onRematchRequest);
+  const onRematchAcceptRef = useRef(onRematchAccept);
+  const onRematchDeclineRef = useRef(onRematchDecline);
+  const onOpponentLeftRef = useRef(onOpponentLeft);
+  onRematchRequestRef.current = onRematchRequest;
+  onRematchAcceptRef.current = onRematchAccept;
+  onRematchDeclineRef.current = onRematchDecline;
+  onOpponentLeftRef.current = onOpponentLeft;
 
   // Process a message that's confirmed in-order
   const processMessage = useCallback((msg: GameMessage) => {
@@ -85,7 +102,26 @@ export function useMultiplayerSync({
   const handleIncoming = useCallback((msg: GameMessage) => {
     if (msg.type === 'ping') return;
 
-    const seq = msg.seq;
+    // Non-sequenced messages (no seq number)
+    if (msg.type === 'rematch_request') {
+      if (msg.player !== localPlayer) onRematchRequestRef.current?.();
+      return;
+    }
+    if (msg.type === 'rematch_accept') {
+      if (msg.player !== localPlayer) onRematchAcceptRef.current?.(msg.gameId);
+      return;
+    }
+    if (msg.type === 'rematch_decline') {
+      if (msg.player !== localPlayer) onRematchDeclineRef.current?.();
+      return;
+    }
+    if (msg.type === 'left') {
+      if (msg.player !== localPlayer) onOpponentLeftRef.current?.();
+      return;
+    }
+
+    const seq = 'seq' in msg ? msg.seq : -1;
+    if (seq < 0) return;
 
     // Already processed — deduplicate (e.g. reconnect replay)
     if (seq <= lastReceivedSeq.current) return;
@@ -188,11 +224,47 @@ export function useMultiplayerSync({
     });
   }, [localPlayer]);
 
+  const broadcastRematchRequest = useCallback(() => {
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'game_message',
+      payload: { type: 'rematch_request', player: localPlayer } satisfies GameMessage,
+    });
+  }, [localPlayer]);
+
+  const broadcastRematchAccept = useCallback((newGameId: string) => {
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'game_message',
+      payload: { type: 'rematch_accept', player: localPlayer, gameId: newGameId } satisfies GameMessage,
+    });
+  }, [localPlayer]);
+
+  const broadcastRematchDecline = useCallback(() => {
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'game_message',
+      payload: { type: 'rematch_decline', player: localPlayer } satisfies GameMessage,
+    });
+  }, [localPlayer]);
+
+  const broadcastLeft = useCallback(() => {
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'game_message',
+      payload: { type: 'left', player: localPlayer } satisfies GameMessage,
+    });
+  }, [localPlayer]);
+
   return {
     connectionStatus,
     opponentOnline,
     broadcastAction,
     broadcastPlacement,
     broadcastResign,
+    broadcastRematchRequest,
+    broadcastRematchAccept,
+    broadcastRematchDecline,
+    broadcastLeft,
   };
 }

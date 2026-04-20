@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
-import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Globe, Award, Heart } from 'react-feather';
+import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Award, Heart } from 'react-feather';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { MobileNav } from './MobileNav';
@@ -135,14 +135,8 @@ export function Game() {
               onClick={handleNewGame}
               className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
             >
-              <PlusCircle size={18} className="opacity-60" /> New game
+              <PlusCircle size={18} className="opacity-60" /> New match
             </button>
-            <Link
-              href="/play"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
-            >
-              <Globe size={18} className="opacity-60" /> Play online
-            </Link>
             <Link
               href="/leaderboard"
               className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"

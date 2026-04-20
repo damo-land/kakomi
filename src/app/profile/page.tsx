@@ -18,7 +18,7 @@ export default function ProfilePage() {
   const [ratingHistory, setRatingHistory] = useState<{ rating: number; created_at: string; board_size: number }[]>([]);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState('');
-  const [selectedBoardSize, setSelectedBoardSize] = useState(7);
+  const selectedBoardSize = 7;
   const [activeTab, setActiveTab] = useState<'overview' | 'games'>('overview');
 
   useEffect(() => {
@@ -146,22 +146,6 @@ export default function ProfilePage() {
           ))}
         </div>
 
-        {/* Board size tabs */}
-        <div className="flex gap-2">
-          {[7, 9, 13].map(size => (
-            <button
-              key={size}
-              onClick={() => setSelectedBoardSize(size)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer border ${
-                selectedBoardSize === size
-                  ? 'bg-surface-overlay text-ink-1 border-ink-rule-strong'
-                  : 'bg-surface-base text-ink-3 border-ink-rule hover:text-ink-1 hover:border-ink-rule-strong'
-              }`}
-            >
-              {size} × {size}
-            </button>
-          ))}
-        </div>
 
         {activeTab === 'overview' && (
           <>

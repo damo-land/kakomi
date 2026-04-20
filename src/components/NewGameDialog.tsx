@@ -1,8 +1,12 @@
 'use client';
 
-import { useRef, useEffect, useState } from 'react';
-import { Plus, X } from 'react-feather';
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { Plus, X, Link as LinkIcon } from 'react-feather';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
+
+type Mode = 'local' | 'online';
 
 interface NewGameDialogProps {
   open: boolean;
@@ -17,15 +21,6 @@ const TIME_PRESETS = [
   { label: '\u221E', value: 0 },
 ];
 
-function getPlayerTypeOptions(): { value: PlayerType; label: string; enabled: boolean }[] {
-  return [
-    { value: 'human', label: 'Human', enabled: true },
-    { value: 'beginner', label: 'AI — beginner', enabled: true },
-    { value: 'advanced', label: 'AI — advanced', enabled: true },
-    { value: 'expert', label: 'AI — expert (still training)', enabled: false },
-  ];
-}
-
 const HANDICAP_OPTIONS = [0, 2, 4, 6, 8];
 
 function SegmentedControl<T extends string | number>({ options, value, onChange }: {
@@ -37,7 +32,6 @@ function SegmentedControl<T extends string | number>({ options, value, onChange 
 
   return (
     <div className="relative flex bg-surface-base rounded-lg p-1">
-      {/* Sliding pill */}
       <div
         className="absolute top-1 bottom-1 rounded-md bg-accent shadow-md shadow-accent/20 transition-all duration-[240ms] ease-out"
         style={{
@@ -84,11 +78,17 @@ const chevron = (
 
 export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const { user } = useAuth();
+  const [mode, setMode] = useState<Mode>('local');
+  const boardSize = 7;
   const [timeLimit, setTimeLimit] = useState(90);
-  const [boardSize, setBoardSize] = useState<number>(7);
   const [players, setPlayers] = useState<PlayerColor[]>(['R', 'B']);
-  const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'beginner' });
+  const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'advanced' });
   const [handicaps, setHandicaps] = useState<Handicaps>({});
+  const [openGames, setOpenGames] = useState<{ id: string; invite_code: string; creator: { display_name: string | null; username: string }; created_at: string }[]>([]);
+  const [creatingMatch, setCreatingMatch] = useState(false);
+  const [joiningGame, setJoiningGame] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -96,6 +96,59 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     if (open) dialog.showModal();
     else dialog.close();
   }, [open]);
+
+  // Fetch open games when dialog opens in online mode
+  useEffect(() => {
+    if (!open || mode !== 'online') return;
+    fetch('/api/games/open')
+      .then(r => r.json())
+      .then(d => setOpenGames(d.games ?? []))
+      .catch(() => setOpenGames([]));
+  }, [open, mode]);
+
+  const handleCreateMatch = useCallback(async (copyLink: boolean) => {
+    setCreatingMatch(true);
+    try {
+      const res = await fetch('/api/games/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board_size: boardSize }),
+      });
+      const data = await res.json();
+      if (data.invite_code && data.gameId) {
+        if (copyLink) {
+          const link = `${window.location.origin}/play/join/${data.invite_code}`;
+          navigator.clipboard.writeText(link).catch(() => {});
+        }
+        onClose();
+        router.push(`/play/${data.gameId}?player=R`);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setCreatingMatch(false);
+    }
+  }, [boardSize, onClose, router]);
+
+  const handleJoinOpen = useCallback(async (code: string) => {
+    setJoiningGame(code);
+    try {
+      const res = await fetch('/api/games/invite/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (data.gameId) {
+        onClose();
+        router.push(`/play/${data.gameId}?player=${data.localPlayer}`);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setJoiningGame(null);
+    }
+  }, [onClose, router]);
 
   const canAddPlayer = players.length < 4;
   const canRemovePlayer = players.length > 2;
@@ -111,38 +164,16 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const removePlayer = (player: PlayerColor) => {
     if (!canRemovePlayer) return;
     setPlayers(prev => prev.filter(p => p !== player));
-    setPlayerTypes(prev => {
-      const next = { ...prev };
-      delete next[player];
-      return next;
-    });
-    setHandicaps(prev => {
-      const next = { ...prev };
-      delete next[player];
-      return next;
-    });
-  };
-
-  const setPlayerType = (player: PlayerColor, type: PlayerType) => {
-    setPlayerTypes(prev => ({ ...prev, [player]: type }));
-  };
-
-  const setHandicap = (player: PlayerColor, points: number) => {
-    setHandicaps(prev => {
-      const next = { ...prev };
-      if (points === 0) delete next[player];
-      else next[player] = points;
-      return next;
-    });
+    setPlayerTypes(prev => { const n = { ...prev }; delete n[player]; return n; });
+    setHandicaps(prev => { const n = { ...prev }; delete n[player]; return n; });
   };
 
   const handleStart = () => {
+
     const aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = {};
     for (const p of players) {
       const type = playerTypes[p] ?? 'human';
-      if (type !== 'human') {
-        aiConfig[p] = type;
-      }
+      if (type !== 'human') aiConfig[p] = type;
     }
     onStart(timeLimit, boardSize, players, handicaps, aiConfig);
     onClose();
@@ -155,125 +186,201 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       className="m-auto rounded-2xl p-0 shadow-2xl bg-surface-raised text-ink-1 max-w-lg w-full animate-dialog-in border-none outline-none"
     >
       <div className="p-7 flex flex-col gap-7">
-        <h2 className="text-xl font-serif font-medium tracking-tight">New game</h2>
+        <h2 className="text-xl font-serif font-medium tracking-tight">New match</h2>
 
-        {/* Board size */}
-        <div className="flex flex-col gap-2">
-          <span className="text-sm text-ink-3">Board</span>
-          <SegmentedControl
-            options={VALID_BOARD_SIZES.map(s => ({ value: s, label: `${s}×${s}` }))}
-            value={boardSize}
-            onChange={setBoardSize}
-          />
-        </div>
+        {/* Mode toggle */}
+        <SegmentedControl
+          options={[
+            { value: 'local' as Mode, label: 'Local' },
+            { value: 'online' as Mode, label: 'Online' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
 
-        {/* Time per move */}
-        <div className="flex flex-col gap-2">
-          <span className="text-sm text-ink-3">Time per move</span>
-          <SegmentedControl
-            options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
-            value={timeLimit}
-            onChange={setTimeLimit}
-          />
-        </div>
+        {mode === 'local' ? (
+          <>
+            {/* Time per turn */}
+            <div className="flex flex-col gap-2">
+              <span className="text-sm text-ink-2">Time per turn</span>
+              <SegmentedControl
+                options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
+                value={timeLimit}
+                onChange={setTimeLimit}
+              />
+            </div>
 
-        {/* Player list */}
-        <div className="flex flex-col gap-2">
-          <table className="w-full border-separate border-spacing-y-1">
-            <thead>
-              <tr>
-                <th className="text-sm font-normal text-ink-3 text-left pl-1 pb-1">Players</th>
-                <th className="text-xs font-normal text-ink-4 text-left pl-2 pb-1">Type</th>
-                <th className="text-xs font-normal text-ink-4 text-center pb-1 w-20">Handicap</th>
-                <th className="w-[30px]" />
-              </tr>
-            </thead>
-            <tbody>
-              {players.map((player, index) => {
-                const config = PLAYER_CONFIG[player];
-                const type = playerTypes[player] ?? 'human';
-                const handicap = handicaps[player] ?? 0;
-
-                return (
-                  <tr key={player} className="group">
-                    <td className="rounded-l-lg bg-surface-base/50 py-2.5 pl-3 pr-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
-                        <span className="text-sm font-medium text-ink-1">{config.displayName}</span>
-                      </div>
-                    </td>
-                    <td className="bg-surface-base/50 py-2.5 px-2">
-                      <div className="relative">
-                        <select
-                          value={type}
-                          onChange={e => setPlayerType(player, e.target.value as PlayerType)}
-                          className={typeSelectClass(type)}
-                        >
-                          {getPlayerTypeOptions().map(opt => (
-                            <option key={opt.value} value={opt.value} disabled={!opt.enabled}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                        {chevron}
-                      </div>
-                    </td>
-                    <td className="bg-surface-base/50 py-2.5 px-2 w-20">
-                      <div className="relative">
-                        <select
-                          value={handicap}
-                          onChange={e => setHandicap(player, Number(e.target.value))}
-                          className={handicapSelectClass(handicap)}
-                        >
-                          {HANDICAP_OPTIONS.map(pts => (
-                            <option key={pts} value={pts}>
-                              {pts === 0 ? '—' : `+${pts}`}
-                            </option>
-                          ))}
-                        </select>
-                        {chevron}
-                      </div>
-                    </td>
-                    <td className="rounded-r-lg bg-surface-base/50 py-2.5 pr-2 w-[30px]">
-                      {index >= 2 ? (
-                        <button
-                          onClick={() => removePlayer(player)}
-                          className="p-1 rounded-md text-ink-4 hover:text-ink-2 hover:bg-surface-overlay transition-colors cursor-pointer"
-                        >
-                          <X size={14} />
-                        </button>
-                      ) : null}
-                    </td>
+            {/* Player table */}
+            <div className="flex flex-col gap-2">
+              <table className="w-full border-separate border-spacing-y-1">
+                <thead>
+                  <tr>
+                    <th className="text-sm font-normal text-ink-2 text-left pl-1 pb-1">Players</th>
+                    <th className="text-xs font-normal text-ink-3 text-left pl-2 pb-1">Type</th>
+                    <th className="text-xs font-normal text-ink-3 text-center pb-1 w-20">Handicap</th>
+                    <th className="w-[30px]" />
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {players.map((player, index) => {
+                    const config = PLAYER_CONFIG[player];
+                    const type = playerTypes[player] ?? 'human';
+                    const handicap = handicaps[player] ?? 0;
 
-          {canAddPlayer && (
-            <button
-              onClick={addPlayer}
-              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-ink-rule text-sm text-ink-4 hover:text-ink-2 hover:border-ink-rule-strong transition-colors cursor-pointer"
-            >
-              <Plus size={14} /> Add player
-            </button>
-          )}
-        </div>
+                    return (
+                      <tr key={player} className="group">
+                        <td className="rounded-l-lg bg-surface-base/50 py-2.5 pl-3 pr-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
+                            <span className="text-sm font-medium text-ink-1">{config.displayName}</span>
+                          </div>
+                        </td>
+                        <td className="bg-surface-base/50 py-2.5 px-2">
+                          <div className="relative">
+                            <select
+                              value={type}
+                              onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
+                              className={typeSelectClass(type)}
+                            >
+                              <option value="human">Human</option>
+                              <option value="beginner">Bot — beginner</option>
+                              <option value="advanced">Bot — advanced</option>
+                              <option value="expert" disabled>Bot — expert (training)</option>
+                            </select>
+                            {chevron}
+                          </div>
+                        </td>
+                        <td className="bg-surface-base/50 py-2.5 px-2 w-20">
+                          <div className="relative">
+                            <select
+                              value={handicap}
+                              onChange={e => {
+                                const pts = Number(e.target.value);
+                                setHandicaps(prev => {
+                                  const n = { ...prev };
+                                  if (pts === 0) delete n[player]; else n[player] = pts;
+                                  return n;
+                                });
+                              }}
+                              className={handicapSelectClass(handicap)}
+                            >
+                              {HANDICAP_OPTIONS.map(pts => (
+                                <option key={pts} value={pts}>{pts === 0 ? '—' : `+${pts}`}</option>
+                              ))}
+                            </select>
+                            {chevron}
+                          </div>
+                        </td>
+                        <td className="rounded-r-lg bg-surface-base/50 py-2.5 pr-2 w-[30px]">
+                          {index >= 2 ? (
+                            <button
+                              onClick={() => removePlayer(player)}
+                              className="p-1 rounded-md text-ink-4 hover:text-ink-2 hover:bg-surface-overlay transition-colors cursor-pointer"
+                            >
+                              <X size={14} />
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {canAddPlayer && (
+                <button
+                  onClick={addPlayer}
+                  className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-ink-rule text-sm text-ink-4 hover:text-ink-2 hover:border-ink-rule-strong transition-colors cursor-pointer"
+                >
+                  <Plus size={14} /> Add player
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          /* ── Online mode ── */
+          <>
+            {/* Open games list */}
+            {openGames.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm text-ink-2">{openGames.length} open match{openGames.length === 1 ? '' : 'es'}</span>
+                {openGames.map(game => (
+                  <div key={game.id} className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-base border border-ink-rule">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-ink-1">
+                        {game.creator.display_name || game.creator.username}
+                      </span>
+                      <span className="text-xs text-ink-3">7×7 · Rated</span>
+                    </div>
+                    <button
+                      onClick={() => handleJoinOpen(game.invite_code)}
+                      disabled={joiningGame === game.invite_code}
+                      className="px-4 py-1.5 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-sm shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {joiningGame === game.invite_code ? 'Joining...' : 'Join'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 p-4 rounded-xl bg-surface-base border border-ink-rule">
+                <p className="text-[13px] leading-[20px] text-ink-1">
+                  No open matches right now.
+                </p>
+                <p className="text-[13px] leading-[20px] text-ink-3">
+                  Create one and wait for someone to join, or invite a friend directly.
+                </p>
+              </div>
+            )}
+
+            {!user && (
+              <p className="text-[13px] leading-[20px] text-ink-3 text-center">
+                Sign in required to play online.
+              </p>
+            )}
+          </>
+        )}
 
         {/* Actions */}
-        <div className="flex gap-3 justify-end mt-1">
+        <div className="flex gap-3 justify-end">
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-lg text-sm font-medium text-ink-3 hover:bg-surface-base hover:text-ink-1 transition-colors cursor-pointer"
           >
             Cancel
           </button>
-          <button
-            onClick={handleStart}
-            className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
-          >
-            Start game
-          </button>
+          {mode === 'online' && !user ? (
+            <a
+              href="/login?redirect=/"
+              className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all"
+            >
+              Sign in
+            </a>
+          ) : mode === 'online' ? (
+            <>
+              <button
+                onClick={() => handleCreateMatch(true)}
+                disabled={creatingMatch}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-surface-raised border border-ink-rule text-ink-1 hover:bg-surface-overlay transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <LinkIcon size={14} /> Invite friend
+              </button>
+              <button
+                onClick={() => handleCreateMatch(false)}
+                disabled={creatingMatch}
+                className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {creatingMatch ? 'Creating...' : 'Create match'}
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={handleStart}
+              className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
+            >
+              Start game
+            </button>
+          )}
         </div>
       </div>
     </dialog>
