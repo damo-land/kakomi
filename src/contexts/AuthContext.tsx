@@ -32,11 +32,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
 
   const fetchProfile = useCallback(async (u: User) => {
+    console.log('[Auth] fetchProfile called for:', u.id.slice(0, 8));
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', u.id)
       .single();
+
+    console.log('[Auth] fetchProfile result:', { data: !!data, error: error?.code, errorMsg: error?.message });
 
     if (data) {
       setProfile(data);
@@ -63,14 +66,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let aborted = false;
 
     supabase.auth.getUser().then(({ data: { user: u } }: { data: { user: User | null } }) => {
+      console.log('[Auth] getUser resolved, aborted:', aborted, 'user:', u?.id?.slice(0, 8));
       if (aborted) return;
       setUser(u);
       if (u) {
-        fetchProfile(u).catch(() => {}).finally(() => { if (!aborted) setLoading(false); });
+        fetchProfile(u).catch((e) => { console.error('[Auth] fetchProfile error:', e); }).finally(() => { if (!aborted) setLoading(false); });
       } else {
         setLoading(false);
       }
-    }).catch(() => {
+    }).catch((e: unknown) => {
+      console.error('[Auth] getUser error:', e);
       if (!aborted) setLoading(false);
     });
 
