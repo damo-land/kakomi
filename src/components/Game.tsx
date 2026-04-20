@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Globe, Award, Heart } from 'react-feather';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { MobileNav } from './MobileNav';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/store/gameStore';
 import { useTimer } from '@/hooks/useTimer';
@@ -108,8 +109,8 @@ export function Game() {
 
   return (
     <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
-      {/* Background flourish */}
-      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60">囲</span>
+      {/* Background flourish — behind all content */}
+      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60 z-0">囲</span>
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
         turnTimeLimit={state.turnTimeLimit}
@@ -119,7 +120,7 @@ export function Game() {
 
       {isWide ? (
         /* ── Desktop: full-screen flex row ── */
-        <div className={`flex-1 flex min-h-0 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
+        <div className={`flex-1 flex min-h-0 relative z-10 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
           {/* Nav panel */}
           <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
             <h1 className="flex items-center gap-3 px-2 py-2">
@@ -215,38 +216,11 @@ export function Game() {
           </div>
         </div>
       ) : (
-        /* ── Mobile: stacked ── */
-        <div className={`flex-1 flex flex-col items-center justify-center gap-4 px-4 py-6 ${
+        /* ── Mobile: stacked with shared bottom nav ── */
+        <>
+        <div className={`flex-1 flex flex-col items-center gap-3 px-4 pt-4 pb-24 overflow-y-auto relative z-10 ${
           overlayOpen ? 'blur-sm pointer-events-none' : ''
         }`}>
-          <div className="w-full max-w-md flex flex-row gap-1.5">
-            <h1 className="flex items-center gap-2 mr-auto">
-              <span className="font-serif text-accent text-2xl leading-none">囲</span>
-              <div className="flex flex-col">
-                <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
-                <span className="text-[10px] text-ink-4 tracking-wide">Wall Go, online.</span>
-              </div>
-            </h1>
-            <Link href="/play" className={btnClass}>
-              Online
-            </Link>
-            <button onClick={handleNewGame} className={btnClass}>
-              New game
-            </button>
-            <button onClick={() => setRulesOpen(true)} className={btnClass}>
-              Rules
-            </button>
-            {user ? (
-              <Link href="/profile" className={btnClass}>
-                <User size={14} />
-              </Link>
-            ) : (
-              <Link href="/login" className={btnClass}>
-                Sign in
-              </Link>
-            )}
-          </div>
-
           <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
           {!isFinished && (
             <div className="flex gap-2">
@@ -266,6 +240,9 @@ export function Game() {
             )}
           </div>
         </div>
+
+        <MobileNav onNewGame={handleNewGame} />
+        </>
       )}
 
       {/* Overlays */}

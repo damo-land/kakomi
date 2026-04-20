@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { User } from 'react-feather';
+import { User, LogOut } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
@@ -12,7 +12,7 @@ import { RatingChart } from '@/components/profile/RatingChart';
 import type { Rating, GameRecord } from '@/lib/supabase/types';
 
 export default function ProfilePage() {
-  const { user, profile, loading, needsOnboarding, refreshProfile } = useAuth();
+  const { user, profile, loading, needsOnboarding, refreshProfile, signOut } = useAuth();
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [games, setGames] = useState<GameRecord[]>([]);
   const [ratingHistory, setRatingHistory] = useState<{ rating: number; created_at: string; board_size: number }[]>([]);
@@ -181,6 +181,14 @@ export default function ProfilePage() {
         {activeTab === 'games' && (
           <GameHistory games={games.filter(g => g.board_size === selectedBoardSize)} userId={user.id} />
         )}
+
+        {/* Sign out — always visible, especially important on mobile */}
+        <button
+          onClick={() => signOut()}
+          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-[13px] leading-[20px] text-ink-3 hover:text-ink-1 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised mt-4"
+        >
+          <LogOut size={16} className="opacity-60" /> Sign out
+        </button>
       </div>
     </NavShell>
   );
