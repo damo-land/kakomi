@@ -172,7 +172,14 @@ export function useMultiplayerSync({
       .on('presence', { event: 'sync' }, () => {
         const presenceState = channel.presenceState();
         const players = Object.keys(presenceState);
-        setOpponentOnline(players.length > 1);
+        const opponentNowOnline = players.length > 1;
+        setOpponentOnline(prev => {
+          // If opponent was online and is now gone, trigger the left callback
+          if (prev && !opponentNowOnline) {
+            onOpponentLeftRef.current?.();
+          }
+          return opponentNowOnline;
+        });
       })
       .subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
@@ -188,6 +195,12 @@ export function useMultiplayerSync({
     channelRef.current = channel;
 
     return () => {
+      // Broadcast 'left' before unsubscribing so the message actually goes out
+      channel.send({
+        type: 'broadcast',
+        event: 'game_message',
+        payload: { type: 'left', player: localPlayer } satisfies GameMessage,
+      });
       channel.unsubscribe();
       channelRef.current = null;
     };

@@ -234,7 +234,7 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
     onOpponentLeft: handleOpponentLeft,
   });
 
-  // Broadcast 'left' when navigating away
+  // Broadcast 'left' on tab close/refresh (client-side nav is handled by hook cleanup)
   useEffect(() => {
     const handleBeforeUnload = () => {
       broadcastLeft();
@@ -242,7 +242,6 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      broadcastLeft();
     };
   }, [broadcastLeft]);
 
