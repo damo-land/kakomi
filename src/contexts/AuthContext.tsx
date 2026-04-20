@@ -60,19 +60,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, fetchProfile]);
 
   useEffect(() => {
+    let aborted = false;
+
     supabase.auth.getUser().then(({ data: { user: u } }: { data: { user: User | null } }) => {
+      if (aborted) return;
       setUser(u);
       if (u) {
-        fetchProfile(u).catch(() => {}).finally(() => setLoading(false));
+        fetchProfile(u).catch(() => {}).finally(() => { if (!aborted) setLoading(false); });
       } else {
         setLoading(false);
       }
     }).catch(() => {
-      setLoading(false);
+      if (!aborted) setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event: string, session: { user: User | null } | null) => {
+        if (aborted) return;
         const newUser = session?.user ?? null;
         setUser(newUser);
         if (newUser) {
@@ -81,11 +85,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfile(null);
           setNeedsOnboarding(false);
         }
-        setLoading(false);
+        if (!aborted) setLoading(false);
       },
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      aborted = true;
+      subscription.unsubscribe();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signOut = useCallback(async () => {
