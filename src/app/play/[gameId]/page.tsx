@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, use } from 'react';
+import { useEffect, useState, useCallback, use, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Wifi, WifiOff, Flag, Copy, Check } from 'react-feather';
@@ -16,8 +16,17 @@ import { GameOverPanel } from '@/components/GameOverPanel';
 import { MoveHistory } from '@/components/MoveHistory';
 import { TimerBar } from '@/components/TimerBar';
 import { LowTimeGlow } from '@/components/LowTimeGlow';
+import { MobileNav } from '@/components/MobileNav';
 import type { GameRecord } from '@/lib/supabase/types';
 import type { Pos, WallAction, PlayerColor, Handicaps, PlayerAction } from '@/lib/types';
+
+const mqSubscribe = (cb: () => void) => {
+  const mq = window.matchMedia('(min-width: 768px)');
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
+const mqServerSnapshot = () => false;
 
 export default function OnlineGamePage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = use(params);
@@ -30,6 +39,7 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
   const [copied, setCopied] = useState(false);
   const [rematchState, setRematchState] = useState<'idle' | 'requesting' | 'received' | 'declined'>('idle');
   const [opponentLeftModal, setOpponentLeftModal] = useState(false);
+  const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
 
   const {
     state,
@@ -393,10 +403,70 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
     );
   }
 
+  // Shared rematch/game-over UI block
+  const rematchBlock = (
+    <>
+      {rematchState === 'requesting' && (
+        <div className="px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center animate-pulse">
+          <span className="text-[13px] leading-[20px] text-ink-2">Waiting for opponent...</span>
+        </div>
+      )}
+      {rematchState === 'declined' && (
+        <div className="flex flex-col gap-2 px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center">
+          <span className="text-[13px] leading-[20px] text-ink-2">Opponent declined.</span>
+          <button onClick={() => router.push('/')} className="text-[13px] text-accent hover:text-accent-dim transition-colors cursor-pointer">
+            Back to lobby
+          </button>
+        </div>
+      )}
+      {rematchState === 'received' && (
+        <div className="flex flex-col gap-3 px-4 py-4 rounded-xl bg-surface-base border border-accent-dim/40 text-center">
+          <span className="text-[15px] leading-[23px] text-ink-1 font-medium">Opponent wants a rematch</span>
+          <div className="flex gap-2">
+            <button
+              onClick={handleAcceptRematch}
+              className="flex-1 px-4 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 transition-all cursor-pointer"
+            >
+              Accept
+            </button>
+            <button
+              onClick={handleDeclineRematch}
+              className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-ink-3 bg-surface-raised border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  // Connection status indicator
+  const connectionIndicator = (
+    <div className="flex items-center gap-1.5">
+      {connectionStatus === 'connected' ? (
+        <Wifi size={12} className="text-sem-win" />
+      ) : (
+        <WifiOff size={12} className="text-sem-error" />
+      )}
+      <span className={`w-2 h-2 rounded-full ${opponentOnline ? 'bg-sem-win' : 'bg-ink-4'}`} />
+    </div>
+  );
+
+  // Phase banner
+  const phaseBanner = !isFinished && (
+    <div className="flex items-center gap-3 px-5 py-2.5 bg-surface-sunken border border-ink-rule rounded-md">
+      <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
+      <span className="font-serif font-medium text-ink-1">
+        {state.phase === 'placing' ? 'Placement phase' : isMyTurn ? 'Your move' : "Opponent's move"}
+      </span>
+    </div>
+  );
+
   return (
     <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
       {/* Background flourish — faded 囲 kanji */}
-      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60">囲</span>
+      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60 z-0">囲</span>
 
       <TimerBar
         turnTimeRemaining={state.turnTimeRemaining}
@@ -405,140 +475,131 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
         phase={state.phase}
       />
 
-      <div className="flex-1 flex min-h-0 relative z-10">
-        {/* Left — Player HUD */}
-        <div className="w-60 shrink-0 flex flex-col m-4 gap-3">
-          {/* Brand + nav */}
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="font-serif text-accent text-2xl leading-none">囲</span>
-              <div className="flex flex-col">
-                <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
-                <span className="text-[10px] text-ink-3 tracking-wide">Wall Go, online.</span>
-              </div>
-            </Link>
-            <div className="flex items-center gap-1.5">
-              {connectionStatus === 'connected' ? (
-                <Wifi size={12} className="text-sem-win" />
-              ) : (
-                <WifiOff size={12} className="text-sem-error" />
-              )}
-              <span className={`w-2 h-2 rounded-full ${opponentOnline ? 'bg-sem-win' : 'bg-ink-4'}`} />
+      {isWide ? (
+        /* ── Desktop: three-column layout ── */
+        <div className="flex-1 flex min-h-0 relative z-10">
+          {/* Left — Player HUD */}
+          <div className="w-60 shrink-0 flex flex-col m-4 gap-3">
+            <div className="flex items-center justify-between">
+              <Link href="/" className="flex items-center gap-2">
+                <span className="font-serif text-accent text-2xl leading-none">囲</span>
+                <div className="flex flex-col">
+                  <span className="font-serif text-ink-1 text-lg font-medium tracking-tight leading-tight">Kakomi</span>
+                  <span className="text-[10px] text-ink-3 tracking-wide">Wall Go, online.</span>
+                </div>
+              </Link>
+              {connectionIndicator}
             </div>
+
+            <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Players · {state.players.length}</span>
+            <InfoPanel state={state} isAIThinking={false} />
+
+            <div className="flex-1" />
+
+            {!isFinished && (
+              <button
+                onClick={handleResignClick}
+                className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-sem-error transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
+              >
+                <Flag size={16} className="opacity-60" /> Resign
+              </button>
+            )}
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-ink-2 transition-colors rounded-lg hover:bg-surface-raised"
+            >
+              <ArrowLeft size={16} className="opacity-60" /> Back to lobby
+            </Link>
           </div>
 
-          {/* Players label */}
-          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Players · {state.players.length}</span>
+          {/* Center — Board */}
+          <div className="flex-1 flex flex-col items-center justify-center min-w-0 p-4">
+            {phaseBanner && <div className="mb-4">{phaseBanner}</div>}
+            <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+          </div>
 
-          {/* Player HUD cards */}
-          <InfoPanel state={state} isAIThinking={false} />
+          {/* Right — Info panel / Game over */}
+          <div className="w-72 shrink-0 flex flex-col gap-3 m-4">
+            {isFinished ? (
+              <>
+                <GameOverPanel state={state} onPlayAgain={handlePlayAgain} />
+                {rematchBlock}
+              </>
+            ) : (
+              <>
+                {state.turnTimeLimit > 0 && (
+                  <div className="bg-surface-raised rounded-xl border border-ink-rule p-4">
+                    <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Your time</span>
+                    <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink-1">
+                      {Math.floor(state.turnTimeRemaining / 60).toString().padStart(2, '0')}:{(state.turnTimeRemaining % 60).toString().padStart(2, '0')}
+                    </div>
+                    <div className="mt-3 h-1 bg-surface-sunken rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-accent transition-all duration-1000 ease-linear rounded-full"
+                        style={{ width: `${Math.max(0, (state.turnTimeRemaining / state.turnTimeLimit) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
-          <div className="flex-1" />
+                <div className="px-4 py-3 bg-surface-raised rounded-xl border border-ink-rule">
+                  <span className={`text-sm font-medium ${isMyTurn ? 'text-accent' : 'text-ink-4'}`}>
+                    {isMyTurn ? 'Your turn' : "Opponent's turn"}
+                  </span>
+                </div>
 
-          {/* Actions at bottom */}
-          {!isFinished && (
-            <button
-              onClick={handleResignClick}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-sem-error transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
-            >
-              <Flag size={16} className="opacity-60" /> Resign
-            </button>
-          )}
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-4 hover:text-ink-2 transition-colors rounded-lg hover:bg-surface-raised"
-          >
-            <ArrowLeft size={16} className="opacity-60" /> Back to lobby
-          </Link>
+                <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
+              </>
+            )}
+          </div>
         </div>
-
-        {/* Center — Board */}
-        <div className="flex-1 flex flex-col items-center justify-center min-w-0 p-4">
-          {/* Phase banner */}
-          {!isFinished && (
-            <div className="flex items-center gap-3 px-5 py-2.5 mb-4 bg-surface-sunken border border-ink-rule rounded-md">
-              <span className="w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]" />
-              <span className="font-serif font-medium text-ink-1">
-                {state.phase === 'placing' ? 'Placement phase' : isMyTurn ? 'Your move' : "Opponent's move"}
-              </span>
+      ) : (
+        /* ── Mobile: stacked layout ── */
+        <>
+          <div className="flex-1 flex flex-col items-center gap-3 px-4 pt-3 pb-24 overflow-y-auto relative z-10">
+            {/* Top bar: connection + phase */}
+            <div className="w-full flex items-center justify-between">
+              {connectionIndicator}
+              {phaseBanner}
+              {!isFinished ? (
+                <button
+                  onClick={handleResignClick}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-ink-4 hover:text-sem-error transition-colors cursor-pointer rounded-lg"
+                >
+                  <Flag size={12} /> Resign
+                </button>
+              ) : <div />}
             </div>
-          )}
-          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
-        </div>
 
-        {/* Right — Info panel / Game over */}
-        <div className="w-72 shrink-0 flex flex-col gap-3 m-4">
-          {isFinished ? (
-            <>
-              <GameOverPanel
-                state={state}
-                onPlayAgain={handlePlayAgain}
-              />
-              {/* Rematch status */}
-              {rematchState === 'requesting' && (
-                <div className="px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center animate-pulse">
-                  <span className="text-[13px] leading-[20px] text-ink-2">Waiting for opponent...</span>
-                </div>
-              )}
-              {rematchState === 'declined' && (
-                <div className="flex flex-col gap-2 px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center">
-                  <span className="text-[13px] leading-[20px] text-ink-2">Opponent declined.</span>
-                  <button onClick={() => router.push('/')} className="text-[13px] text-accent hover:text-accent-dim transition-colors cursor-pointer">
-                    Back to lobby
-                  </button>
-                </div>
-              )}
-              {rematchState === 'received' && (
-                <div className="flex flex-col gap-3 px-4 py-4 rounded-xl bg-surface-base border border-accent-dim/40 text-center">
-                  <span className="text-[15px] leading-[23px] text-ink-1 font-medium">Opponent wants a rematch</span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleAcceptRematch}
-                      className="flex-1 px-4 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 transition-all cursor-pointer"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      onClick={handleDeclineRematch}
-                      className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-ink-3 bg-surface-raised border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer"
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              {/* Timer card */}
-              {state.turnTimeLimit > 0 && (
-                <div className="bg-surface-raised rounded-xl border border-ink-rule p-4">
-                  <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Your time</span>
-                  <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink-1">
-                    {Math.floor(state.turnTimeRemaining / 60).toString().padStart(2, '0')}:{(state.turnTimeRemaining % 60).toString().padStart(2, '0')}
-                  </div>
-                  {/* Progress bar */}
-                  <div className="mt-3 h-1 bg-surface-sunken rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-accent transition-all duration-1000 ease-linear rounded-full"
-                      style={{ width: `${Math.max(0, (state.turnTimeRemaining / state.turnTimeLimit) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Turn indicator */}
-              <div className="px-4 py-3 bg-surface-raised rounded-xl border border-ink-rule">
+            {/* Timer (compact) */}
+            {!isFinished && state.turnTimeLimit > 0 && (
+              <div className="w-full flex items-center gap-3 px-4 py-2.5 bg-surface-raised rounded-xl border border-ink-rule">
                 <span className={`text-sm font-medium ${isMyTurn ? 'text-accent' : 'text-ink-4'}`}>
                   {isMyTurn ? 'Your turn' : "Opponent's turn"}
                 </span>
+                <div className="flex-1" />
+                <span className="font-mono text-lg font-bold tabular-nums text-ink-1">
+                  {Math.floor(state.turnTimeRemaining / 60).toString().padStart(2, '0')}:{(state.turnTimeRemaining % 60).toString().padStart(2, '0')}
+                </span>
               </div>
+            )}
 
-              <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
-            </>
-          )}
-        </div>
-      </div>
+            <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+
+            <div className="w-full max-w-md flex flex-col gap-3">
+              <InfoPanel state={state} isAIThinking={false} />
+              {isFinished && (
+                <>
+                  <GameOverPanel state={state} onPlayAgain={handlePlayAgain} />
+                  {rematchBlock}
+                </>
+              )}
+            </div>
+          </div>
+
+          <MobileNav />
+        </>
+      )}
 
       <LowTimeGlow
         turnTimeRemaining={state.turnTimeRemaining}
