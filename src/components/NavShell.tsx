@@ -3,22 +3,22 @@
 import Link from 'next/link';
 import { PlusCircle, Globe, Award, User, LogOut, Heart } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
+import { MobileNav } from './MobileNav';
 
 interface NavShellProps {
   children: React.ReactNode;
 }
 
 /**
- * Shared nav shell matching the Game component's desktop layout.
- * Used by leaderboard, play online, profile, etc.
+ * Shared nav shell. Desktop: sidebar. Mobile: bottom nav pill.
  */
 export function NavShell({ children }: NavShellProps) {
   const { user, profile, signOut } = useAuth();
 
   return (
     <div className="h-dvh min-w-0 bg-surface-base flex overflow-hidden">
-      {/* Nav panel — same as Game.tsx */}
-      <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
+      {/* Desktop sidebar — hidden on mobile */}
+      <nav className="hidden md:flex w-56 shrink-0 flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
         <Link href="/" className="flex items-center gap-3 px-2 py-2">
           <span className="font-serif text-accent text-4xl leading-none">囲</span>
           <div className="flex flex-col">
@@ -78,9 +78,14 @@ export function NavShell({ children }: NavShellProps) {
         )}
       </nav>
 
-      {/* Content area */}
-      <div className="flex-1 min-w-0 overflow-y-auto">
+      {/* Content area — extra bottom padding on mobile for nav */}
+      <div className="flex-1 min-w-0 overflow-y-auto pb-20 md:pb-0">
         {children}
+      </div>
+
+      {/* Mobile bottom nav — hidden on desktop */}
+      <div className="md:hidden">
+        <MobileNav />
       </div>
     </div>
   );
