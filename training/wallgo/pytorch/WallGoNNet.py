@@ -29,8 +29,8 @@ class WallGoNNet(nn.Module):
     """
     Neural network for Wall Go.
 
-    Input: (batch, 9, 7, 7)
-    Output: policy logits (batch, action_size), value (batch, 1)
+    Input: (batch, 10, 7, 7)   — see board_to_tensor for plane layout
+    Output: policy logits (batch, action_size=833), value (batch, 1)
     """
 
     def __init__(self, game, args):
@@ -43,8 +43,8 @@ class WallGoNNet(nn.Module):
         num_res_blocks = args.num_res_blocks
         dropout = args.dropout
 
-        # Input conv
-        self.conv_input = nn.Conv2d(9, num_channels, 3, padding=1, bias=False)
+        # Input conv — 10 planes (see board_to_tensor in WallGoGame.py)
+        self.conv_input = nn.Conv2d(10, num_channels, 3, padding=1, bias=False)
         self.bn_input = nn.BatchNorm2d(num_channels)
 
         # Residual blocks

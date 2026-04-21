@@ -3,13 +3,28 @@ Wall Go game logic — Python port of the TypeScript implementation.
 
 Board uses numpy arrays with +1/-1 encoding for 2-player AlphaZero training.
 Player 1 = +1, Player 2 = -1.
+
+Rules (must match src/utils/*.ts):
+- 2 players, 4 stones each. 2 are pre-placed as fixed positions; the other 2
+  per player are placed during a snake-draft placement phase before movement.
+- On 7x7: fixed positions are R=(1,1),(5,5) and B=(5,1),(1,5).
+- Placement order (free stones, 2-player): R, B, B, R. Any empty cell is
+  a legal placement.
+- After placement, the player who did NOT place last moves first in the
+  movement phase.
+- Each movement turn: pick a stone → BFS move 0-2 steps → place a wall on
+  one of the four sides of the destination cell.
+- Territory: flood-fill empty regions bordered by a single player's stones.
+- Game ends when every empty cell is resolved (owned or sealed neutral)
+  AND no player can still cross into non-own territory.
 """
 
 import numpy as np
 from collections import deque
-from typing import Optional
 
 STONES_PER_PLAYER = 4
+FIXED_PER_PLAYER = 2
+FREE_PER_PLAYER = STONES_PER_PLAYER - FIXED_PER_PLAYER
 MAX_STEPS = 2
 
 DIRECTIONS = [(0, -1), (0, 1), (-1, 0), (1, 0)]  # up, down, left, right
@@ -52,8 +67,13 @@ class Board:
     def get_player_stones(self, player: int) -> list[tuple[int, int]]:
         """Return stone positions sorted by (y, x) for deterministic ordering."""
         positions = list(zip(*np.where(self.stones == player)))
-        # np.where returns (rows, cols) = (ys, xs), already sorted by y then x
         return positions  # list of (y, x)
+
+    def stone_count(self, player: int | None = None) -> int:
+        """Total stones on the board, or stones owned by a specific player."""
+        if player is None:
+            return int(np.count_nonzero(self.stones))
+        return int(np.count_nonzero(self.stones == player))
 
     def is_wall_between(self, from_x: int, from_y: int, to_x: int, to_y: int) -> bool:
         """Check if a wall blocks movement between adjacent cells."""
@@ -192,7 +212,14 @@ class Board:
         return regions
 
     def get_territory_map(self) -> dict[int, set[tuple[int, int]]]:
-        """Return {player: set of (y,x) cells} for owned territory."""
+        """Return {player: set of (y,x) empty cells} owned by each player.
+
+        Empty-cell territory only (stone cells are not included). This matches
+        the winner-determination semantics of src/utils/game.ts — the TS
+        version adds stones to the map for scoring display, but the +4 offset
+        is identical for both players and so does not affect winner or the
+        largest-region tiebreak.
+        """
         regions = self.flood_regions()
         territory: dict[int, set[tuple[int, int]]] = {1: set(), -1: set()}
 
@@ -210,22 +237,19 @@ class Board:
 
         for cells, border_colors in regions:
             if len(border_colors) == 1:
-                # Owned by one player
                 resolved |= cells
             elif len(border_colors) == 0:
-                # Sealed off, no stones — dead space
                 resolved |= cells
-            # Contested (2+ colors) — not resolved
 
         return resolved
 
     def get_scores(self) -> dict[int, int]:
-        """Return {player: territory_count}."""
+        """Return {player: empty-territory count}. See get_territory_map note."""
         territory = self.get_territory_map()
         return {p: len(cells) for p, cells in territory.items()}
 
     def get_largest_territory(self, player: int) -> int:
-        """Return size of player's largest contiguous territory region."""
+        """Return size of player's largest contiguous empty-region territory."""
         regions = self.flood_regions()
         largest = 0
         for cells, border_colors in regions:
@@ -239,14 +263,11 @@ class Board:
         for sy, sx in stones:
             moves = self.get_legal_moves(sx, sy)
             for dy, dx in moves:
-                # Simulate move
                 if dy == sy and dx == sx:
-                    # Staying in place — check walls at current position
                     walls = self.get_legal_wall_sides(dx, dy)
                     if walls:
                         return True
                 else:
-                    # Clone and simulate
                     walls = self._get_walls_after_move(sx, sy, dx, dy)
                     if walls:
                         return True
@@ -256,11 +277,9 @@ class Board:
         """Get legal wall sides at destination after simulating a move."""
         orig_src = int(self.stones[from_y][from_x])
         orig_dest = int(self.stones[to_y][to_x])
-        # Temporarily move the stone
         self.stones[from_y][from_x] = 0
         self.stones[to_y][to_x] = orig_src
         walls = self.get_legal_wall_sides(to_x, to_y)
-        # Restore
         self.stones[to_y][to_x] = orig_dest
         self.stones[from_y][from_x] = orig_src
         return walls
@@ -269,19 +288,17 @@ class Board:
         """
         Check if the game has ended.
         Game ends when all empty cells are resolved AND no player can move
-        into non-owned territory.
+        into non-owned territory. Matches src/utils/game.ts:checkGameEnd.
         """
         resolved = self.get_resolved_cells()
         n = self.size
 
-        # Every empty cell must be resolved
         for y in range(n):
             for x in range(n):
                 if self.stones[y][x] == 0:
                     if (y, x) not in resolved:
                         return False
 
-        # Check if any player can move into non-own territory
         any_can_act = self.player_has_actions(1) or self.player_has_actions(-1)
         if any_can_act:
             territory = self.get_territory_map()
@@ -291,7 +308,7 @@ class Board:
                     moves = self.get_legal_moves(sx, sy)
                     for dy, dx in moves:
                         if dy == sy and dx == sx:
-                            continue  # skip stay-in-place
+                            continue
                         if (dy, dx) not in territory.get(player, set()):
                             return False
 
@@ -310,7 +327,6 @@ class Board:
         if s2 > s1:
             return -1
 
-        # Tiebreak: largest single territory
         l1 = self.get_largest_territory(1)
         l2 = self.get_largest_territory(-1)
         if l1 > l2:
@@ -321,68 +337,61 @@ class Board:
         return 0  # draw
 
 
+# -----------------------------------------------------------------------------
+# Initial placements + placement-phase scheduling
+# -----------------------------------------------------------------------------
+
+
+def get_fixed_placements(size: int) -> dict[int, list[tuple[int, int]]]:
+    """Return the pre-placed (fixed) stones for each player, matching TS.
+
+    src/utils/board.ts:getInitialPlacements — on 7x7 uses offset=1.
+    R: (offset, offset), (max, max); B: (max, offset), (offset, max)
+    Coordinates here are (y, x).
+    """
+    offset = 1 if size == 7 else 2
+    max_pos = size - 1 - offset
+    return {
+        1:  [(offset, offset),   (max_pos, max_pos)],   # player 1 (R)
+        -1: [(max_pos, offset),  (offset, max_pos)],    # player -1 (B)
+    }
+
+
 def create_initial_board(size: int = 7) -> Board:
-    """Create a board with initial 2-player stone placements."""
+    """Board with only the 2 fixed stones per player placed.
+
+    The remaining 2 stones per player are added during the placement phase
+    handled by WallGoGame.
+    """
     board = Board(size)
-
-    offset = 1 if size == 7 else 2
-    max_pos = size - 1 - offset
-
-    # Player 1 (+1): diagonal corners
-    board.stones[offset][offset] = 1
-    board.stones[max_pos][max_pos] = 1
-    # Additional stones for 4-stone setup
-    board.stones[offset][max_pos] = 1
-    board.stones[max_pos][offset] = 1
-
-    # Player 2 (-1): opposite diagonal corners
-    board.stones[offset][max_pos] = -1  # overwrites p1
-    board.stones[max_pos][offset] = -1  # overwrites p1
-
-    # Wait — for 2 players with 4 stones each, that's 8 stones.
-    # Let me re-read the TS logic.
-    # getInitialPlacements for 2 players returns:
-    #   R: [(offset, offset), (max, max)]
-    #   B: [(max, offset), (offset, max)]
-    # That's 2 fixed per player. Then 2 more are placed during placement phase.
-    # For AlphaZero we skip placement and use fixed positions for all 4 stones.
-
-    # Fixed 4-stone placement for each player on a 7x7 board:
-    # Player 1: (1,1), (5,5), (1,3), (3,1) — or symmetric positions
-    # Actually, the plan says: "Fixed 2-player placement, skip placement phase"
-    # with stones at (1,1),(5,5) and (5,1),(1,5)
-    # That's only 2 stones per player. Let me use that.
-
-    board.stones = np.zeros((size, size), dtype=np.int8)
-    board.stones[offset][offset] = 1
-    board.stones[max_pos][max_pos] = 1
-    board.stones[max_pos][offset] = -1
-    board.stones[offset][max_pos] = -1
-
+    for player, positions in get_fixed_placements(size).items():
+        for y, x in positions:
+            board.stones[y][x] = player
     return board
 
 
-def create_initial_board_4stones(size: int = 7) -> Board:
+# Placement order for 2-player: [R, B, B, R] encoded in canonical signs as
+# [+1, -1, -1, +1]. This mirrors src/utils/board.ts:placingOrder with
+# players=[R,B] and freePerPlayer=2.
+PLACEMENT_ORDER_2P: list[int] = [1, -1, -1, 1]
+
+# First mover after placement: the player who did NOT place last.
+# Last placer in [R,B,B,R] is R, so B moves first → -1.
+FIRST_MOVER_AFTER_PLACEMENT_2P: int = -1
+
+
+def is_placement_phase(board: Board) -> bool:
+    """True while fewer than the full complement of stones are on the board."""
+    return board.stone_count() < STONES_PER_PLAYER * 2
+
+
+def free_placement_index(board: Board) -> int:
+    """Zero-based index into PLACEMENT_ORDER_2P for the NEXT placement turn.
+
+    Returns -1 if placement is complete.
     """
-    Create a board with 4 stones per player for AlphaZero training.
-    Uses symmetric placement to give both players equal starting positions.
-    """
-    board = Board(size)
-
-    offset = 1 if size == 7 else 2
-    max_pos = size - 1 - offset
-    mid = size // 2
-
-    # Player 1 (+1): 4 stones
-    board.stones[offset][offset] = 1
-    board.stones[max_pos][max_pos] = 1
-    board.stones[mid][offset] = 1
-    board.stones[mid][max_pos] = 1
-
-    # Player 2 (-1): 4 stones
-    board.stones[offset][max_pos] = -1
-    board.stones[max_pos][offset] = -1
-    board.stones[offset][mid] = -1
-    board.stones[max_pos][mid] = -1
-
-    return board
+    fixed_total = FIXED_PER_PLAYER * 2
+    idx = board.stone_count() - fixed_total
+    if idx < 0 or idx >= len(PLACEMENT_ORDER_2P):
+        return -1
+    return idx
