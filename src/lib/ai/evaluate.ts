@@ -1,7 +1,7 @@
 import { Cell, PlayerColor, Pos } from '@/lib/types';
 import { getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
-import { floodRegions, getTerritoryMapFromRegions } from '@/utils/territory';
+import { floodRegions, getTerritoryMap, getTerritoryMapFromRegions } from '@/utils/territory';
 import { analyzeRegions, computePlayerRegionalValue } from './influence';
 import { EvalWeights } from './types';
 
@@ -60,7 +60,14 @@ export interface EvalResult {
   stoneSpreading: number;
   mobilityPenalty: number;
   territoryPreservation: number;
+  idleMovePenalty: number;
   total: number;
+}
+
+/** Optional move info for idle-move detection. */
+export interface MoveInfo {
+  from: Pos;
+  to: Pos;
 }
 
 /**
@@ -73,6 +80,7 @@ export function evaluateBoard(
   players: PlayerColor[],
   weights: EvalWeights,
   territoryBefore?: TerritorySnapshot,
+  moveInfo?: MoveInfo,
 ): EvalResult {
   const size = board.length;
   const opponents = players.filter(p => p !== aiPlayer);
@@ -175,6 +183,24 @@ export function evaluateBoard(
     stoneSpreading = totalDist / pairs;
   }
 
+  // --- Idle move penalty: penalize moving a stone within own territory ---
+  let idleMovePenalty = 0;
+  if (moveInfo) {
+    const fromKey = `${moveInfo.from.x},${moveInfo.from.y}`;
+    const toKey = `${moveInfo.to.x},${moveInfo.to.y}`;
+    const aiTerritorySet = territories[aiPlayer];
+    // If both from and to are inside AI's settled territory, the move is wasteful
+    if (aiTerritorySet && aiTerritorySet.has(fromKey) && aiTerritorySet.has(toKey)) {
+      idleMovePenalty = -12;
+    }
+    // Also penalize staying in place when there are better options
+    if (moveInfo.from.x === moveInfo.to.x && moveInfo.from.y === moveInfo.to.y) {
+      if (aiTerritorySet && aiTerritorySet.has(fromKey)) {
+        idleMovePenalty = -8;
+      }
+    }
+  }
+
   const total =
     weights.territory * territory +
     weights.regionalControl * regionalControl +
@@ -183,7 +209,8 @@ export function evaluateBoard(
     weights.wallQuality * wallQuality +
     weights.stoneSpreading * stoneSpreading +
     weights.territoryPreservation * territoryPreservation +
-    mobilityPenalty;
+    mobilityPenalty +
+    idleMovePenalty;
 
   return {
     territory,
@@ -194,6 +221,7 @@ export function evaluateBoard(
     stoneSpreading,
     mobilityPenalty,
     territoryPreservation,
+    idleMovePenalty,
     total,
   };
 }

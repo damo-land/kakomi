@@ -29,9 +29,9 @@ export interface AIPlayerConfig {
 
 export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
   beginner: {
-    timeLimitMs: 1000,
+    timeLimitMs: 1500,
     pruneWidth: 0,
-    noisePercent: 10,
+    noisePercent: 5,
     topNRandomSelection: 3,
     weights: {
       territory: 3.0,
@@ -44,8 +44,8 @@ export const DIFFICULTY_CONFIGS: Record<AIDifficulty, AIConfig> = {
     },
   },
   advanced: {
-    timeLimitMs: 3000,
-    pruneWidth: 8,
+    timeLimitMs: 4000,
+    pruneWidth: 10,
     noisePercent: 0,
     topNRandomSelection: 1,
     weights: {

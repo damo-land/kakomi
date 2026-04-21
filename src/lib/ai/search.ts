@@ -3,7 +3,7 @@ import { cloneBoard, getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
 import { getLegalWallActions, placeWall } from '@/utils/wall';
 import { getTerritoryMap } from '@/utils/territory';
-import { evaluateBoard, evaluatePlacement, TerritorySnapshot } from './evaluate';
+import { evaluateBoard, evaluatePlacement, MoveInfo, TerritorySnapshot } from './evaluate';
 import { AIConfig } from './types';
 
 interface ScoredAction {
@@ -47,6 +47,11 @@ function enumerateAndScore(
   const stones = getPlayerStones(board, player);
   const results: ScoredAction[] = [];
 
+  // Pre-compute AI territory on the original board for idle-move detection
+  const preMoveTerritory = player === aiPlayer
+    ? getTerritoryMap(board, players)[aiPlayer]
+    : undefined;
+
   for (const from of stones) {
     const moves = getLegalMoves(board, from);
 
@@ -62,13 +67,37 @@ function enumerateAndScore(
 
       const snapshot = getTerritorySnapshot(boardAfterMove, aiPlayer, players);
 
+      // Build moveInfo for idle-move detection using pre-move territory.
+      // A stone's cell isn't in the territory set (occupied cells aren't "empty"),
+      // so check adjacency: the stone is "inside" territory if all its neighbours
+      // are either territory, walls, edges, or own stones.
+      const moveInfo: MoveInfo | undefined = player === aiPlayer
+        ? { from, to }
+        : undefined;
+
+      // Override: check if from/to are inside settled AI territory on the
+      // pre-move board. Since stones occupy cells (not in territory set),
+      // check if the stone is surrounded by AI territory / walls / edges.
+      let fromInTerritory = false;
+      let toInTerritory = false;
+      if (preMoveTerritory && moveInfo) {
+        fromInTerritory = isSurroundedByTerritory(board, from, aiPlayer, preMoveTerritory);
+        toInTerritory = preMoveTerritory.has(`${to.x},${to.y}`)
+          || isSurroundedByTerritory(board, to, aiPlayer, preMoveTerritory);
+      }
+
       for (const wall of walls) {
         if (Date.now() > deadline) throw new TimeoutError();
 
         const boardAfterWall = cloneBoard(boardAfterMove);
         placeWall(boardAfterWall, wall, player);
 
-        const result = evaluateBoard(boardAfterWall, aiPlayer, players, config.weights, snapshot);
+        // Only pass moveInfo when both from and to are within AI territory
+        const effectiveMoveInfo = (fromInTerritory && toInTerritory)
+          ? moveInfo
+          : undefined;
+
+        const result = evaluateBoard(boardAfterWall, aiPlayer, players, config.weights, snapshot, effectiveMoveInfo);
 
         results.push({
           action: { from, to, wall },
@@ -80,6 +109,48 @@ function enumerateAndScore(
   }
 
   return results;
+}
+
+/**
+ * Check if a stone position is "inside" settled territory — i.e., all
+ * walkable neighbours (respecting walls) are either AI territory or AI stones.
+ */
+function isSurroundedByTerritory(
+  board: Cell[][],
+  pos: Pos,
+  aiPlayer: PlayerColor,
+  territorySet: Set<string>,
+): boolean {
+  const size = board.length;
+  const cell = board[pos.y][pos.x];
+
+  // Check each direction: if no wall blocks, the neighbour must be territory or own stone
+  // Up
+  if (pos.y > 0 && !cell.wallTop) {
+    const nKey = `${pos.x},${pos.y - 1}`;
+    const nStone = board[pos.y - 1][pos.x].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  // Down
+  if (pos.y < size - 1 && !board[pos.y + 1][pos.x].wallTop) {
+    const nKey = `${pos.x},${pos.y + 1}`;
+    const nStone = board[pos.y + 1][pos.x].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  // Left
+  if (pos.x > 0 && !cell.wallLeft) {
+    const nKey = `${pos.x - 1},${pos.y}`;
+    const nStone = board[pos.y][pos.x - 1].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  // Right
+  if (pos.x < size - 1 && !board[pos.y][pos.x + 1].wallLeft) {
+    const nKey = `${pos.x + 1},${pos.y}`;
+    const nStone = board[pos.y][pos.x + 1].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+
+  return true;
 }
 
 /**
