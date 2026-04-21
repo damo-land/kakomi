@@ -1,133 +1,172 @@
 """
 Wall Go Game interface for alpha-zero-general.
 
-Action space: 784 = 4 stones × 49 destinations × 4 wall sides
-Board tensor: 9 feature planes of 7×7
+Action space (833 total):
+  0..48    : placement actions (placement phase only).
+             action = y * 7 + x, places a stone at (y, x).
+  49..832  : move+wall actions (movement phase only).
+             = 4 stones × 49 destinations × 4 wall sides.
+
+Tensor: 10 planes × 7 × 7.
 """
 
 import numpy as np
+
 from alpha_zero.Game import Game
-from wallgo.WallGoLogic import Board, create_initial_board, WALL_TOP, WALL_BOTTOM, WALL_LEFT, WALL_RIGHT
+from wallgo.WallGoLogic import (
+    Board,
+    create_initial_board,
+    free_placement_index,
+    is_placement_phase,
+    STONES_PER_PLAYER,
+    WALL_TOP, WALL_BOTTOM, WALL_LEFT, WALL_RIGHT,  # re-exported for callers
+)
 
 N = 7
-NUM_STONES = 4
-ACTION_SIZE = NUM_STONES * N * N * 4  # 784
+NUM_STONES = STONES_PER_PLAYER  # 4
+
+PLACE_ACTION_COUNT = N * N                          # 49
+MOVE_ACTION_COUNT = NUM_STONES * N * N * 4          # 784
+ACTION_SIZE = PLACE_ACTION_COUNT + MOVE_ACTION_COUNT  # 833
+
+NUM_PLANES = 10
 
 
-def encode_action(stone_idx: int, dest_y: int, dest_x: int, wall_side: int) -> int:
-    return stone_idx * (N * N * 4) + dest_y * (N * 4) + dest_x * 4 + wall_side
+# -----------------------------------------------------------------------------
+# Action encoding
+# -----------------------------------------------------------------------------
 
 
-def decode_action(action: int) -> tuple[int, int, int, int]:
-    wall_side = action % 4
-    action //= 4
-    dest_x = action % N
-    action //= N
-    dest_y = action % N
-    action //= N
-    stone_idx = action
+def encode_place(y: int, x: int) -> int:
+    return y * N + x
+
+
+def decode_place(action: int) -> tuple[int, int]:
+    return action // N, action % N
+
+
+def encode_move(stone_idx: int, dest_y: int, dest_x: int, wall_side: int) -> int:
+    return (
+        PLACE_ACTION_COUNT
+        + stone_idx * (N * N * 4)
+        + dest_y * (N * 4)
+        + dest_x * 4
+        + wall_side
+    )
+
+
+def decode_move(action: int) -> tuple[int, int, int, int]:
+    a = action - PLACE_ACTION_COUNT
+    wall_side = a % 4
+    a //= 4
+    dest_x = a % N
+    a //= N
+    dest_y = a % N
+    a //= N
+    stone_idx = a
     return stone_idx, dest_y, dest_x, wall_side
+
+
+def is_place_action(action: int) -> bool:
+    return 0 <= action < PLACE_ACTION_COUNT
+
+
+# Back-compat shims used by older call sites / tests.
+def encode_action(stone_idx: int, dest_y: int, dest_x: int, wall_side: int) -> int:
+    """Encode a move+wall action (movement phase). For placement, call encode_place."""
+    return encode_move(stone_idx, dest_y, dest_x, wall_side)
+
+
+def decode_action(action: int):
+    """Return ('place', y, x) or ('move', stone_idx, dest_y, dest_x, wall_side)."""
+    if is_place_action(action):
+        y, x = decode_place(action)
+        return ('place', y, x)
+    return ('move',) + decode_move(action)
+
+
+# -----------------------------------------------------------------------------
+# Tensor encoding
+# -----------------------------------------------------------------------------
 
 
 def board_to_tensor(board: Board, player: int) -> np.ndarray:
     """
-    Convert board state to 9-plane tensor from player's perspective.
+    Convert board state to a 10-plane tensor from `player`'s perspective.
 
     Planes:
-    0: current player stones
-    1: opponent stones
-    2: current player wallTop
-    3: opponent wallTop
-    4: current player wallLeft
-    5: opponent wallLeft
-    6: board edges (constant)
-    7: current player territory
-    8: opponent territory
+      0: my stones
+      1: opponent stones
+      2: my wallTop
+      3: opponent wallTop
+      4: my wallLeft
+      5: opponent wallLeft
+      6: board edges (constant 1 on the border cells)
+      7: my empty-cell territory
+      8: opponent empty-cell territory
+      9: placement-phase indicator (all 1.0 if placement phase, else 0.0)
     """
     n = board.size
-    tensor = np.zeros((9, n, n), dtype=np.float32)
+    tensor = np.zeros((NUM_PLANES, n, n), dtype=np.float32)
 
     opp = -player
 
-    # Planes 0-1: stones
     tensor[0] = (board.stones == player).astype(np.float32)
     tensor[1] = (board.stones == opp).astype(np.float32)
 
-    # Planes 2-3: wallTop
     tensor[2] = (board.walls_top == player).astype(np.float32)
     tensor[3] = (board.walls_top == opp).astype(np.float32)
 
-    # Planes 4-5: wallLeft
     tensor[4] = (board.walls_left == player).astype(np.float32)
     tensor[5] = (board.walls_left == opp).astype(np.float32)
 
-    # Plane 6: board edges (cells that border the grid boundary)
-    for y in range(n):
-        for x in range(n):
-            if x == 0 or x == n - 1 or y == 0 or y == n - 1:
-                tensor[6][y][x] = 1.0
+    # Plane 6: edges
+    tensor[6][0, :] = 1.0
+    tensor[6][n - 1, :] = 1.0
+    tensor[6][:, 0] = 1.0
+    tensor[6][:, n - 1] = 1.0
 
-    # Planes 7-8: territory
     territory = board.get_territory_map()
     for (y, x) in territory.get(player, set()):
         tensor[7][y][x] = 1.0
     for (y, x) in territory.get(opp, set()):
         tensor[8][y][x] = 1.0
 
+    if is_placement_phase(board):
+        tensor[9].fill(1.0)
+
     return tensor
 
 
-# Precompute symmetry permutation tables for the action space
+# -----------------------------------------------------------------------------
+# Symmetry tables — cover both placement and move halves of the action space.
+# Stone-index re-mapping for move actions is applied per-board in getSymmetries
+# because it depends on the actual stone positions.
+# -----------------------------------------------------------------------------
+
+
 def _build_symmetry_tables():
-    """
-    Build permutation tables for the 8 symmetries of a 7×7 board.
-
-    Each symmetry transforms:
-    1. Coordinates (y, x) → (y', x')
-    2. Wall sides: rotation may swap top↔left etc.
-    3. Stone ordering: re-sorted by (y, x) after transformation
-
-    Returns list of 8 permutation arrays of shape (784,).
-    """
     n = N
 
-    # The 8 symmetries as coordinate transforms (y, x) → (y', x')
-    # and wall side permutations
-    def identity(y, x):
-        return y, x
+    def identity(y, x): return y, x
+    def rot90(y, x): return x, n - 1 - y
+    def rot180(y, x): return n - 1 - y, n - 1 - x
+    def rot270(y, x): return n - 1 - x, y
+    def flip_h(y, x): return y, n - 1 - x
+    def flip_v(y, x): return n - 1 - y, x
+    def flip_d(y, x): return x, y           # main diagonal
+    def flip_ad(y, x): return n - 1 - x, n - 1 - y  # anti-diagonal
 
-    def rot90(y, x):
-        return x, n - 1 - y
-
-    def rot180(y, x):
-        return n - 1 - y, n - 1 - x
-
-    def rot270(y, x):
-        return n - 1 - x, y
-
-    def flip_h(y, x):
-        return y, n - 1 - x
-
-    def flip_v(y, x):
-        return n - 1 - y, x
-
-    def flip_d(y, x):  # main diagonal
-        return x, y
-
-    def flip_ad(y, x):  # anti-diagonal
-        return n - 1 - x, n - 1 - y
-
-    # Wall side transforms under each symmetry
     # sides: 0=top, 1=bottom, 2=left, 3=right
     wall_transforms = {
         'identity': {0: 0, 1: 1, 2: 2, 3: 3},
-        'rot90': {0: 3, 1: 2, 2: 0, 3: 1},      # top→right, bottom→left, left→top, right→bottom
-        'rot180': {0: 1, 1: 0, 2: 3, 3: 2},      # top→bottom, left→right
-        'rot270': {0: 2, 1: 3, 2: 1, 3: 0},      # top→left, bottom→right, left→bottom, right→top
-        'flip_h': {0: 0, 1: 1, 2: 3, 3: 2},      # left↔right
-        'flip_v': {0: 1, 1: 0, 2: 2, 3: 3},      # top↔bottom
-        'flip_d': {0: 2, 1: 3, 2: 0, 3: 1},      # top↔left, bottom↔right
-        'flip_ad': {0: 3, 1: 2, 2: 1, 3: 0},     # top↔right, bottom↔left
+        'rot90':    {0: 3, 1: 2, 2: 0, 3: 1},
+        'rot180':   {0: 1, 1: 0, 2: 3, 3: 2},
+        'rot270':   {0: 2, 1: 3, 2: 1, 3: 0},
+        'flip_h':   {0: 0, 1: 1, 2: 3, 3: 2},
+        'flip_v':   {0: 1, 1: 0, 2: 2, 3: 3},
+        'flip_d':   {0: 2, 1: 3, 2: 0, 3: 1},
+        'flip_ad':  {0: 3, 1: 2, 2: 1, 3: 0},
     }
 
     symmetries = [
@@ -142,27 +181,27 @@ def _build_symmetry_tables():
     ]
 
     perm_tables = []
-
     for name, coord_fn in symmetries:
         wall_perm = wall_transforms[name]
         perm = np.zeros(ACTION_SIZE, dtype=np.int32)
 
-        for action in range(ACTION_SIZE):
-            stone_idx, dest_y, dest_x, wall_side = decode_action(action)
+        # Placement actions: (y, x) → (y', x')
+        for y in range(n):
+            for x in range(n):
+                ny, nx = coord_fn(y, x)
+                perm[encode_place(y, x)] = encode_place(ny, nx)
 
-            # Transform destination coordinates
-            new_dest_y, new_dest_x = coord_fn(dest_y, dest_x)
-
-            # Transform wall side
-            new_wall_side = wall_perm[wall_side]
-
-            # Stone index stays the same in the permutation —
-            # but stones will be re-sorted by (y,x) after board transform.
-            # We handle this by building the permutation at the board level,
-            # not at the action level for stone_idx.
-            # For simplicity, keep stone_idx fixed in the permutation.
-            # The getSymmetries method will handle stone re-indexing.
-            perm[action] = encode_action(stone_idx, new_dest_y, new_dest_x, new_wall_side)
+        # Move actions: stone_idx preserved in perm; dest and wall side transformed.
+        # stone_idx re-indexing is applied at runtime per board.
+        for stone_idx in range(NUM_STONES):
+            for dy in range(n):
+                for dx in range(n):
+                    for ws in range(4):
+                        nd_y, nd_x = coord_fn(dy, dx)
+                        nws = wall_perm[ws]
+                        perm[encode_move(stone_idx, dy, dx, ws)] = encode_move(
+                            stone_idx, nd_y, nd_x, nws
+                        )
 
         perm_tables.append(perm)
 
@@ -172,14 +211,38 @@ def _build_symmetry_tables():
 SYMMETRY_PERMS, SYMMETRY_FNS = _build_symmetry_tables()
 
 
+# -----------------------------------------------------------------------------
+# Placement-phase turn sequencing (canonical view)
+#
+# free_placement_index (0..3) is the index of the placement that was JUST
+# applied. Entry is the canonical next-player sign after that placement:
+#   +1 = the same canonical player plays again (i.e. B placing twice in a row)
+#   -1 = swap to opponent (standard alternation or movement-phase start)
+#
+# Derived from placingOrder=[R,B,B,R] in src/utils/board.ts, and
+# firstMoverAfterPlacement=B in src/store/gameStore.ts.
+# -----------------------------------------------------------------------------
+
+_NEXT_PLAYER_AFTER_PLACEMENT = [-1, +1, -1, -1]
+
+
+# -----------------------------------------------------------------------------
+# Game interface
+# -----------------------------------------------------------------------------
+
+
 class WallGoGame(Game):
 
-    def __init__(self, n=7):
+    def __init__(self, n: int = 7):
         self.n = n
         self.action_size = ACTION_SIZE
 
     def getInitBoard(self):
-        """Return initial board with fixed 2-player stone placement."""
+        """Board with the 2 fixed stones per player pre-placed.
+
+        Initial phase is placement — stones count is 4 of 8; the network will
+        choose 4 more placements (snake draft R,B,B,R) before movement starts.
+        """
         return create_initial_board(self.n)
 
     def getBoardSize(self):
@@ -189,169 +252,172 @@ class WallGoGame(Game):
         return self.action_size
 
     def getNextState(self, board: Board, player: int, action: int):
-        """Apply action and return (new_board, next_player)."""
         b = board.clone()
-        stone_idx, dest_y, dest_x, wall_side = decode_action(action)
 
+        if is_place_action(action):
+            idx_before = free_placement_index(board)  # 0..3 during placement
+            y, x = decode_place(action)
+            # Overwrites if somehow a stone was there; getValidMoves prevents that.
+            b.stones[y][x] = player
+            if idx_before < 0 or idx_before >= len(_NEXT_PLAYER_AFTER_PLACEMENT):
+                return b, -player
+            next_sign = _NEXT_PLAYER_AFTER_PLACEMENT[idx_before]
+            return b, (player if next_sign > 0 else -player)
+
+        # Movement action: move a stone then place a wall on one side of the
+        # destination cell. Standard turn alternation.
+        stone_idx, dest_y, dest_x, wall_side = decode_move(action)
         stones = b.get_player_stones(player)
         if stone_idx >= len(stones):
-            # Invalid stone index — shouldn't happen with valid moves
             return b, -player
 
         src_y, src_x = stones[stone_idx]
-
-        # Move stone
         b.stones[src_y][src_x] = 0
         b.stones[dest_y][dest_x] = player
-
-        # Place wall
         b.place_wall(dest_x, dest_y, wall_side, player)
-
         return b, -player
 
     def getValidMoves(self, board: Board, player: int) -> np.ndarray:
-        """Return binary mask of valid actions."""
         valids = np.zeros(self.action_size, dtype=np.float32)
-        stones = board.get_player_stones(player)
 
+        if is_placement_phase(board):
+            # During placement, every empty cell is a legal placement.
+            empties = board.stones == 0
+            for y in range(self.n):
+                for x in range(self.n):
+                    if empties[y][x]:
+                        valids[encode_place(y, x)] = 1.0
+            return valids
+
+        # Movement phase
+        stones = board.get_player_stones(player)
         for stone_idx, (sy, sx) in enumerate(stones):
             if stone_idx >= NUM_STONES:
                 break
 
-            # Get legal destinations via BFS
             dests = board.get_legal_moves(sx, sy)
-
             for dest_y, dest_x in dests:
                 if dest_y == sy and dest_x == sx:
-                    # Stay in place — check walls at current position
                     legal_walls = board.get_legal_wall_sides(dest_x, dest_y)
                     for ws in legal_walls:
-                        valids[encode_action(stone_idx, dest_y, dest_x, ws)] = 1
+                        valids[encode_move(stone_idx, dest_y, dest_x, ws)] = 1.0
                 else:
-                    # Simulate move to get legal walls at destination
                     orig_src = board.stones[sy][sx]
                     orig_dst = board.stones[dest_y][dest_x]
                     board.stones[sy][sx] = 0
                     board.stones[dest_y][dest_x] = player
-
                     legal_walls = board.get_legal_wall_sides(dest_x, dest_y)
                     for ws in legal_walls:
-                        valids[encode_action(stone_idx, dest_y, dest_x, ws)] = 1
-
-                    # Restore
+                        valids[encode_move(stone_idx, dest_y, dest_x, ws)] = 1.0
                     board.stones[sy][sx] = orig_src
                     board.stones[dest_y][dest_x] = orig_dst
 
         return valids
 
     def getGameEnded(self, board: Board, player: int):
-        """
-        Return 0 if not ended. +1 if player won, -1 if lost, 1e-4 for draw.
-        """
+        """0 if not ended; +1 / -1 if player won/lost; 1e-4 for draw."""
         if not board.check_game_end():
             return 0
-
         winner = board.determine_winner()
         if winner == 0:
-            return 1e-4  # draw
+            return 1e-4
         if winner == player:
             return 1
         return -1
 
     def getCanonicalForm(self, board: Board, player: int) -> Board:
-        """Return board from player's perspective (player is always +1)."""
         if player == 1:
             return board
-
         b = board.clone()
-        # Swap stone ownership
         b.stones = b.stones * -1
-        # Swap wall ownership
         b.walls_top = b.walls_top * -1
         b.walls_left = b.walls_left * -1
         return b
 
     def getSymmetries(self, board: Board, pi) -> list:
-        """Return list of (board_tensor, pi) pairs for all 8 symmetries."""
-        pi = np.array(pi)
-        tensor = board_to_tensor(board, 1)  # canonical form assumed
+        """Return [(tensor, pi)] for all 8 board symmetries.
+
+        `board` is assumed to be in canonical form (current player = +1) and
+        `pi` is a policy vector of length ACTION_SIZE.
+        """
+        pi = np.array(pi, dtype=np.float64)
+        tensor = board_to_tensor(board, 1)
         result = []
 
+        # Current-player stone positions, already in (y, x) row-major order.
+        stones_yx = [
+            (y, x)
+            for y in range(self.n)
+            for x in range(self.n)
+            if tensor[0][y][x] > 0
+        ]
+
         for sym_idx, (name, coord_fn) in enumerate(SYMMETRY_FNS):
+            new_tensor = self._transform_tensor(tensor, coord_fn, name)
+
+            # Stone re-indexing for move actions under this symmetry
+            new_stones = [coord_fn(y, x) for (y, x) in stones_yx]
+            new_sorted = sorted(range(len(new_stones)), key=lambda i: new_stones[i])
+            new_rank = [0] * len(new_stones)
+            for rank, orig_idx in enumerate(new_sorted):
+                new_rank[orig_idx] = rank
+
             perm = SYMMETRY_PERMS[sym_idx]
-
-            # Transform board tensor planes
-            new_tensor = np.zeros_like(tensor)
-            for plane in range(9):
-                for y in range(self.n):
-                    for x in range(self.n):
-                        ny, nx = coord_fn(y, x)
-                        new_tensor[plane][ny][nx] = tensor[plane][y][x]
-
-            # For wall planes (2-5), we need to handle the wallTop/wallLeft swap
-            # under rotations that swap axes.
-            if name in ('rot90', 'rot270', 'flip_d', 'flip_ad'):
-                # Swap wallTop planes (2,3) with wallLeft planes (4,5)
-                new_tensor[2], new_tensor[4] = new_tensor[4].copy(), new_tensor[2].copy()
-                new_tensor[3], new_tensor[5] = new_tensor[5].copy(), new_tensor[3].copy()
-
-            # Transform policy vector
-            # Need to handle stone re-indexing: after transform, stones
-            # are at different positions and need to be re-sorted by (y,x)
             new_pi = np.zeros_like(pi)
 
-            # Get original stone positions and transform them
-            stones_yx = []
-            for y in range(self.n):
-                for x in range(self.n):
-                    if tensor[0][y][x] > 0:  # current player stone
-                        stones_yx.append((y, x))
-
-            # Transform stone positions
-            new_stones = []
-            for y, x in stones_yx:
-                ny, nx = coord_fn(y, x)
-                new_stones.append((ny, nx))
-
-            # Build mapping from old stone index to new stone index
-            old_sorted = sorted(range(len(stones_yx)), key=lambda i: stones_yx[i])
-            new_sorted = sorted(range(len(new_stones)), key=lambda i: new_stones[i])
-
-            # old_sorted[i] is the old stone at rank i (by y,x)
-            # new_sorted[i] is the new stone at rank i (by y,x)
-            # We need: for old rank j, what is new rank?
-            old_rank = {old_sorted[i]: i for i in range(len(old_sorted))}
-            new_rank = {new_sorted[i]: i for i in range(len(new_sorted))}
-
-            # For each original action, find the transformed action
             for action in range(ACTION_SIZE):
-                if pi[action] > 0:
-                    stone_idx, _, _, _ = decode_action(action)
+                p_val = pi[action]
+                if p_val == 0:
+                    continue
 
-                    # Transform dest and wall side via perm table
-                    transformed = perm[action]
-                    _, new_dy, new_dx, new_ws = decode_action(transformed)
+                if is_place_action(action):
+                    new_pi[int(perm[action])] = p_val
+                    continue
 
-                    if stone_idx < len(stones_yx):
-                        # Re-index stone based on new sorted order
-                        rank_in_old = old_rank.get(stone_idx, stone_idx)
-                        new_stone_at_rank = new_sorted[rank_in_old] if rank_in_old < len(new_sorted) else stone_idx
-                        new_stone_rank = new_rank.get(new_stone_at_rank, stone_idx)
-                    else:
-                        # Stone index beyond actual stones — keep unchanged
-                        new_stone_rank = stone_idx
-
-                    new_action = encode_action(new_stone_rank, new_dy, new_dx, new_ws)
-                    new_pi[new_action] = pi[action]
+                # Move action: perm handles dest + wall side, now re-map stone_idx.
+                stone_idx = (action - PLACE_ACTION_COUNT) // (N * N * 4)
+                perm_action = int(perm[action])
+                _, nd_y, nd_x, nws = decode_move(perm_action)
+                if 0 <= stone_idx < len(new_rank):
+                    mapped_stone = new_rank[stone_idx]
+                else:
+                    mapped_stone = stone_idx
+                new_pi[encode_move(mapped_stone, nd_y, nd_x, nws)] = p_val
 
             result.append((new_tensor, list(new_pi)))
 
         return result
 
+    @staticmethod
+    def _transform_tensor(tensor: np.ndarray, coord_fn, name: str) -> np.ndarray:
+        new_tensor = np.zeros_like(tensor)
+        n = tensor.shape[1]
+        for plane in range(tensor.shape[0]):
+            for y in range(n):
+                for x in range(n):
+                    ny, nx = coord_fn(y, x)
+                    new_tensor[plane][ny][nx] = tensor[plane][y][x]
+
+        # Axis-swap symmetries: wallTop becomes wallLeft and vice versa.
+        if name in ('rot90', 'rot270', 'flip_d', 'flip_ad'):
+            t2 = new_tensor[2].copy()
+            t3 = new_tensor[3].copy()
+            t4 = new_tensor[4].copy()
+            t5 = new_tensor[5].copy()
+            new_tensor[2], new_tensor[4] = t4, t2
+            new_tensor[3], new_tensor[5] = t5, t3
+
+        return new_tensor
+
     def stringRepresentation(self, board: Board) -> str:
-        """Return hashable string representation for MCTS caching."""
+        """Hashable string for MCTS state caching.
+
+        Stones + walls uniquely determine the state. The total stone count
+        also implicitly distinguishes placement-phase from movement-phase
+        boards (placement has <8 stones, movement has exactly 8).
+        """
         return (
-            board.stones.tobytes() +
-            board.walls_top.tobytes() +
-            board.walls_left.tobytes()
+            board.stones.tobytes()
+            + board.walls_top.tobytes()
+            + board.walls_left.tobytes()
         ).hex()

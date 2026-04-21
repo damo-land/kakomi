@@ -51,8 +51,8 @@ def main():
     # Move to CPU for ONNX export
     model = nnet.nnet.cpu()
 
-    # Dummy input
-    dummy_input = torch.randn(1, 9, 7, 7)
+    # Dummy input — 10 planes, see board_to_tensor in WallGoGame.py
+    dummy_input = torch.randn(1, 10, 7, 7)
 
     # Export
     log.info(f'Exporting to {cli_args.output}...')
@@ -75,7 +75,7 @@ def main():
     import onnxruntime as ort
     session = ort.InferenceSession(cli_args.output)
 
-    test_input = np.random.randn(1, 9, 7, 7).astype(np.float32)
+    test_input = np.random.randn(1, 10, 7, 7).astype(np.float32)
     ort_result = session.run(None, {'board': test_input})
 
     model.eval()

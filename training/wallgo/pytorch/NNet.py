@@ -53,7 +53,7 @@ class NNet(NeuralNet):
     def train(self, examples):
         """
         Train on list of (board_tensor, pi, v) examples.
-        board_tensor is a numpy array of shape (9, 7, 7).
+        board_tensor is a numpy array of shape (10, 7, 7).
         """
         self.nnet.train()
 

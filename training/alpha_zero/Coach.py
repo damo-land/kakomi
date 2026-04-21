@@ -27,7 +27,10 @@ class Coach:
     def __init__(self, game, nnet, args):
         self.game = game
         self.nnet = nnet
-        self.pnet = self.nnet.__class__(game)  # previous best network
+        # Pass the same args to the previous-best network so its architecture
+        # matches nnet — otherwise checkpoint reloads fail with shape mismatches
+        # when training is run with non-default num_channels / num_res_blocks.
+        self.pnet = self.nnet.__class__(game, args)
         self.args = args
         self.mcts = None
         self.trainExamplesHistory = []
