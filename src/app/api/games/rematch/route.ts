@@ -10,58 +10,72 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { player_r, player_b, board_size } = body;
+  const { player_r, player_b, player_g, player_y, board_size } = body;
 
-  if (!player_r || !player_b || player_r === player_b) {
+  // Collect all players
+  const allPlayers = [player_r, player_b, player_g, player_y].filter(Boolean) as string[];
+  const playerCount = allPlayers.length;
+
+  if (playerCount < 2 || new Set(allPlayers).size !== playerCount) {
     return NextResponse.json({ error: 'Invalid players' }, { status: 400 });
   }
 
   // Verify the requesting user is one of the players
-  if (user.id !== player_r && user.id !== player_b) {
+  if (!allPlayers.includes(user.id)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
   const admin = createAdminClient();
 
-  // Get ratings for handicap calculation
-  const { data: ratingR } = await admin
-    .from('ratings')
-    .select('rating')
-    .eq('user_id', player_r)
-    .eq('board_size', board_size || 7)
-    .single();
-
-  const { data: ratingB } = await admin
-    .from('ratings')
-    .select('rating')
-    .eq('user_id', player_b)
-    .eq('board_size', board_size || 7)
-    .single();
-
-  const rR = ratingR?.rating ?? 1000;
-  const rB = ratingB?.rating ?? 1000;
-
-  const ratingDiff = Math.abs(rR - rB);
-  const handicap = ratingDiff > 300 ? Math.floor((ratingDiff - 300) / 100) : 0;
+  // For 2-player games, calculate handicaps and swap colors
+  let finalR = player_r;
+  let finalB = player_b;
+  const finalG = player_g || null;
+  const finalY = player_y || null;
   const handicaps: Record<string, number> = {};
-  if (handicap > 0) {
-    if (rR < rB) handicaps['R'] = handicap;
-    else handicaps['B'] = handicap;
-  }
 
-  // Randomly swap colors
-  const swap = Math.random() < 0.5;
-  const finalR = swap ? player_b : player_r;
-  const finalB = swap ? player_r : player_b;
+  if (playerCount === 2) {
+    // Get ratings for handicap calculation
+    const { data: ratingR } = await admin
+      .from('ratings')
+      .select('rating')
+      .eq('user_id', player_r)
+      .eq('board_size', board_size || 7)
+      .single();
+
+    const { data: ratingB } = await admin
+      .from('ratings')
+      .select('rating')
+      .eq('user_id', player_b)
+      .eq('board_size', board_size || 7)
+      .single();
+
+    const rR = ratingR?.rating ?? 1000;
+    const rB = ratingB?.rating ?? 1000;
+
+    const ratingDiff = Math.abs(rR - rB);
+    const handicap = ratingDiff > 300 ? Math.floor((ratingDiff - 300) / 100) : 0;
+    if (handicap > 0) {
+      if (rR < rB) handicaps['R'] = handicap;
+      else handicaps['B'] = handicap;
+    }
+
+    // Randomly swap colors
+    const swap = Math.random() < 0.5;
+    finalR = swap ? player_b : player_r;
+    finalB = swap ? player_r : player_b;
+  }
 
   const { data: game, error } = await admin
     .from('games')
     .insert({
       board_size: board_size || 7,
-      player_count: 2,
+      player_count: playerCount,
       status: 'waiting',
       player_r: finalR,
       player_b: finalB,
+      player_g: finalG,
+      player_y: finalY,
       handicaps,
       time_limit: 90,
       rated: true,
@@ -77,5 +91,7 @@ export async function POST(request: Request) {
     gameId: game.id,
     player_r: finalR,
     player_b: finalB,
+    player_g: finalG,
+    player_y: finalY,
   });
 }

@@ -86,7 +86,8 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const [players, setPlayers] = useState<PlayerColor[]>(['R', 'B']);
   const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'advanced' });
   const [handicaps, setHandicaps] = useState<Handicaps>({});
-  const [openGames, setOpenGames] = useState<{ id: string; invite_code: string; creator: { display_name: string | null; username: string }; created_at: string }[]>([]);
+  const [onlinePlayerCount, setOnlinePlayerCount] = useState(2);
+  const [openGames, setOpenGames] = useState<{ id: string; invite_code: string; player_count: number; players_joined: number; creator: { display_name: string | null; username: string }; created_at: string }[]>([]);
   const [creatingMatch, setCreatingMatch] = useState(false);
   const [joiningGame, setJoiningGame] = useState<string | null>(null);
 
@@ -112,7 +113,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       const res = await fetch('/api/games/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ board_size: boardSize }),
+        body: JSON.stringify({ board_size: boardSize, player_count: onlinePlayerCount }),
       });
       const data = await res.json();
       if (data.invite_code && data.gameId) {
@@ -128,7 +129,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     } finally {
       setCreatingMatch(false);
     }
-  }, [boardSize, onClose, router]);
+  }, [boardSize, onlinePlayerCount, onClose, router]);
 
   const handleJoinOpen = useCallback(async (code: string) => {
     setJoiningGame(code);
@@ -300,6 +301,20 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
         ) : (
           /* ── Online mode ── */
           <>
+            {/* Player count */}
+            <div className="flex flex-col gap-2">
+              <span className="text-sm text-ink-2">Players</span>
+              <SegmentedControl
+                options={[
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
+                  { value: 4, label: '4' },
+                ]}
+                value={onlinePlayerCount}
+                onChange={setOnlinePlayerCount}
+              />
+            </div>
+
             {/* Open games list */}
             {openGames.length > 0 ? (
               <div className="flex flex-col gap-2">
@@ -310,7 +325,9 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                       <span className="text-sm font-medium text-ink-1">
                         {game.creator.display_name || game.creator.username}
                       </span>
-                      <span className="text-xs text-ink-3">7×7 · Rated</span>
+                      <span className="text-xs text-ink-3">
+                        7×7 · {game.player_count}p · {game.players_joined}/{game.player_count} joined
+                      </span>
                     </div>
                     <button
                       onClick={() => handleJoinOpen(game.invite_code)}

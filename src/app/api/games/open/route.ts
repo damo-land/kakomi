@@ -14,28 +14,35 @@ export async function GET() {
 
   const admin = createAdminClient();
 
-  let query = admin
+  // Fetch all waiting games with invite codes that still have open slots
+  const { data: games, error } = await admin
     .from('games')
-    .select('id, board_size, invite_code, player_r, created_at')
+    .select('id, board_size, player_count, invite_code, player_r, player_b, player_g, player_y, created_at')
     .eq('status', 'waiting')
-    .is('player_b', null)
     .not('invite_code', 'is', null)
     .order('created_at', { ascending: false })
-    .limit(10);
-
-  if (currentUserId) {
-    query = query.neq('player_r', currentUserId);
-  }
-
-  const { data: games, error } = await query;
+    .limit(20);
 
   if (error) {
     return NextResponse.json({ games: [] });
   }
 
+  // Filter to games that have open slots and exclude current user's games
+  const filtered = (games || []).filter(g => {
+    // Exclude games where current user is already a player
+    if (currentUserId) {
+      const players = [g.player_r, g.player_b, g.player_g, g.player_y];
+      if (players.includes(currentUserId)) return false;
+    }
+
+    // Check if game has open slots based on player_count
+    const filledCount = [g.player_r, g.player_b, g.player_g, g.player_y].filter(Boolean).length;
+    return filledCount < g.player_count;
+  });
+
   // Fetch creator profiles
-  const creatorIds = (games || []).map(g => g.player_r).filter(Boolean) as string[];
-  let profiles: Record<string, { display_name: string | null; username: string }> = {};
+  const creatorIds = filtered.map(g => g.player_r).filter(Boolean) as string[];
+  const profiles: Record<string, { display_name: string | null; username: string }> = {};
 
   if (creatorIds.length > 0) {
     const { data: profileData } = await admin
@@ -50,13 +57,18 @@ export async function GET() {
     }
   }
 
-  const openGames = (games || []).map(g => ({
-    id: g.id,
-    invite_code: g.invite_code,
-    board_size: g.board_size,
-    creator: profiles[g.player_r as string] || { display_name: null, username: 'Unknown' },
-    created_at: g.created_at,
-  }));
+  const openGames = filtered.map(g => {
+    const playersJoined = [g.player_r, g.player_b, g.player_g, g.player_y].filter(Boolean).length;
+    return {
+      id: g.id,
+      invite_code: g.invite_code,
+      board_size: g.board_size,
+      player_count: g.player_count,
+      players_joined: playersJoined,
+      creator: profiles[g.player_r as string] || { display_name: null, username: 'Unknown' },
+      created_at: g.created_at,
+    };
+  });
 
   return NextResponse.json({ games: openGames });
 }

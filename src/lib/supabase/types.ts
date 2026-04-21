@@ -29,6 +29,8 @@ export interface GameRecord {
   winner: string | null;
   player_r: string | null;
   player_b: string | null;
+  player_g: string | null;
+  player_y: string | null;
   handicaps: Record<string, number>;
   time_limit: number;
   final_scores: Record<string, number> | null;

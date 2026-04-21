@@ -18,7 +18,7 @@ interface MultiplayerSyncProps {
   onRematchRequest?: () => void;
   onRematchAccept?: (newGameId: string) => void;
   onRematchDecline?: () => void;
-  onOpponentLeft?: () => void;
+  onPlayerLeft?: (player: PlayerColor) => void;
 }
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -34,10 +34,10 @@ export function useMultiplayerSync({
   onRematchRequest,
   onRematchAccept,
   onRematchDecline,
-  onOpponentLeft,
+  onPlayerLeft,
 }: MultiplayerSyncProps) {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
-  const [opponentOnline, setOpponentOnline] = useState(false);
+  const [playersOnline, setPlayersOnline] = useState<Set<PlayerColor>>(new Set());
   const channelRef = useRef<RealtimeChannel | null>(null);
   const gameStartTime = useRef(Date.now());
 
@@ -59,11 +59,11 @@ export function useMultiplayerSync({
   const onRematchRequestRef = useRef(onRematchRequest);
   const onRematchAcceptRef = useRef(onRematchAccept);
   const onRematchDeclineRef = useRef(onRematchDecline);
-  const onOpponentLeftRef = useRef(onOpponentLeft);
+  const onPlayerLeftRef = useRef(onPlayerLeft);
   onRematchRequestRef.current = onRematchRequest;
   onRematchAcceptRef.current = onRematchAccept;
   onRematchDeclineRef.current = onRematchDecline;
-  onOpponentLeftRef.current = onOpponentLeft;
+  onPlayerLeftRef.current = onPlayerLeft;
 
   // Process a message that's confirmed in-order
   const processMessage = useCallback((msg: GameMessage) => {
@@ -116,7 +116,7 @@ export function useMultiplayerSync({
       return;
     }
     if (msg.type === 'left') {
-      if (msg.player !== localPlayer) onOpponentLeftRef.current?.();
+      if (msg.player !== localPlayer) onPlayerLeftRef.current?.(msg.player as PlayerColor);
       return;
     }
 
@@ -171,14 +171,17 @@ export function useMultiplayerSync({
       })
       .on('presence', { event: 'sync' }, () => {
         const presenceState = channel.presenceState();
-        const players = Object.keys(presenceState);
-        const opponentNowOnline = players.length > 1;
-        setOpponentOnline(prev => {
-          // If opponent was online and is now gone, trigger the left callback
-          if (prev && !opponentNowOnline) {
-            onOpponentLeftRef.current?.();
+        const onlineNow = new Set(Object.keys(presenceState) as PlayerColor[]);
+        // Remove self from the set for "others online" tracking
+        onlineNow.delete(localPlayer);
+        setPlayersOnline(prev => {
+          // Check if any previously-online player has gone offline
+          for (const p of prev) {
+            if (!onlineNow.has(p)) {
+              onPlayerLeftRef.current?.(p);
+            }
           }
-          return opponentNowOnline;
+          return onlineNow;
         });
       })
       .subscribe(async (status: string) => {
@@ -271,7 +274,7 @@ export function useMultiplayerSync({
 
   return {
     connectionStatus,
-    opponentOnline,
+    playersOnline,
     broadcastAction,
     broadcastPlacement,
     broadcastResign,

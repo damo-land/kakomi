@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
-import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Award, Heart } from 'react-feather';
+import { useState, useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Award, Heart, Flag, Wifi, WifiOff } from 'react-feather';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { MobileNav } from './MobileNav';
@@ -18,7 +18,8 @@ import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
 import { MoveHistory } from './MoveHistory';
-import { Pos, WallAction, Handicaps, PlayerColor, AIDifficulty } from '@/lib/types';
+import { PLAYER_CONFIG, type Pos, type WallAction, type Handicaps, type PlayerColor, type AIDifficulty, type PlayerAction } from '@/lib/types';
+import type { ConnectionStatus } from '@/hooks/useMultiplayerSync';
 
 const mqSubscribe = (cb: () => void) => {
   const mq = window.matchMedia('(min-width: 768px)');
@@ -30,8 +31,25 @@ const mqServerSnapshot = () => false;
 
 const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-[120ms] cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-surface-raised text-ink-3 border-ink-rule hover:bg-surface-overlay hover:text-ink-1 active:scale-95';
 
-export function Game() {
-  const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace } = useGameStore();
+export interface OnlineProps {
+  connectionStatus: ConnectionStatus;
+  playersOnline: Set<PlayerColor>;
+  onResign: () => void;
+  onPlayAgain: () => void;
+  onBroadcastPlacement: (pos: Pos) => void;
+  onBroadcastAction: (action: PlayerAction) => void;
+  isMyTurn: boolean;
+  rematchBlock: ReactNode;
+  playerLeftModal: PlayerColor | null;
+  onDismissPlayerLeft: () => void;
+}
+
+interface GameProps {
+  online?: OnlineProps;
+}
+
+export function Game({ online }: GameProps) {
+  const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace, resign } = useGameStore();
   const { user, profile, signOut } = useAuth();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
@@ -47,13 +65,18 @@ export function Game() {
 
   const overlayOpen = rulesOpen || newGameOpen;
   const isFinished = state.phase === 'finished';
+  const isOnline = !!online;
+  const hasAI = Object.keys(state.aiConfig).length > 0;
+  const showUndoRedo = hasAI && !isOnline;
 
   const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
-  const timerPaused = rulesOpen || newGameOpen || isAITurn;
+  const timerPaused = isOnline
+    ? !online.isMyTurn || rulesOpen || newGameOpen
+    : rulesOpen || newGameOpen || isAITurn;
 
   useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, timeout, timerPaused);
 
-  const handleAIMove = useCallback((action: import('@/lib/types').PlayerAction | null) => {
+  const handleAIMove = useCallback((action: PlayerAction | null) => {
     if (action) aiMove(action);
   }, [aiMove]);
 
@@ -71,10 +94,13 @@ export function Game() {
   const { ratingChange } = useLocalGameRecorder(state, user?.id);
 
   const handleCellClick = useCallback((pos: Pos) => {
-    if (isAITurn) return;
+    if (isOnline && !online.isMyTurn) return;
+    if (!isOnline && isAITurn) return;
+
     switch (state.phase) {
       case 'placing':
         placeStone(pos);
+        if (isOnline) online.onBroadcastPlacement(pos);
         break;
       case 'selecting':
         selectPiece(pos);
@@ -90,14 +116,22 @@ export function Game() {
         break;
       }
     }
-  }, [state.phase, state.board, state.currentPlayer, state.selectedPiece, isAITurn, placeStone, selectPiece, moveTo, deselect]);
+  }, [state.phase, state.board, state.currentPlayer, state.selectedPiece, isAITurn, isOnline, online, placeStone, selectPiece, moveTo, deselect]);
 
   const handleWallClick = useCallback((wall: WallAction) => {
-    if (isAITurn) return;
+    if (isOnline && !online.isMyTurn) return;
+    if (!isOnline && isAITurn) return;
     if (state.phase === 'walling') {
+      if (isOnline && state.selectedPiece && state.movedTo) {
+        online.onBroadcastAction({
+          from: state.selectedPiece,
+          to: state.movedTo,
+          wall,
+        });
+      }
       buildWall(wall);
     }
-  }, [state.phase, isAITurn, buildWall]);
+  }, [state.phase, state.selectedPiece, state.movedTo, isAITurn, isOnline, online, buildWall]);
 
   const handleNewGame = useCallback(() => {
     setNewGameOpen(true);
@@ -106,6 +140,75 @@ export function Game() {
   const handleStartGame = useCallback((timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => {
     newGame(timeLimit, boardSize, players, handicaps, aiConfig);
   }, [newGame]);
+
+  const handleResign = useCallback(() => {
+    if (isOnline) {
+      online.onResign();
+    } else {
+      resign(state.currentPlayer);
+    }
+  }, [isOnline, online, resign, state.currentPlayer]);
+
+  const handlePlayAgain = isOnline ? online.onPlayAgain : handleNewGame;
+
+  // Connection indicator for online mode
+  const connectionIndicator = isOnline ? (() => {
+    const otherPlayerCount = state.players.length - 1;
+    const othersOnline = online.playersOnline.size;
+    const allOnline = othersOnline >= otherPlayerCount;
+    return (
+      <div className="flex items-center gap-1.5 ml-auto">
+        {online.connectionStatus === 'connected' ? (
+          <Wifi size={12} className="text-sem-win" />
+        ) : (
+          <WifiOff size={12} className="text-sem-error" />
+        )}
+        <span className={`w-2 h-2 rounded-full ${allOnline ? 'bg-sem-win' : othersOnline > 0 ? 'bg-amber-400' : 'bg-ink-4'}`} />
+        {state.players.length > 2 && othersOnline > 0 && (
+          <span className="text-[10px] text-ink-3">{othersOnline + 1}/{state.players.length}</span>
+        )}
+      </div>
+    );
+  })() : null;
+
+  // Action buttons: undo/redo for AI games, resign for human games
+  const actionButtons = !isFinished && (
+    showUndoRedo ? (
+      <div className="flex gap-2">
+        <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+          <RotateCcw size={18} /> Undo
+        </button>
+        <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+          <RotateCw size={18} /> Redo
+        </button>
+      </div>
+    ) : (
+      <button
+        onClick={handleResign}
+        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-3 hover:text-sem-error hover:bg-surface-raised transition-colors cursor-pointer"
+      >
+        <Flag size={18} /> Resign
+      </button>
+    )
+  );
+
+  // Mobile action buttons
+  const mobileActionButtons = !isFinished && (
+    showUndoRedo ? (
+      <div className="flex gap-2">
+        <button onClick={undo} disabled={state.history.length === 0} className={`${btnClass} flex items-center gap-1`}>
+          <RotateCcw size={14} /> Undo
+        </button>
+        <button onClick={redo} disabled={state.future.length === 0} className={`${btnClass} flex items-center gap-1`}>
+          <RotateCw size={14} /> Redo
+        </button>
+      </div>
+    ) : (
+      <button onClick={handleResign} className={`${btnClass} flex items-center gap-1 hover:!text-sem-error`}>
+        <Flag size={14} /> Resign
+      </button>
+    )
+  );
 
   return (
     <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
@@ -124,11 +227,14 @@ export function Game() {
           {/* Nav panel */}
           <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
             <h1 className="flex items-center gap-3 px-2 py-2">
-              <span className="font-serif text-accent text-4xl leading-none">囲</span>
-              <div className="flex flex-col">
-                <span className="font-serif text-ink-1 text-xl font-medium tracking-tight leading-tight">Kakomi</span>
-                <span className="text-[11px] text-ink-3 tracking-wide">Wall Go, online.</span>
-              </div>
+              <Link href="/" className="flex items-center gap-3">
+                <span className="font-serif text-accent text-4xl leading-none">囲</span>
+                <div className="flex flex-col">
+                  <span className="font-serif text-ink-1 text-xl font-medium tracking-tight leading-tight">Kakomi</span>
+                  <span className="text-[11px] text-ink-3 tracking-wide">Wall Go, online.</span>
+                </div>
+              </Link>
+              {connectionIndicator}
             </h1>
             <div className="border-t border-ink-rule mx-2 my-3" />
             <button
@@ -190,18 +296,14 @@ export function Game() {
               </div>
               <div className="w-72 shrink-0 flex flex-col gap-3">
                 {isFinished ? (
-                  <GameOverPanel state={state} onPlayAgain={handleNewGame} ratingChange={ratingChange} />
+                  <>
+                    <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} />
+                    {isOnline && online.rematchBlock}
+                  </>
                 ) : (
                   <>
                     <InfoPanel state={state} isAIThinking={isAIThinking} />
-                    <div className="flex gap-2">
-                      <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
-                        <RotateCcw size={18} /> Undo
-                      </button>
-                      <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
-                        <RotateCw size={18} /> Redo
-                      </button>
-                    </div>
+                    {actionButtons}
                     <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
                   </>
                 )}
@@ -215,22 +317,23 @@ export function Game() {
         <div className={`flex-1 flex flex-col items-center gap-3 px-4 pt-4 pb-24 overflow-y-auto relative z-10 ${
           overlayOpen ? 'blur-sm pointer-events-none' : ''
         }`}>
-          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
-          {!isFinished && (
-            <div className="flex gap-2">
-              <button onClick={undo} disabled={state.history.length === 0} className={`${btnClass} flex items-center gap-1`}>
-                <RotateCcw size={14} /> Undo
-              </button>
-              <button onClick={redo} disabled={state.future.length === 0} className={`${btnClass} flex items-center gap-1`}>
-                <RotateCw size={14} /> Redo
-              </button>
+          {/* Connection indicator for mobile online */}
+          {isOnline && (
+            <div className="w-full flex justify-end">
+              {connectionIndicator}
             </div>
           )}
+
+          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+          {mobileActionButtons}
 
           <div className="w-full max-w-md flex flex-col gap-4">
             <InfoPanel state={state} isAIThinking={isAIThinking} />
             {isFinished && (
-              <GameOverPanel state={state} onPlayAgain={handleNewGame} ratingChange={ratingChange} />
+              <>
+                <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} />
+                {isOnline && online.rematchBlock}
+              </>
             )}
           </div>
         </div>
@@ -249,6 +352,24 @@ export function Game() {
         currentPlayer={state.currentPlayer}
         phase={state.phase}
       />
+
+      {/* Player left modal (online only) */}
+      {online?.playerLeftModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-surface-raised rounded-2xl border border-ink-rule p-7 max-w-sm w-full mx-4 flex flex-col gap-4 items-center text-center animate-fade-in">
+            <h2 className="text-xl font-serif font-medium text-ink-1">Player left</h2>
+            <p className="text-[15px] leading-[23px] text-ink-2">
+              {PLAYER_CONFIG[online.playerLeftModal].displayName} has left the match.
+            </p>
+            <button
+              onClick={online.onDismissPlayerLeft}
+              className="px-5 py-2.5 rounded-lg bg-accent text-surface-void font-bold text-[15px] hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
+            >
+              Back to lobby
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

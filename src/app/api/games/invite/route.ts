@@ -18,10 +18,14 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { board_size } = body;
+  const { board_size, player_count = 2 } = body;
 
   if (![7].includes(board_size)) {
     return NextResponse.json({ error: 'Invalid board size' }, { status: 400 });
+  }
+
+  if (![2, 3, 4].includes(player_count)) {
+    return NextResponse.json({ error: 'Invalid player count' }, { status: 400 });
   }
 
   // Generate unique invite code with retry
@@ -32,7 +36,7 @@ export async function POST(request: Request) {
       .from('games')
       .insert({
         board_size,
-        player_count: 2,
+        player_count,
         status: 'waiting',
         player_r: user.id,
         invite_code,

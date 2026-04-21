@@ -33,13 +33,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Game is not completed or not rated' }, { status: 400 });
   }
 
+  // Collect all player IDs and their colors
+  const playerSlots: { color: string; userId: string }[] = [];
+  if (game.player_r) playerSlots.push({ color: 'R', userId: game.player_r });
+  if (game.player_b) playerSlots.push({ color: 'B', userId: game.player_b });
+  if (game.player_g) playerSlots.push({ color: 'G', userId: game.player_g });
+  if (game.player_y) playerSlots.push({ color: 'Y', userId: game.player_y });
+
   // Verify the requesting user is a player
-  if (game.player_r !== user.id && game.player_b !== user.id) {
+  if (!playerSlots.some(p => p.userId === user.id)) {
     return NextResponse.json({ error: 'Not a player in this game' }, { status: 403 });
   }
 
-  // Fetch or create ratings for both players
   const boardSize = game.board_size;
+  const finalScores: Record<string, number> = game.final_scores || {};
+  const handicaps: Record<string, number> = game.handicaps || {};
 
   async function getOrCreateRating(userId: string): Promise<{ id: string } & GlickoPlayer & { games_played: number; wins: number; losses: number; draws: number }> {
     const { data: existing } = await admin
@@ -83,100 +91,122 @@ export async function POST(request: Request) {
     };
   }
 
-  const ratingR = await getOrCreateRating(game.player_r);
-  const ratingB = await getOrCreateRating(game.player_b);
-
-  // Determine results
-  let scoreR: number;
-  let scoreB: number;
-
-  if (game.winner === 'draw') {
-    scoreR = 0.5;
-    scoreB = 0.5;
-  } else if (game.winner === 'R') {
-    scoreR = 1;
-    scoreB = 0;
-  } else {
-    scoreR = 0;
-    scoreB = 1;
+  // Get ratings for all players
+  const ratings: Record<string, Awaited<ReturnType<typeof getOrCreateRating>>> = {};
+  for (const p of playerSlots) {
+    ratings[p.color] = await getOrCreateRating(p.userId);
   }
 
-  // Dampen rating impact for handicapped games.
-  // Handicaps give bonus territory points, making the outcome less indicative
-  // of true skill difference. We pull scores toward 0.5 (draw) proportionally.
-  const handicaps: Record<string, number> = game.handicaps || {};
+  // Determine pairwise scores based on final territory scores
+  // Higher score = win (1), equal = draw (0.5), lower = loss (0)
   const totalHandicap = Object.values(handicaps).reduce((sum: number, v: number) => sum + Math.abs(v), 0);
-  if (totalHandicap > 0) {
-    const dampening = 1 / (1 + totalHandicap * 0.15);
-    scoreR = 0.5 + (scoreR - 0.5) * dampening;
-    scoreB = 0.5 + (scoreB - 0.5) * dampening;
+
+  // Build Glicko results for each player (pairwise against every other player)
+  const playerResults: Record<string, { glicko: GlickoPlayer; results: GlickoResult[] }> = {};
+  const winCounts: Record<string, number> = {};
+  const lossCounts: Record<string, number> = {};
+  const drawCounts: Record<string, number> = {};
+
+  for (const p of playerSlots) {
+    playerResults[p.color] = {
+      glicko: { rating: ratings[p.color].rating, rd: ratings[p.color].rd, volatility: ratings[p.color].volatility },
+      results: [],
+    };
+    winCounts[p.color] = 0;
+    lossCounts[p.color] = 0;
+    drawCounts[p.color] = 0;
   }
 
-  // Update ratings
-  const playerR: GlickoPlayer = { rating: ratingR.rating, rd: ratingR.rd, volatility: ratingR.volatility };
-  const playerB: GlickoPlayer = { rating: ratingB.rating, rd: ratingB.rd, volatility: ratingB.volatility };
+  // For each pair, determine score
+  for (let i = 0; i < playerSlots.length; i++) {
+    for (let j = i + 1; j < playerSlots.length; j++) {
+      const a = playerSlots[i];
+      const b = playerSlots[j];
+      const scoreA = finalScores[a.color] ?? 0;
+      const scoreB = finalScores[b.color] ?? 0;
 
-  const newRatingR = glicko2Update(playerR, [{ opponent: playerB, score: scoreR }]);
-  const newRatingB = glicko2Update(playerB, [{ opponent: playerR, score: scoreB }]);
+      let pairScoreA: number;
+      let pairScoreB: number;
 
-  // Determine result type for stats (use original winner, not dampened scores)
-  const isDraw = game.winner === 'draw';
-  const rWon = game.winner === 'R';
-  const bWon = game.winner === 'B';
+      if (scoreA > scoreB) {
+        pairScoreA = 1;
+        pairScoreB = 0;
+        winCounts[a.color]++;
+        lossCounts[b.color]++;
+      } else if (scoreB > scoreA) {
+        pairScoreA = 0;
+        pairScoreB = 1;
+        lossCounts[a.color]++;
+        winCounts[b.color]++;
+      } else {
+        pairScoreA = 0.5;
+        pairScoreB = 0.5;
+        drawCounts[a.color]++;
+        drawCounts[b.color]++;
+      }
 
-  // Update both ratings in the database (using admin client to bypass RLS)
-  await Promise.all([
-    admin
-      .from('ratings')
-      .update({
-        rating: newRatingR.rating,
-        rd: newRatingR.rd,
-        volatility: newRatingR.volatility,
-        games_played: ratingR.games_played + 1,
-        wins: ratingR.wins + (rWon ? 1 : 0),
-        losses: ratingR.losses + (bWon ? 1 : 0),
-        draws: ratingR.draws + (isDraw ? 1 : 0),
-        last_game_at: new Date().toISOString(),
-      })
-      .eq('user_id', game.player_r)
-      .eq('board_size', boardSize),
+      // Dampen for handicap
+      if (totalHandicap > 0) {
+        const dampening = 1 / (1 + totalHandicap * 0.15);
+        pairScoreA = 0.5 + (pairScoreA - 0.5) * dampening;
+        pairScoreB = 0.5 + (pairScoreB - 0.5) * dampening;
+      }
 
-    admin
-      .from('ratings')
-      .update({
-        rating: newRatingB.rating,
-        rd: newRatingB.rd,
-        volatility: newRatingB.volatility,
-        games_played: ratingB.games_played + 1,
-        wins: ratingB.wins + (bWon ? 1 : 0),
-        losses: ratingB.losses + (rWon ? 1 : 0),
-        draws: ratingB.draws + (isDraw ? 1 : 0),
-        last_game_at: new Date().toISOString(),
-      })
-      .eq('user_id', game.player_b)
-      .eq('board_size', boardSize),
+      playerResults[a.color].results.push({
+        opponent: playerResults[b.color].glicko,
+        score: pairScoreA,
+      });
+      playerResults[b.color].results.push({
+        opponent: playerResults[a.color].glicko,
+        score: pairScoreB,
+      });
+    }
+  }
 
-    // Record rating history for both players
-    admin.from('rating_history').insert([
-      {
-        user_id: game.player_r,
-        board_size: boardSize,
-        rating: newRatingR.rating,
-        rd: newRatingR.rd,
-        game_id: gameId,
-      },
-      {
-        user_id: game.player_b,
-        board_size: boardSize,
-        rating: newRatingB.rating,
-        rd: newRatingB.rd,
-        game_id: gameId,
-      },
-    ]),
-  ]);
+  // Compute new ratings and update DB
+  const response: Record<string, { before: number; after: number; change: number }> = {};
+  const dbUpdates: PromiseLike<unknown>[] = [];
+  const historyInserts: { user_id: string; board_size: number; rating: number; rd: number; game_id: string }[] = [];
 
-  return NextResponse.json({
-    playerR: { before: playerR.rating, after: newRatingR.rating, change: newRatingR.rating - playerR.rating },
-    playerB: { before: playerB.rating, after: newRatingB.rating, change: newRatingB.rating - playerB.rating },
-  });
+  for (const p of playerSlots) {
+    const pr = playerResults[p.color];
+    const newRating = glicko2Update(pr.glicko, pr.results);
+    const oldData = ratings[p.color];
+
+    response[`player${p.color}`] = {
+      before: pr.glicko.rating,
+      after: newRating.rating,
+      change: newRating.rating - pr.glicko.rating,
+    };
+
+    dbUpdates.push(
+      admin
+        .from('ratings')
+        .update({
+          rating: newRating.rating,
+          rd: newRating.rd,
+          volatility: newRating.volatility,
+          games_played: oldData.games_played + 1,
+          wins: oldData.wins + winCounts[p.color],
+          losses: oldData.losses + lossCounts[p.color],
+          draws: oldData.draws + drawCounts[p.color],
+          last_game_at: new Date().toISOString(),
+        })
+        .eq('user_id', p.userId)
+        .eq('board_size', boardSize),
+    );
+
+    historyInserts.push({
+      user_id: p.userId,
+      board_size: boardSize,
+      rating: newRating.rating,
+      rd: newRating.rd,
+      game_id: gameId,
+    });
+  }
+
+  dbUpdates.push(admin.from('rating_history').insert(historyInserts));
+  await Promise.all(dbUpdates);
+
+  return NextResponse.json(response);
 }
