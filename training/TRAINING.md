@@ -6,14 +6,44 @@ policy+value ResNet, trained entirely through self-play on 7×7 boards.
 
 ## Quick start
 
+### macOS / Linux
+
 ```bash
 cd training
 bash setup.sh                    # create venv, install deps
 source .venv/bin/activate
-python -m pytest tests/ -v       # verify everything works (68 tests)
+python -m pytest tests/ -v       # verify everything works (77 tests)
 python main.py --num-iters 10    # short validation run
 python main.py                   # full training (200 iterations)
 ```
+
+### Windows
+
+Requires Python 3.12 (install via `winget install -e --id Python.Python.3.12`,
+or from python.org). Python 3.14 is not supported — see note below.
+
+```powershell
+cd training
+.\setup.bat                           # create venv, install CUDA torch + deps
+.\.venv\Scripts\Activate.ps1          # activate the venv
+python -m pytest tests/ -v            # verify everything works (77 tests)
+python main.py --num-iters 10         # short validation run
+python main.py                        # full training (200 iterations)
+```
+
+If PowerShell blocks `Activate.ps1`, run once:
+`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
+
+From Git Bash instead of PowerShell, activate with
+`source .venv/Scripts/activate` (note: `Scripts`, not `bin`).
+
+**Why torch is pinned to 2.5.1+cu124 on Windows:** torch ≥ 2.9.0 has an
+unresolved DLL-init regression on Windows ([pytorch/pytorch#166628][1])
+that fails `import torch` with `WinError 1114` on `c10.dll`. The pin in
+`setup.bat` sidesteps it. Torch 2.5.1 has no Python 3.14 wheels, which
+is why 3.12 is required until upstream fixes the regression.
+
+[1]: https://github.com/pytorch/pytorch/issues/166628
 
 ## How it works
 
@@ -33,18 +63,29 @@ reflections), multiplying training data.
 ## Architecture
 
 ```
-Input: 9 feature planes × 7×7
+Input: 10 feature planes × 7×7
   → Conv 3×3, 128 channels, BN, ReLU
   → 6 × ResBlock (128ch, 3×3, BN, ReLU, skip connection)
-  → Policy head: Conv 1×1→32, FC→784, LogSoftmax
+  → Policy head: Conv 1×1→32, FC→833, LogSoftmax
   → Value head:  Conv 1×1→1, FC→64, FC→1, Tanh
 ```
 
-**Action space (784):** 4 stones × 49 destinations × 4 wall sides.
-Each action = pick a stone, move it 0–2 steps, place a wall.
+**Action space (833):** the network learns both phases of the game.
 
-**9 input planes:** own stones, opponent stones, own/opp wallTop,
-own/opp wallLeft, board edges, own/opp territory.
+- `0..48`: placement actions (placement phase only). Action `y*7+x`
+  places a stone at cell `(y, x)`.
+- `49..832`: move+wall actions (movement phase only). Layout is
+  `4 stones × 49 destinations × 4 wall sides = 784` entries, offset by 49.
+
+**Placement phase:** matches the core app exactly. Each player has 4 stones.
+Two per player are pre-placed at fixed positions (R: (1,1)/(5,5), B: (5,1)/
+(1,5) on 7×7). The remaining two per player are chosen via a snake-draft:
+order `[R, B, B, R]`. After placement, the player who did **not** place last
+(B on 7×7) moves first in the movement phase.
+
+**10 input planes:** own stones, opponent stones, own/opp wallTop,
+own/opp wallLeft, board edges, own/opp territory, and a phase
+indicator plane (all-ones during placement, all-zeros during movement).
 
 **Device auto-detection:** CUDA → MPS (Apple Silicon, ~2–3× over CPU) → CPU.
 
@@ -105,7 +146,8 @@ training/
   main.py                  # training entry point
   pit.py                   # evaluate model vs baselines
   export_onnx.py           # PyTorch → ONNX conversion
-  setup.sh                 # venv setup script
+  setup.sh                 # venv setup script (macOS / Linux)
+  setup.bat                # venv setup script (Windows, pins torch 2.5.1+cu124)
   requirements.txt
   wallgo/
     WallGoLogic.py         # game rules (Python port of src/utils/*.ts)
@@ -141,10 +183,11 @@ npm install onnxruntime-web
 ### 2. Create `src/lib/ai/neural.ts`
 
 - Load the ONNX model via `ort.InferenceSession.create('/wallgo_7x7.onnx')`
-- Encode the board state into the 9-plane tensor (same as `board_to_tensor`
+- Encode the board state into the 10-plane tensor (same as `board_to_tensor`
   in `WallGoGame.py`)
-- Run inference → get policy vector (784) and value scalar
+- Run inference → get policy vector (833) and value scalar
 - Decode the policy into legal actions using the same action encoding
+  (first 49 entries are placement actions, remainder are move+wall)
 
 ### 3. Create `src/lib/ai/mcts.ts`
 

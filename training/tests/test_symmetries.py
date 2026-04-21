@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import pytest
 from wallgo.WallGoGame import (
-    WallGoGame, board_to_tensor, encode_action, decode_action,
-    SYMMETRY_PERMS, SYMMETRY_FNS, ACTION_SIZE, N
+    WallGoGame, board_to_tensor, encode_move, decode_move, encode_place, decode_place,
+    SYMMETRY_PERMS, SYMMETRY_FNS, ACTION_SIZE, PLACE_ACTION_COUNT, NUM_PLANES, N
 )
 from wallgo.WallGoLogic import Board, create_initial_board
 
@@ -98,7 +98,7 @@ class TestGameEndSymmetryInvariance:
         board = game.getInitBoard()
         ended = game.getGameEnded(board, 1)
 
-        pi = np.ones(784) / 784
+        pi = np.ones(ACTION_SIZE) / ACTION_SIZE
         syms = game.getSymmetries(board, pi)
 
         for i, (tensor, _) in enumerate(syms):
@@ -120,7 +120,7 @@ class TestBoardTransformConsistency:
         orig_p1_count = np.sum(tensor[0])
         orig_p2_count = np.sum(tensor[1])
 
-        pi = np.ones(784) / 784
+        pi = np.ones(ACTION_SIZE) / ACTION_SIZE
         syms = game.getSymmetries(board, pi)
 
         for i, (t, _) in enumerate(syms):
@@ -143,7 +143,7 @@ class TestBoardTransformConsistency:
         orig_walls = sum(np.sum(tensor[p]) for p in range(2, 6))
 
         game = WallGoGame(n=7)
-        pi = np.ones(784) / 784
+        pi = np.ones(ACTION_SIZE) / ACTION_SIZE
         syms = game.getSymmetries(board, pi)
 
         for i, (t, _) in enumerate(syms):
@@ -158,12 +158,53 @@ class TestBoardTransformConsistency:
         tensor = board_to_tensor(board, 1)
         orig_edges = tensor[6].copy()
 
-        pi = np.ones(784) / 784
+        pi = np.ones(ACTION_SIZE) / ACTION_SIZE
         syms = game.getSymmetries(board, pi)
 
         for i, (t, _) in enumerate(syms):
             assert np.array_equal(t[6], orig_edges), \
                 f"Symmetry {i}: edge plane changed"
+
+    def test_placement_plane_preserved(self):
+        """Plane 9 (placement indicator) should be invariant under symmetries."""
+        game = WallGoGame(n=7)
+        board = game.getInitBoard()
+        tensor = board_to_tensor(board, 1)
+        orig = tensor[9].copy()
+
+        pi = np.ones(ACTION_SIZE) / ACTION_SIZE
+        syms = game.getSymmetries(board, pi)
+        for i, (t, _) in enumerate(syms):
+            assert np.array_equal(t[9], orig), \
+                f"Symmetry {i}: placement plane changed"
+
+
+class TestPlacementActionSymmetries:
+    """Placement actions should map to other placement actions bijectively."""
+
+    def test_place_actions_stay_in_place_half(self):
+        for sym_idx, perm in enumerate(SYMMETRY_PERMS):
+            for a in range(PLACE_ACTION_COUNT):
+                mapped = int(perm[a])
+                assert 0 <= mapped < PLACE_ACTION_COUNT, \
+                    f"Symmetry {sym_idx}: place action {a} → {mapped} (out of place range)"
+
+    def test_move_actions_stay_in_move_half(self):
+        for sym_idx, perm in enumerate(SYMMETRY_PERMS):
+            for a in range(PLACE_ACTION_COUNT, ACTION_SIZE):
+                mapped = int(perm[a])
+                assert PLACE_ACTION_COUNT <= mapped < ACTION_SIZE, \
+                    f"Symmetry {sym_idx}: move action {a} → {mapped} (out of move range)"
+
+    def test_place_transform_matches_coord_fn(self):
+        """perm[encode_place(y,x)] should equal encode_place(coord_fn(y,x))."""
+        for sym_idx, (name, coord_fn) in enumerate(SYMMETRY_FNS):
+            perm = SYMMETRY_PERMS[sym_idx]
+            for y in range(N):
+                for x in range(N):
+                    ny, nx = coord_fn(y, x)
+                    assert perm[encode_place(y, x)] == encode_place(ny, nx), \
+                        f"Symmetry {name}: place({y},{x}) transform mismatch"
 
 
 if __name__ == '__main__':

@@ -43,6 +43,7 @@ next-env.d.ts
 # training
 training/checkpoints/
 training/*.onnx
+training/*.pth.tar*
 training/.venv/
 __pycache__/
 *.pyc

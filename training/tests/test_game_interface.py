@@ -8,33 +8,58 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np
 import pytest
-from wallgo.WallGoGame import WallGoGame, encode_action, decode_action, board_to_tensor, ACTION_SIZE
+from wallgo.WallGoGame import (
+    WallGoGame,
+    encode_move,
+    decode_move,
+    encode_place,
+    decode_place,
+    decode_action,
+    is_place_action,
+    board_to_tensor,
+    ACTION_SIZE,
+    PLACE_ACTION_COUNT,
+    MOVE_ACTION_COUNT,
+    NUM_PLANES,
+    NUM_STONES,
+)
 
 
 class TestActionEncoding:
-    def test_encode_decode_roundtrip(self):
-        for stone_idx in range(4):
-            for dy in range(7):
-                for dx in range(7):
-                    for ws in range(4):
-                        action = encode_action(stone_idx, dy, dx, ws)
-                        s, y, x, w = decode_action(action)
-                        assert s == stone_idx
-                        assert y == dy
-                        assert x == dx
-                        assert w == ws
-
     def test_action_size(self):
-        assert ACTION_SIZE == 784
+        assert PLACE_ACTION_COUNT == 49
+        assert MOVE_ACTION_COUNT == 784
+        assert ACTION_SIZE == 833
 
-    def test_action_range(self):
-        """All encoded actions should be in [0, 784)."""
-        for stone_idx in range(4):
+    def test_place_encode_decode_roundtrip(self):
+        for y in range(7):
+            for x in range(7):
+                a = encode_place(y, x)
+                assert 0 <= a < PLACE_ACTION_COUNT
+                ny, nx = decode_place(a)
+                assert (ny, nx) == (y, x)
+
+    def test_move_encode_decode_roundtrip(self):
+        for stone_idx in range(NUM_STONES):
             for dy in range(7):
                 for dx in range(7):
                     for ws in range(4):
-                        action = encode_action(stone_idx, dy, dx, ws)
-                        assert 0 <= action < 784
+                        a = encode_move(stone_idx, dy, dx, ws)
+                        assert PLACE_ACTION_COUNT <= a < ACTION_SIZE
+                        s, y, x, w = decode_move(a)
+                        assert (s, y, x, w) == (stone_idx, dy, dx, ws)
+
+    def test_is_place_action_boundaries(self):
+        assert is_place_action(0)
+        assert is_place_action(PLACE_ACTION_COUNT - 1)
+        assert not is_place_action(PLACE_ACTION_COUNT)
+        assert not is_place_action(ACTION_SIZE - 1)
+
+    def test_decode_action_dispatches_on_type(self):
+        assert decode_action(0)[0] == 'place'
+        assert decode_action(PLACE_ACTION_COUNT - 1)[0] == 'place'
+        assert decode_action(PLACE_ACTION_COUNT)[0] == 'move'
+        assert decode_action(ACTION_SIZE - 1)[0] == 'move'
 
 
 class TestGameInterface:
@@ -44,50 +69,93 @@ class TestGameInterface:
     def test_init_board(self):
         board = self.game.getInitBoard()
         assert board.size == 7
-        assert np.count_nonzero(board.stones) == 4  # 2 per player
+        # Only the 2 fixed stones per player are pre-placed; placement phase
+        # must be played out before the movement phase begins.
+        assert np.count_nonzero(board.stones) == 4
+        assert np.count_nonzero(board.stones == 1) == 2
+        assert np.count_nonzero(board.stones == -1) == 2
 
     def test_board_size(self):
         assert self.game.getBoardSize() == (7, 7)
 
     def test_action_size(self):
-        assert self.game.getActionSize() == 784
-
-    def test_valid_moves_not_empty(self):
-        board = self.game.getInitBoard()
-        valids = self.game.getValidMoves(board, 1)
-        assert np.sum(valids) > 0
+        assert self.game.getActionSize() == ACTION_SIZE
 
     def test_valid_moves_shape(self):
         board = self.game.getInitBoard()
         valids = self.game.getValidMoves(board, 1)
-        assert valids.shape == (784,)
+        assert valids.shape == (ACTION_SIZE,)
 
-    def test_next_state_changes_player(self):
+    def test_valid_moves_placement_phase(self):
+        """At the initial board, only placement actions should be valid."""
         board = self.game.getInitBoard()
         valids = self.game.getValidMoves(board, 1)
-        action = np.where(valids > 0)[0][0]
+        # No move-half actions are valid in placement phase
+        assert np.sum(valids[PLACE_ACTION_COUNT:]) == 0
+        # 49 cells minus 4 fixed stones = 45 legal placements
+        assert int(np.sum(valids[:PLACE_ACTION_COUNT])) == 45
+
+    def test_next_state_first_placement(self):
+        """Free placement idx 0 swaps to opponent after R places."""
+        board = self.game.getInitBoard()
+        valids = self.game.getValidMoves(board, 1)
+        action = int(np.where(valids > 0)[0][0])
         next_board, next_player = self.game.getNextState(board, 1, action)
-        assert next_player == -1
+        assert next_player == -1  # R just placed; B is up next
+        assert np.count_nonzero(next_board.stones) == 5
 
-    def test_next_state_places_wall(self):
-        board = self.game.getInitBoard()
-        valids = self.game.getValidMoves(board, 1)
-        action = np.where(valids > 0)[0][0]
-        next_board, _ = self.game.getNextState(board, 1, action)
-        # At least one wall should have been placed
-        total_walls = np.count_nonzero(next_board.walls_top) + np.count_nonzero(next_board.walls_left)
-        assert total_walls >= 1
+    def test_placement_snake_draft_sequence(self):
+        """Placement order for 2p is [+1, -1, -1, +1] then movement starts at -1."""
+        game = self.game
+        board = game.getInitBoard()
+        curPlayer = 1
+        expected_next = [-1, -1, +1, -1]  # next_player after free placements 0..3
+        for idx, exp in enumerate(expected_next):
+            valids = game.getValidMoves(board, curPlayer)
+            # Still placement until all 8 stones are down
+            if idx < 3:
+                assert np.sum(valids[:PLACE_ACTION_COUNT]) > 0
+                assert np.sum(valids[PLACE_ACTION_COUNT:]) == 0
+            action = int(np.where(valids > 0)[0][0])
+            board, curPlayer = game.getNextState(board, curPlayer, action)
+            assert curPlayer == exp, f"free idx {idx}: expected {exp}, got {curPlayer}"
+
+        # After 4 free placements, movement phase begins with curPlayer = -1 (B)
+        assert np.count_nonzero(board.stones) == 8
+        valids = game.getValidMoves(board, curPlayer)
+        assert np.sum(valids[:PLACE_ACTION_COUNT]) == 0
+        assert np.sum(valids[PLACE_ACTION_COUNT:]) > 0
+
+    def test_next_state_places_wall_in_movement_phase(self):
+        """Skip placement phase, then verify a move action places a wall."""
+        game = self.game
+        board = game.getInitBoard()
+        curPlayer = 1
+        # Play 4 placements deterministically
+        for _ in range(4):
+            valids = game.getValidMoves(board, curPlayer)
+            action = int(np.where(valids > 0)[0][0])
+            board, curPlayer = game.getNextState(board, curPlayer, action)
+
+        walls_before = np.count_nonzero(board.walls_top) + np.count_nonzero(board.walls_left)
+
+        valids = game.getValidMoves(board, curPlayer)
+        # Must be in movement phase now
+        assert np.sum(valids[PLACE_ACTION_COUNT:]) > 0
+        # Pick a move action
+        move_action = int(np.where(valids[PLACE_ACTION_COUNT:] > 0)[0][0]) + PLACE_ACTION_COUNT
+        next_board, _ = game.getNextState(board, curPlayer, move_action)
+        walls_after = np.count_nonzero(next_board.walls_top) + np.count_nonzero(next_board.walls_left)
+        assert walls_after == walls_before + 1
 
     def test_canonical_form_player1(self):
         board = self.game.getInitBoard()
         canonical = self.game.getCanonicalForm(board, 1)
-        # For player 1, canonical is identical
         assert np.array_equal(canonical.stones, board.stones)
 
     def test_canonical_form_player2(self):
         board = self.game.getInitBoard()
         canonical = self.game.getCanonicalForm(board, -1)
-        # For player -1, stones are negated
         assert np.array_equal(canonical.stones, -board.stones)
 
     def test_game_not_ended_initially(self):
@@ -116,7 +184,8 @@ class TestBoardTensor:
     def test_tensor_shape(self):
         board = self.game.getInitBoard()
         tensor = board_to_tensor(board, 1)
-        assert tensor.shape == (9, 7, 7)
+        assert tensor.shape == (NUM_PLANES, 7, 7)
+        assert tensor.shape == (10, 7, 7)
 
     def test_tensor_dtype(self):
         board = self.game.getInitBoard()
@@ -126,28 +195,41 @@ class TestBoardTensor:
     def test_tensor_stone_planes(self):
         board = self.game.getInitBoard()
         tensor = board_to_tensor(board, 1)
-        # Plane 0: P1 stones
-        assert tensor[0][1][1] == 1.0  # P1 stone at (1,1)
-        assert tensor[0][5][5] == 1.0  # P1 stone at (5,5)
-        # Plane 1: P2 stones
-        assert tensor[1][5][1] == 1.0  # P2 stone
-        assert tensor[1][1][5] == 1.0  # P2 stone
+        assert tensor[0][1][1] == 1.0
+        assert tensor[0][5][5] == 1.0
+        assert tensor[1][5][1] == 1.0
+        assert tensor[1][1][5] == 1.0
 
     def test_tensor_edge_plane(self):
         board = self.game.getInitBoard()
         tensor = board_to_tensor(board, 1)
-        # Plane 6: edges
         assert tensor[6][0][0] == 1.0
         assert tensor[6][0][3] == 1.0
         assert tensor[6][3][0] == 1.0
-        assert tensor[6][3][3] == 0.0  # interior cell
+        assert tensor[6][3][3] == 0.0
         assert tensor[6][6][6] == 1.0
+
+    def test_tensor_placement_plane_on(self):
+        board = self.game.getInitBoard()
+        tensor = board_to_tensor(board, 1)
+        # Plane 9: placement-phase indicator
+        assert np.all(tensor[9] == 1.0)
+
+    def test_tensor_placement_plane_off_after_placements(self):
+        game = self.game
+        board = game.getInitBoard()
+        curPlayer = 1
+        for _ in range(4):
+            valids = game.getValidMoves(board, curPlayer)
+            action = int(np.where(valids > 0)[0][0])
+            board, curPlayer = game.getNextState(board, curPlayer, action)
+        tensor = board_to_tensor(board, curPlayer)
+        assert np.all(tensor[9] == 0.0)
 
     def test_tensor_canonical_swap(self):
         board = self.game.getInitBoard()
         t1 = board_to_tensor(board, 1)
         t2 = board_to_tensor(board, -1)
-        # Stone planes should be swapped
         assert np.array_equal(t1[0], t2[1])
         assert np.array_equal(t1[1], t2[0])
 
@@ -158,28 +240,27 @@ class TestSymmetries:
 
     def test_symmetry_count(self):
         board = self.game.getInitBoard()
-        pi = np.random.dirichlet(np.ones(784))
+        pi = np.random.dirichlet(np.ones(ACTION_SIZE))
         syms = self.game.getSymmetries(board, pi)
         assert len(syms) == 8
 
     def test_identity_symmetry(self):
         board = self.game.getInitBoard()
-        pi = np.random.dirichlet(np.ones(784))
+        pi = np.random.dirichlet(np.ones(ACTION_SIZE))
         syms = self.game.getSymmetries(board, pi)
-        # First symmetry should be identity
         tensor, new_pi = syms[0]
         orig_tensor = board_to_tensor(board, 1)
         assert np.allclose(tensor, orig_tensor)
         assert np.allclose(new_pi, pi)
 
-    def test_policy_sums_preserved(self):
-        """Each symmetry should preserve the sum of the policy vector."""
+    def test_policy_sums_preserved_placement(self):
+        """Uniform policy over valid placement actions sums to 1 under each symmetry."""
         board = self.game.getInitBoard()
         valids = self.game.getValidMoves(board, 1)
-        pi = valids / np.sum(valids)  # uniform over valid moves
+        pi = valids / np.sum(valids)
         syms = self.game.getSymmetries(board, pi)
         for tensor, new_pi in syms:
-            assert abs(sum(new_pi) - 1.0) < 1e-5, f"Policy sum: {sum(new_pi)}"
+            assert abs(sum(new_pi) - 1.0) < 1e-5
 
 
 if __name__ == '__main__':

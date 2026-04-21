@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Read(//c/Users/xyz/.claude/projects/C--Users-xyz-desktop-code-wall-go/**)",
+      "Read(//c/Users/xyz/.claude/projects//**)",
+      "WebFetch(domain:www.runpod.io)"
+    ]
+  }
+}
