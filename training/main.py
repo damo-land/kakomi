@@ -31,6 +31,8 @@ def main():
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
     parser.add_argument('--load-file', type=str, default='best.pth.tar', help='Model file to load')
+    parser.add_argument('--num-workers', type=int, default=0,
+                        help='Parallel self-play workers (0=auto, 1=sequential)')
     cli_args = parser.parse_args()
 
     args = SimpleNamespace(
@@ -53,7 +55,8 @@ def main():
         num_res_blocks=6,
 
         # Coach params
-        numItersForTrainExamplesHistory=20,
+        numItersForTrainExamplesHistory=10,
+        num_workers=cli_args.num_workers,
     )
 
     log.info('Initializing Wall Go AlphaZero training')

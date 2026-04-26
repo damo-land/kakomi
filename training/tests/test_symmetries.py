@@ -179,6 +179,101 @@ class TestBoardTransformConsistency:
                 f"Symmetry {i}: placement plane changed"
 
 
+class TestWallPositionCorrectness:
+    """Verify walls land at the correct positions after symmetry transforms.
+
+    Walls sit on cell EDGES, not centers. _transform_tensor must account
+    for the half-cell offset — an off-by-one here silently corrupts
+    training data while preserving wall counts.
+    """
+
+    def _make_board_with_wall(self, wall_type, y, x, player=1):
+        board = Board(N)
+        # Place stones so board_to_tensor has something
+        board.stones[1][1] = 1
+        board.stones[5][5] = 1
+        board.stones[5][1] = -1
+        board.stones[1][5] = -1
+        if wall_type == 'top':
+            board.walls_top[y][x] = player
+        else:
+            board.walls_left[y][x] = player
+        return board
+
+    def test_rot90_wallTop(self):
+        """wallTop[3][4] → wallLeft[4][4] under rot90 (not wallLeft[4][3])."""
+        game = WallGoGame(n=N)
+        board = self._make_board_with_wall('top', 3, 4)
+        pi = np.zeros(ACTION_SIZE)
+        syms = game.getSymmetries(board, pi)
+        # sym index 1 = rot90
+        t = syms[1][0]
+        # wallLeft is plane 4 (my wallLeft)
+        assert t[4][4][4] == 1.0, f"Expected wallLeft[4][4]=1, got:\n{t[4]}"
+        # The old buggy position should be zero
+        assert t[4][4][3] == 0.0, "Off-by-one: wall at wrong position wallLeft[4][3]"
+
+    def test_rot180_wallTop(self):
+        """wallTop[3][4] → wallTop[4][2] under rot180 (not wallTop[3][2])."""
+        game = WallGoGame(n=N)
+        board = self._make_board_with_wall('top', 3, 4)
+        pi = np.zeros(ACTION_SIZE)
+        syms = game.getSymmetries(board, pi)
+        # sym index 2 = rot180
+        t = syms[2][0]
+        assert t[2][4][2] == 1.0, f"Expected wallTop[4][2]=1, got:\n{t[2]}"
+        assert t[2][3][2] == 0.0, "Off-by-one: wall at wrong position wallTop[3][2]"
+
+    def test_flip_v_wallTop(self):
+        """wallTop[3][4] → wallTop[4][4] under flip_v (not wallTop[3][4])."""
+        game = WallGoGame(n=N)
+        board = self._make_board_with_wall('top', 3, 4)
+        pi = np.zeros(ACTION_SIZE)
+        syms = game.getSymmetries(board, pi)
+        # sym index 5 = flip_v
+        t = syms[5][0]
+        assert t[2][4][4] == 1.0, f"Expected wallTop[4][4]=1, got:\n{t[2]}"
+
+    def test_flip_h_wallLeft(self):
+        """wallLeft[2][5] → wallLeft[2][2] under flip_h.
+
+        wallLeft[2][5] separates cells (2,4) and (2,5).
+        flip_h: (2,4)→(2,2), (2,5)→(2,1). Wall between (2,2) and (2,1)
+        = wallLeft[2][max(2,1)] = wallLeft[2][2].
+        """
+        game = WallGoGame(n=N)
+        board = self._make_board_with_wall('left', 2, 5)
+        pi = np.zeros(ACTION_SIZE)
+        syms = game.getSymmetries(board, pi)
+        # sym index 4 = flip_h
+        t = syms[4][0]
+        assert t[4][2][2] == 1.0, f"Expected wallLeft[2][2]=1, got:\n{t[4]}"
+
+    def test_all_symmetries_wall_round_trip(self):
+        """For each symmetry, transform a wall and verify it separates
+        the correct pair of transformed cells."""
+        game = WallGoGame(n=N)
+
+        # wallTop[3][4]: between cells (2,4) and (3,4)
+        board = self._make_board_with_wall('top', 3, 4)
+        pi = np.zeros(ACTION_SIZE)
+        syms = game.getSymmetries(board, pi)
+
+        for sym_idx, (name, coord_fn) in enumerate(SYMMETRY_FNS):
+            t = syms[sym_idx][0]
+            a = coord_fn(2, 4)  # cell above the wall
+            b = coord_fn(3, 4)  # cell below the wall
+
+            if a[1] == b[1]:  # horizontal wall → wallTop plane (2)
+                wy, wx = max(a[0], b[0]), a[1]
+                assert t[2][wy][wx] == 1.0, \
+                    f"{name}: expected wallTop[{wy}][{wx}]=1"
+            else:  # vertical wall → wallLeft plane (4)
+                wy, wx = a[0], max(a[1], b[1])
+                assert t[4][wy][wx] == 1.0, \
+                    f"{name}: expected wallLeft[{wy}][{wx}]=1"
+
+
 class TestPlacementActionSymmetries:
     """Placement actions should map to other placement actions bijectively."""
 

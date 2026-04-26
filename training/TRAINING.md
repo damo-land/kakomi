@@ -14,7 +14,8 @@ bash setup.sh                    # create venv, install deps
 source .venv/bin/activate
 python -m pytest tests/ -v       # verify everything works (77 tests)
 python main.py --num-iters 10    # short validation run
-python main.py                   # full training (200 iterations)
+python main.py                   # full training (200 iterations, auto-parallel)
+python main.py --num-workers 1   # force sequential self-play
 ```
 
 ### Windows
@@ -28,7 +29,8 @@ cd training
 .\.venv\Scripts\Activate.ps1          # activate the venv
 python -m pytest tests/ -v            # verify everything works (77 tests)
 python main.py --num-iters 10         # short validation run
-python main.py                        # full training (200 iterations)
+python main.py                        # full training (200 iterations, auto-parallel)
+python main.py --num-workers 1        # force sequential self-play
 ```
 
 If PowerShell blocks `Activate.ps1`, run once:
@@ -93,9 +95,14 @@ indicator plane (all-ones during placement, all-zeros during movement).
 
 | Device | Per iteration | 200 iterations |
 |--------|--------------|----------------|
-| NVIDIA GPU (CUDA) | ~10–20 min | 2–3 days |
+| NVIDIA GPU + parallel self-play | ~5–10 min | 1–1.5 days |
+| NVIDIA GPU (CUDA, sequential) | ~10–20 min | 2–3 days |
 | M1/M2 MacBook (MPS) | ~20–40 min | 3–6 days |
 | CPU only | ~60–90 min | 8–12 days |
+
+Self-play runs in parallel by default (`--num-workers 0` auto-detects CPU count,
+capped at 16). Workers use CPU-only inference to avoid GPU contention — the model
+is small enough that CPU inference is <3ms. Use `--num-workers 1` to disable.
 
 Start with 50 iterations to validate the model is learning, then scale up.
 

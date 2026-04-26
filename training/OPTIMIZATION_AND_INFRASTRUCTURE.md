@@ -136,7 +136,26 @@ On a 6 res-block × 128 channel network with a 7×7 board, an H100 sits at **<5%
 
 Use **RunPod Community Cloud RTX 4090 on-demand** for the next full training run (~$20 budget, ~60 hours).
 
-Optimizations (Part 1) are deferred — not worth the engineering time given how cheap cloud is. Revisit if doing many training runs or if cloud prices rise significantly.
+**Optimizations (Part 1) are now applied** (2026-04-22). The first cloud run on a
+57 GiB RunPod pod hit OOM at 100% RAM with 0% CPU/GPU — the deferred fixes were
+in fact required even on cloud hardware. Changes made:
+
+- Fix 1: `pi` stored as `np.float32` arrays, not Python lists (MCTS.py, WallGoGame.py)
+- Fix 2: `numItersForTrainExamplesHistory` reduced from 20 → 10 (main.py)
+- Fix 3: `.examples` pickle saved every 5 iterations, not every iteration (Coach.py)
+- Fix 4: Max game length of 200 moves added (Coach.py) — standard AlphaZero practice
+- Fix 5: MCTS keys use raw `bytes` instead of hex strings (WallGoGame.py)
+- Fix 6: `malloc_trim(0)` called after each episode on Linux (Coach.py)
+
+Projected steady-state memory: ~3.6 GB (down from ~46 GB).
+
+**Parallel self-play** also added (2026-04-22). Self-play episodes now run across
+multiple CPU-only worker processes via `multiprocessing.Pool` (spawn context).
+Workers hide `CUDA_VISIBLE_DEVICES` and use `torch.set_num_threads(1)` to avoid
+GPU contention and CPU oversubscription. `--num-workers 0` auto-detects CPU count
+(capped at 16). On a RunPod pod with 10+ vCPUs, this gives ~2–3× wall-clock
+speedup per iteration (self-play is ~65% of iteration time; arena is not yet
+parallelized).
 
 ## Operating the pod (Windows or Mac — either works)
 

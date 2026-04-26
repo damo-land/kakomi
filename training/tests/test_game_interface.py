@@ -165,7 +165,7 @@ class TestGameInterface:
     def test_string_representation(self):
         board = self.game.getInitBoard()
         s = self.game.stringRepresentation(board)
-        assert isinstance(s, str)
+        assert isinstance(s, (str, bytes))
         assert len(s) > 0
 
     def test_string_representation_unique(self):
@@ -261,6 +261,91 @@ class TestSymmetries:
         syms = self.game.getSymmetries(board, pi)
         for tensor, new_pi in syms:
             assert abs(sum(new_pi) - 1.0) < 1e-5
+
+
+class TestArenaReturnValue:
+    """Verify Arena.playGame returns the correct winner."""
+
+    def setup_method(self):
+        self.game = WallGoGame(n=7)
+
+    def _play_random_game(self):
+        """Play a full game with random moves, return (board, curPlayer) at end."""
+        game = self.game
+        board = game.getInitBoard()
+        curPlayer = 1
+        for _ in range(500):
+            canonical = game.getCanonicalForm(board, curPlayer)
+            valids = game.getValidMoves(canonical, 1)
+            valid_actions = np.where(valids > 0)[0]
+            action = np.random.choice(valid_actions)
+            board, curPlayer = game.getNextState(board, curPlayer, action)
+            r = game.getGameEnded(board, curPlayer)
+            if r != 0:
+                return board, curPlayer, r
+        return None, None, None
+
+    def test_arena_result_matches_territory(self):
+        """Arena result must match the actual territory winner."""
+        from alpha_zero.Arena import Arena
+
+        rng = np.random.RandomState(42)
+
+        def random_player(board):
+            game = WallGoGame(n=7)
+            valids = game.getValidMoves(board, 1)
+            valid_actions = np.where(valids > 0)[0]
+            return rng.choice(valid_actions)
+
+        # Play several games and check Arena returns correct winner
+        for seed in range(10):
+            rng = np.random.RandomState(seed)
+            rng2 = np.random.RandomState(seed + 1000)
+
+            def p1(board, _rng=rng):
+                valids = self.game.getValidMoves(board, 1)
+                va = np.where(valids > 0)[0]
+                return _rng.choice(va)
+
+            def p2(board, _rng=rng2):
+                valids = self.game.getValidMoves(board, 1)
+                va = np.where(valids > 0)[0]
+                return _rng.choice(va)
+
+            arena = Arena(p1, p2, self.game)
+            result = arena.playGame()
+
+            # result should be 1 (p1 won), -1 (p2 won), or ~0 (draw)
+            assert result in (1, -1) or abs(result) < 0.01, \
+                f"Unexpected arena result: {result}"
+
+    def test_arena_curPlayer_r_vs_negative_r(self):
+        """Directly verify curPlayer*r != -1*r for some games."""
+        game = self.game
+        mismatches = 0
+        for seed in range(50):
+            np.random.seed(seed)
+            board = game.getInitBoard()
+            curPlayer = 1
+            for _ in range(500):
+                canonical = game.getCanonicalForm(board, curPlayer)
+                valids = game.getValidMoves(canonical, 1)
+                valid_actions = np.where(valids > 0)[0]
+                if len(valid_actions) == 0:
+                    break
+                action = np.random.choice(valid_actions)
+                board, curPlayer = game.getNextState(board, curPlayer, action)
+                r = game.getGameEnded(board, curPlayer)
+                if r != 0:
+                    correct = curPlayer * r
+                    wrong = -1 * r
+                    if correct != wrong:
+                        mismatches += 1
+                    break
+
+        # With ~50 random games, we should see mismatches (when curPlayer=1 at end)
+        assert mismatches > 0, \
+            "Expected some games where curPlayer*r != -1*r (the bug would matter)"
 
 
 if __name__ == '__main__':

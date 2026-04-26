@@ -384,7 +384,7 @@ class WallGoGame(Game):
                     mapped_stone = stone_idx
                 new_pi[encode_move(mapped_stone, nd_y, nd_x, nws)] = p_val
 
-            result.append((new_tensor, list(new_pi)))
+            result.append((new_tensor, new_pi.astype(np.float32)))
 
         return result
 
@@ -392,25 +392,56 @@ class WallGoGame(Game):
     def _transform_tensor(tensor: np.ndarray, coord_fn, name: str) -> np.ndarray:
         new_tensor = np.zeros_like(tensor)
         n = tensor.shape[1]
-        for plane in range(tensor.shape[0]):
+
+        # Cell-centered planes: transform with coord_fn directly.
+        for plane in (0, 1, 6, 7, 8, 9):
             for y in range(n):
                 for x in range(n):
                     ny, nx = coord_fn(y, x)
                     new_tensor[plane][ny][nx] = tensor[plane][y][x]
 
-        # Axis-swap symmetries: wallTop becomes wallLeft and vice versa.
-        if name in ('rot90', 'rot270', 'flip_d', 'flip_ad'):
-            t2 = new_tensor[2].copy()
-            t3 = new_tensor[3].copy()
-            t4 = new_tensor[4].copy()
-            t5 = new_tensor[5].copy()
-            new_tensor[2], new_tensor[4] = t4, t2
-            new_tensor[3], new_tensor[5] = t5, t3
+        # Wall planes need edge-aware transformation.
+        # wallTop[y][x] sits on the boundary between cells (y-1,x) and (y,x).
+        # wallLeft[y][x] sits on the boundary between cells (y,x-1) and (y,x).
+        # After transformation a horizontal boundary may become vertical and
+        # vice versa, so wallTop values can land in wallLeft planes and the
+        # grid index must reflect the half-cell offset.
+
+        # wallTop planes (2=my, 3=opp)
+        for src, dst_top, dst_left in ((2, 2, 4), (3, 3, 5)):
+            for y in range(1, n):  # y=0 is board edge, never player-owned
+                for x in range(n):
+                    v = tensor[src][y][x]
+                    if v == 0:
+                        continue
+                    a = coord_fn(y - 1, x)
+                    b = coord_fn(y, x)
+                    if a[1] == b[1]:  # same column → still horizontal → wallTop
+                        new_tensor[dst_top][max(a[0], b[0])][a[1]] = v
+                    else:             # same row → now vertical → wallLeft
+                        new_tensor[dst_left][a[0]][max(a[1], b[1])] = v
+
+        # wallLeft planes (4=my, 5=opp)
+        for src, dst_top, dst_left in ((4, 2, 4), (5, 3, 5)):
+            for y in range(n):
+                for x in range(1, n):  # x=0 is board edge
+                    v = tensor[src][y][x]
+                    if v == 0:
+                        continue
+                    a = coord_fn(y, x - 1)
+                    b = coord_fn(y, x)
+                    if a[1] == b[1]:  # same column → now horizontal → wallTop
+                        new_tensor[dst_top][max(a[0], b[0])][a[1]] = v
+                    else:             # same row → still vertical → wallLeft
+                        new_tensor[dst_left][a[0]][max(a[1], b[1])] = v
 
         return new_tensor
 
-    def stringRepresentation(self, board: Board) -> str:
-        """Hashable string for MCTS state caching.
+    def stringRepresentation(self, board: Board) -> bytes:
+        """Hashable key for MCTS state caching.
+
+        Raw bytes (147 B on 7×7) — ~47% smaller than the hex-string
+        representation and faster to hash. bytes is hashable in Python.
 
         Stones + walls uniquely determine the state. The total stone count
         also implicitly distinguishes placement-phase from movement-phase
@@ -420,4 +451,4 @@ class WallGoGame(Game):
             board.stones.tobytes()
             + board.walls_top.tobytes()
             + board.walls_left.tobytes()
-        ).hex()
+        )

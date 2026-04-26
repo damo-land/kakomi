@@ -56,7 +56,7 @@ class Arena:
                 if verbose and self.display:
                     self.display(board)
                     log.info(f"Game over: Turn {it}, Result {r} for player {curPlayer}")
-                return -1 * r  # return from player1's perspective
+                return curPlayer * r  # return from player1's perspective
 
     def playGames(self, num, verbose=False):
         """

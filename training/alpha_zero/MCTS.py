@@ -43,16 +43,17 @@ class MCTS:
             for a in range(self.game.getActionSize())
         ]
 
+        counts = np.array(counts, dtype=np.float32)
+
         if temp == 0:
-            bestAs = np.array(np.argwhere(counts == np.max(counts))).flatten()
+            bestAs = np.flatnonzero(counts == counts.max())
             bestA = np.random.choice(bestAs)
-            probs = [0] * len(counts)
-            probs[bestA] = 1
+            probs = np.zeros(len(counts), dtype=np.float32)
+            probs[bestA] = 1.0
             return probs
 
-        counts_temp = [x ** (1.0 / temp) for x in counts]
-        total = float(sum(counts_temp))
-        probs = [x / total for x in counts_temp]
+        counts_temp = counts ** (1.0 / temp)
+        probs = counts_temp / counts_temp.sum()
         return probs
 
     def search(self, canonicalBoard):
