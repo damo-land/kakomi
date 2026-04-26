@@ -10,6 +10,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 interface MultiplayerSyncProps {
   gameId: string;
   localPlayer: PlayerColor;
+  enabled: boolean;
   state: GameState;
   onRemoteAction: (action: PlayerAction) => void;
   onRemotePlace: (pos: Pos) => void;
@@ -26,6 +27,7 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 export function useMultiplayerSync({
   gameId,
   localPlayer,
+  enabled,
   state,
   onRemoteAction,
   onRemotePlace,
@@ -159,7 +161,18 @@ export function useMultiplayerSync({
     }
   }, [gameId, localPlayer]);
 
+  // Track whether the component is actually unmounting vs just re-running the effect
+  const unmountingRef = useRef(false);
   useEffect(() => {
+    return () => { unmountingRef.current = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      setConnectionStatus('connecting');
+      return;
+    }
+
     const supabase = createClient();
     const channel = supabase.channel(gameChannelName(gameId), {
       config: { presence: { key: localPlayer } },
@@ -198,16 +211,19 @@ export function useMultiplayerSync({
     channelRef.current = channel;
 
     return () => {
-      // Broadcast 'left' before unsubscribing so the message actually goes out
-      channel.send({
-        type: 'broadcast',
-        event: 'game_message',
-        payload: { type: 'left', player: localPlayer } satisfies GameMessage,
-      });
+      // Only broadcast 'left' on actual unmount (navigation away), not on
+      // effect re-runs from dependency changes during initialization
+      if (unmountingRef.current) {
+        channel.send({
+          type: 'broadcast',
+          event: 'game_message',
+          payload: { type: 'left', player: localPlayer } satisfies GameMessage,
+        });
+      }
       channel.unsubscribe();
       channelRef.current = null;
     };
-  }, [gameId, localPlayer, handleIncoming, recoverFromDB]);
+  }, [gameId, localPlayer, enabled, handleIncoming, recoverFromDB]);
 
   const broadcastAction = useCallback((action: PlayerAction) => {
     const seq = sendSeq.current++;

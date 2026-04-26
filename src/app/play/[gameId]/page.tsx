@@ -117,20 +117,26 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
     const filledPlayers = getFilledPlayers(gameRecord);
     const playerIds = filledPlayers.map(p => p.userId);
 
+    const mySlot = filledPlayers.find(p => p.userId === user.id);
+    const localPlayer: PlayerColor = mySlot?.color ?? 'R';
+
+    const handicaps: Handicaps = {};
+    if (gameRecord.handicaps) {
+      for (const [k, v] of Object.entries(gameRecord.handicaps)) {
+        handicaps[k as PlayerColor] = v as number;
+      }
+    }
+
+    const players: PlayerColor[] = filledPlayers.map(p => p.color);
+
     const supabase = createClient();
     supabase
       .from('profiles')
       .select('id, display_name, username, avatar_seed')
       .in('id', playerIds)
-      .then(({ data }: { data: { id: string; display_name: string | null; username: string; avatar_seed: number }[] | null }) => {
-        const mySlot = filledPlayers.find(p => p.userId === user.id);
-        const localPlayer: PlayerColor = mySlot?.color ?? 'R';
-
-        const handicaps: Handicaps = {};
-        if (gameRecord.handicaps) {
-          for (const [k, v] of Object.entries(gameRecord.handicaps)) {
-            handicaps[k as PlayerColor] = v as number;
-          }
+      .then(({ data, error: profileError }: { data: { id: string; display_name: string | null; username: string; avatar_seed: number }[] | null; error: unknown }) => {
+        if (profileError) {
+          console.warn('Failed to fetch player profiles:', profileError);
         }
 
         const identities: Partial<Record<PlayerColor, { name: string; seed: number }>> = {};
@@ -146,9 +152,13 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
           }
         }
 
-        const players: PlayerColor[] = filledPlayers.map(p => p.color);
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps,
           Object.keys(identities).length > 0 ? identities : undefined);
+      })
+      .catch(() => {
+        // Even if profile fetch completely fails, still initialize the game
+        // so multiplayer sync can start (just with generated names)
+        setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps);
       });
   }, [gameRecord, user, gameId, state.gameId, setOnlineGame]);
 
@@ -166,6 +176,9 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
   const handleRematchDecline = useCallback(() => setRematchState('declined'), []);
   const handlePlayerLeft = useCallback((player: PlayerColor) => setPlayerLeftModal(player), []);
 
+  // Only start multiplayer sync once game state is fully initialized
+  const multiplayerReady = !!state.localPlayer && state.gameId === gameId;
+
   const {
     connectionStatus,
     playersOnline,
@@ -179,6 +192,7 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
   } = useMultiplayerSync({
     gameId,
     localPlayer: state.localPlayer || 'R',
+    enabled: multiplayerReady,
     state,
     onRemoteAction: handleRemoteAction,
     onRemotePlace: handleRemotePlace,
