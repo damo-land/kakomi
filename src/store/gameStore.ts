@@ -736,7 +736,9 @@ function reducer(state: GameState, action: Action): GameState {
   }
 }
 
-export function useGameStore() {
+export type GameStoreReturn = ReturnType<typeof useGameStoreLocal>;
+
+export function useGameStoreLocal() {
   const [state, dispatch] = useReducer(reducer, undefined, () => createInitialState());
 
   const placeStone = useCallback((pos: Pos) => dispatch({ type: 'PLACE_STONE', pos }), []);

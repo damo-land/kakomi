@@ -15,11 +15,15 @@ export async function GET() {
   const admin = createAdminClient();
 
   // Fetch all waiting games with invite codes that still have open slots
+  // Exclude games older than 30 minutes (likely abandoned without cancellation)
+  const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+
   const { data: games, error } = await admin
     .from('games')
     .select('id, board_size, player_count, invite_code, player_r, player_b, player_g, player_y, created_at')
     .eq('status', 'waiting')
     .not('invite_code', 'is', null)
+    .gte('created_at', thirtyMinAgo)
     .order('created_at', { ascending: false })
     .limit(20);
 

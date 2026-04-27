@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Copy, Check } from 'react-feather';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useGameStore } from '@/store/gameStore';
+import { useGameStore, GameStoreProvider } from '@/store/GameStoreProvider';
 import { useMultiplayerSync } from '@/hooks/useMultiplayerSync';
 import { useGameRecorder } from '@/hooks/useGameRecorder';
 import { Game } from '@/components/Game';
@@ -29,6 +29,17 @@ function isGameFull(record: GameRecord): boolean {
 
 export default function OnlineGamePage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = use(params);
+
+  return (
+    <GameStoreProvider>
+      <Suspense>
+        <OnlineGameInner gameId={gameId} />
+      </Suspense>
+    </GameStoreProvider>
+  );
+}
+
+function OnlineGameInner({ gameId }: { gameId: string }) {
   const { user } = useAuth();
   const router = useRouter();
   const [gameRecord, setGameRecord] = useState<GameRecord | null>(null);
@@ -68,8 +79,9 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
         setGameRecord(record);
         if (record.invite_code && !isGameFull(record)) {
           setWaitingForOpponent(true);
+          setLoading(false);
         }
-        setLoading(false);
+        // Don't set loading=false here for full games — wait for state initialization
       });
   }, [gameId]);
 
@@ -154,11 +166,12 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
 
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps,
           Object.keys(identities).length > 0 ? identities : undefined);
+        setLoading(false);
       })
       .catch(() => {
         // Even if profile fetch completely fails, still initialize the game
-        // so multiplayer sync can start (just with generated names)
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps);
+        setLoading(false);
       });
   }, [gameRecord, user, gameId, state.gameId, setOnlineGame]);
 
@@ -362,15 +375,6 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
     );
   }
 
-  // Wait for game state to be initialized before rendering Game
-  if (!state.localPlayer) {
-    return (
-      <div className="min-h-dvh bg-surface-void flex items-center justify-center">
-        <p className="text-ink-3">Loading game...</p>
-      </div>
-    );
-  }
-
   // ── Rematch block ──
 
   const rematchBlock = (
@@ -411,21 +415,19 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
   // ── Render unified Game component ──
 
   return (
-    <Suspense>
-      <Game
-        online={{
-          connectionStatus,
-          playersOnline,
-          onResign: handleResignClick,
-          onPlayAgain: handlePlayAgain,
-          onBroadcastPlacement: handleBroadcastPlacement,
-          onBroadcastAction: handleBroadcastAction,
-          isMyTurn,
-          rematchBlock,
-          playerLeftModal,
-          onDismissPlayerLeft: () => router.push('/'),
-        }}
-      />
-    </Suspense>
+    <Game
+      online={{
+        connectionStatus,
+        playersOnline,
+        onResign: handleResignClick,
+        onPlayAgain: handlePlayAgain,
+        onBroadcastPlacement: handleBroadcastPlacement,
+        onBroadcastAction: handleBroadcastAction,
+        isMyTurn,
+        rematchBlock,
+        playerLeftModal,
+        onDismissPlayerLeft: () => router.push('/'),
+      }}
+    />
   );
 }

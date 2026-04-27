@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { MobileNav } from './MobileNav';
 import { useAuth } from '@/contexts/AuthContext';
-import { useGameStore } from '@/store/gameStore';
+import { useGameStore } from '@/store/GameStoreProvider';
 import { useTimer } from '@/hooks/useTimer';
 import { useAI } from '@/hooks/useAI';
 import { useLocalGameRecorder } from '@/hooks/useLocalGameRecorder';
