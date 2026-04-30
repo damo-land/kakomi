@@ -3,7 +3,7 @@
  * Loads the ONNX model and provides board encoding + policy decoding.
  *
  * Action space: 784 = 4 stones × 49 destinations × 4 wall sides
- * Input tensor: 9 feature planes × 7×7
+ * Input tensor: 10 feature planes × 7×7
  */
 
 import { Cell, PlayerColor, PlayerAction, Pos, WallSide } from '@/lib/types';
@@ -12,7 +12,10 @@ import { getTerritoryMap } from '@/utils/territory';
 
 const N = 7;
 const NUM_STONES = 4;
-const ACTION_SIZE = NUM_STONES * N * N * 4; // 784
+const PLACE_ACTION_COUNT = N * N; // 49
+const MOVE_ACTION_COUNT = NUM_STONES * N * N * 4; // 784
+const TOTAL_ACTION_SIZE = PLACE_ACTION_COUNT + MOVE_ACTION_COUNT; // 833
+const ACTION_SIZE = MOVE_ACTION_COUNT; // 784 — move actions only (used by callers)
 
 // Wall side mapping: Python uses 0=top, 1=bottom, 2=left, 3=right
 const WALL_SIDE_TO_INDEX: Record<WallSide, number> = {
@@ -45,7 +48,7 @@ export function boardToTensor(
   opponent: PlayerColor,
   players: PlayerColor[],
 ): Float32Array {
-  const tensor = new Float32Array(9 * N * N);
+  const tensor = new Float32Array(10 * N * N);
   const size = board.length;
 
   // Helper to set a plane value
@@ -136,20 +139,22 @@ export async function predict(
   const ort = await import('onnxruntime-web');
 
   const tensor = boardToTensor(board, player, opponent, players);
-  const inputTensor = new ort.Tensor('float32', tensor, [1, 9, N, N]);
+  const inputTensor = new ort.Tensor('float32', tensor, [1, 10, N, N]);
 
   const results = await session.run({ board: inputTensor });
 
-  // Policy output is log_softmax — convert to probabilities
+  // Policy output is log_softmax over 833 actions (49 placement + 784 move).
+  // We only need the move actions (offset by PLACE_ACTION_COUNT).
   const logPolicy = results['policy'].data as Float32Array;
   const policy = new Float32Array(ACTION_SIZE);
   let maxLog = -Infinity;
   for (let i = 0; i < ACTION_SIZE; i++) {
-    if (logPolicy[i] > maxLog) maxLog = logPolicy[i];
+    const li = logPolicy[PLACE_ACTION_COUNT + i];
+    if (li > maxLog) maxLog = li;
   }
   let sum = 0;
   for (let i = 0; i < ACTION_SIZE; i++) {
-    policy[i] = Math.exp(logPolicy[i] - maxLog);
+    policy[i] = Math.exp(logPolicy[PLACE_ACTION_COUNT + i] - maxLog);
     sum += policy[i];
   }
   for (let i = 0; i < ACTION_SIZE; i++) {

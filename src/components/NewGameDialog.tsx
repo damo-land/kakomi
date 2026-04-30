@@ -246,7 +246,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                               <option value="human">Human</option>
                               <option value="beginner">Bot — beginner</option>
                               <option value="advanced">Bot — advanced</option>
-                              <option value="expert" disabled>Bot — expert (training)</option>
+                              <option value="expert">Bot — expert</option>
                             </select>
                             {chevron}
                           </div>
