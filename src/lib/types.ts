@@ -168,6 +168,7 @@ export interface GameState {
   userIdentities: Partial<Record<PlayerColor, UserIdentity>>;
   scoreHistory: Array<Partial<Record<PlayerColor, number>>>;
   influenceHistory: Array<Partial<Record<PlayerColor, number>>>;
+  boardHistory: Cell[][][];
   // Multiplayer fields
   mode: GameMode;
   gameId: string | null;

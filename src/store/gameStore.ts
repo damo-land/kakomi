@@ -133,6 +133,7 @@ function createInitialState(
     userIdentities: identities,
     scoreHistory: [{ ...emptyScores }],
     influenceHistory: [{ ...emptyScores }],
+    boardHistory: [board.map(row => row.map(c => ({ ...c })))],
     mode: 'local',
     gameId: null,
     localPlayer: null,
@@ -169,6 +170,7 @@ function advanceTurn(state: GameState): void {
 
   // Record score snapshot for history chart
   state.scoreHistory = [...state.scoreHistory, { ...state.scores }];
+  state.boardHistory = [...state.boardHistory, cloneBoard(state.board)];
 
   // Record regional-control-based territory estimate for chart
   const regionAnalyses = analyzeRegions(state.board, state.players);
@@ -513,6 +515,7 @@ function reducer(state: GameState, action: Action): GameState {
         turnTimeRemaining: state.turnTimeLimit,
         scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
         influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
+        boardHistory: state.boardHistory.slice(0, snapshot.scoreHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
@@ -552,6 +555,7 @@ function reducer(state: GameState, action: Action): GameState {
         turnTimeRemaining: state.turnTimeLimit,
         scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
         influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
+        boardHistory: state.boardHistory.slice(0, snapshot.scoreHistoryLength),
       };
 
       updateTerritoryAndScores(newState);

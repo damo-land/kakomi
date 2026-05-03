@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { PlayerColor, GameState, PLAYER_CONFIG } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Identicon } from './Identicon';
-import { ScoreChart } from './ScoreChart';
+import { AnalysisPanel } from './AnalysisPanel';
+import type { GameAnalysis } from '@/hooks/useGameAnalysis';
 import type { RatingChange } from '@/hooks/useLocalGameRecorder';
 
 const DISMISS_KEY = 'signin-prompt-dismissed';
@@ -42,9 +43,10 @@ interface GameOverPanelProps {
   state: GameState;
   onPlayAgain: () => void;
   ratingChange?: RatingChange | null;
+  analysis?: GameAnalysis | null;
 }
 
-export function GameOverPanel({ state, onPlayAgain, ratingChange }: GameOverPanelProps) {
+export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: GameOverPanelProps) {
   const { user, profile } = useAuth();
   const [showSignIn, setShowSignIn] = useState(false);
 
@@ -123,8 +125,8 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange }: GameOverPane
           })}
       </div>
 
-      {/* Advantage chart */}
-      <ScoreChart scoreHistory={state.scoreHistory} players={state.players} />
+      {/* AI analysis */}
+      <AnalysisPanel analysis={analysis ?? null} players={state.players} />
 
       {/* Rating change indicator */}
       {ratingChange && (

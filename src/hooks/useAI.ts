@@ -37,10 +37,16 @@ export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
             state.players,
           ).then(action => {
             if (!cancelled) {
-              onAIMove(action);
+              if (action) {
+                onAIMove(action);
+              } else {
+                // Neural net returned null — fall back to advanced
+                onAIMove(computeAIMove(state.board, state.currentPlayer, state.players, 'advanced'));
+              }
               pendingRef.current = false;
             }
-          }).catch(() => {
+          }).catch((err) => {
+            console.error('Expert AI failed, falling back to advanced:', err);
             // Fall back to advanced if neural net fails
             if (!cancelled) {
               const action = computeAIMove(

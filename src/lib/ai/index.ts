@@ -30,25 +30,19 @@ export async function computeExpertMove(
 ): Promise<PlayerAction | null> {
   // Only works for 2-player 7×7 games
   if (board.length !== 7 || players.length !== 2) {
-    // Fall back to advanced AI for non-7×7 boards
     return computeAIMove(board, aiPlayer, players, 'advanced');
   }
 
-  const { mctsSearch } = await import('./mcts');
-  const { decodeNeuralAction } = await import('./neural');
+  const res = await fetch('/api/ai/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ board, player: aiPlayer, players }),
+  });
 
-  const opponent = players.find(p => p !== aiPlayer)!;
-  const { actionIdx } = await mctsSearch(board, aiPlayer, opponent, players, 50);
+  if (!res.ok) return null;
 
-  const stones = getPlayerStones(board, aiPlayer);
-  const decoded = decodeNeuralAction(actionIdx, stones);
-  if (!decoded) return null;
-
-  return {
-    from: decoded.from,
-    to: decoded.to,
-    wall: { pos: decoded.to, side: decoded.wallSide },
-  };
+  const { action } = await res.json();
+  return action as PlayerAction;
 }
 
 /**

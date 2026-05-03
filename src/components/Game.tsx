@@ -18,6 +18,7 @@ import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
 import { MoveHistory } from './MoveHistory';
+import { useGameAnalysis } from '@/hooks/useGameAnalysis';
 import { PLAYER_CONFIG, type Pos, type WallAction, type Handicaps, type PlayerColor, type AIDifficulty, type PlayerAction } from '@/lib/types';
 import type { ConnectionStatus } from '@/hooks/useMultiplayerSync';
 
@@ -92,6 +93,9 @@ export function Game({ online }: GameProps) {
 
   // Record completed local games to the user's profile
   const { ratingChange } = useLocalGameRecorder(state, user?.id);
+
+  // Post-game AI analysis (7×7 2-player only)
+  const analysis = useGameAnalysis(state);
 
   const handleCellClick = useCallback((pos: Pos) => {
     if (isOnline && !online.isMyTurn) return;
@@ -297,7 +301,7 @@ export function Game({ online }: GameProps) {
               <div className="w-72 shrink-0 flex flex-col gap-3">
                 {isFinished ? (
                   <>
-                    <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} />
+                    <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
                     {isOnline && online.rematchBlock}
                   </>
                 ) : (
@@ -331,7 +335,7 @@ export function Game({ online }: GameProps) {
             <InfoPanel state={state} isAIThinking={isAIThinking} />
             {isFinished && (
               <>
-                <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} />
+                <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
                 {isOnline && online.rematchBlock}
               </>
             )}

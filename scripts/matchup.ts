@@ -42,18 +42,24 @@ async function predictNode(
 ) {
   const sess = await getSession();
   const tensor = boardToTensor(board, player, opponent, players);
-  const inputTensor = new ortNode.Tensor('float32', tensor, [1, 9, 7, 7]);
+  // Pad to 10 planes (plane 9 = placement indicator, always 0 during action phase)
+  const tensor10 = new Float32Array(10 * 7 * 7);
+  tensor10.set(tensor);
+  const inputTensor = new ortNode.Tensor('float32', tensor10, [1, 10, 7, 7]);
   const results = await sess.run({ board: inputTensor });
 
+  // Policy output is 833 actions: 49 placement + 784 move. Skip placement offset.
+  const PLACE_OFFSET = 49;
   const logPolicy = results['policy'].data as Float32Array;
   const policy = new Float32Array(ACTION_SIZE);
   let maxLog = -Infinity;
   for (let i = 0; i < ACTION_SIZE; i++) {
-    if (logPolicy[i] > maxLog) maxLog = logPolicy[i];
+    const li = logPolicy[PLACE_OFFSET + i];
+    if (li > maxLog) maxLog = li;
   }
   let sum = 0;
   for (let i = 0; i < ACTION_SIZE; i++) {
-    policy[i] = Math.exp(logPolicy[i] - maxLog);
+    policy[i] = Math.exp(logPolicy[PLACE_OFFSET + i] - maxLog);
     sum += policy[i];
   }
   for (let i = 0; i < ACTION_SIZE; i++) policy[i] /= sum;
@@ -65,7 +71,7 @@ async function predictNode(
 // ── MCTS with node ONNX ──
 
 const CPUCT = 1.0;
-const NUM_SIMS = 50;
+const NUM_SIMS = 200;
 
 interface MCTSNode { n: number; w: number; q: number; p: number; }
 

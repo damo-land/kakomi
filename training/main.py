@@ -25,13 +25,13 @@ def main():
     parser = argparse.ArgumentParser(description='Train Wall Go AlphaZero')
     parser.add_argument('--num-iters', type=int, default=200, help='Training iterations')
     parser.add_argument('--num-eps', type=int, default=100, help='Self-play games per iteration')
-    parser.add_argument('--num-mcts-sims', type=int, default=50, help='MCTS simulations per move')
+    parser.add_argument('--num-mcts-sims', type=int, default=100, help='MCTS simulations per move')
     parser.add_argument('--arena-compare', type=int, default=40, help='Games for model comparison')
     parser.add_argument('--checkpoint', type=str, default='./checkpoints/', help='Checkpoint directory')
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
     parser.add_argument('--load-file', type=str, default='best.pth.tar', help='Model file to load')
-    parser.add_argument('--num-workers', type=int, default=0,
+    parser.add_argument('--num-workers', type=int, default=24,
                         help='Parallel self-play workers (0=auto, 1=sequential)')
     cli_args = parser.parse_args()
 
