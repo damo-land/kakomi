@@ -19,6 +19,8 @@ interface CellProps {
   isFinished: boolean;
   onCellClick: () => void;
   onWallClick: (side: WallSide) => void;
+  impliedWallSide?: WallSide | null;
+  onNeighborWallClick?: () => void;
 }
 
 export function Cell({
@@ -37,6 +39,8 @@ export function Cell({
   isFinished,
   onCellClick,
   onWallClick,
+  impliedWallSide,
+  onNeighborWallClick,
 }: CellProps) {
   const { x, y } = pos;
   const walls = getWallEdges(board, x, y);
@@ -131,38 +135,66 @@ export function Cell({
         />
       )}
 
-      {/* Wall placement buttons */}
+      {/* Wall placement: visual bars (pointer-events-none) + diamond hit zones */}
       {showWallButtons && (
         <>
+          {/* Visual bars at cell edges */}
+          {legalWallSides.includes('top') && (
+            <div className={`absolute -top-[2px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+          )}
+          {legalWallSides.includes('bottom') && (
+            <div className={`absolute -bottom-[2px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+          )}
+          {legalWallSides.includes('left') && (
+            <div className={`absolute -left-[2px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+          )}
+          {legalWallSides.includes('right') && (
+            <div className={`absolute -right-[2px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+          )}
+
+          {/* Diamond hit zones — each covers from cell center outward, 45° corner cuts prevent overlap */}
           {legalWallSides.includes('top') && (
             <button
               onClick={() => onWallClick('top')}
-              className={`absolute -top-[7px] -left-[2px] -right-[2px] h-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100 after:content-[''] after:absolute after:-inset-x-0 after:-inset-y-[14px]`}
+              className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
+              style={{ top: '-50%', bottom: '50%', left: 0, right: 0, clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
               title="Place wall on top"
             />
           )}
           {legalWallSides.includes('bottom') && (
             <button
               onClick={() => onWallClick('bottom')}
-              className={`absolute -bottom-[7px] -left-[2px] -right-[2px] h-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100 after:content-[''] after:absolute after:-inset-x-0 after:-inset-y-[14px]`}
+              className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
+              style={{ top: '50%', bottom: '-50%', left: 0, right: 0, clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
               title="Place wall on bottom"
             />
           )}
           {legalWallSides.includes('left') && (
             <button
               onClick={() => onWallClick('left')}
-              className={`absolute -top-[2px] -left-[7px] -bottom-[2px] w-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100 after:content-[''] after:absolute after:-inset-x-[14px] after:-inset-y-0`}
+              className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
+              style={{ top: 0, bottom: 0, left: '-50%', right: '50%', clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
               title="Place wall on left"
             />
           )}
           {legalWallSides.includes('right') && (
             <button
               onClick={() => onWallClick('right')}
-              className={`absolute -top-[2px] -right-[7px] -bottom-[2px] w-[16px] ${wallBtnColor} rounded-full cursor-pointer z-20 transition-all border-0 active:scale-95 animate-pulse opacity-70 hover:opacity-100 after:content-[''] after:absolute after:-inset-x-[14px] after:-inset-y-0`}
+              className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
+              style={{ top: 0, bottom: 0, left: '50%', right: '-50%', clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
               title="Place wall on right"
             />
           )}
         </>
+      )}
+
+      {/* Neighbor tap zone — invisible full-cell overlay on cells adjacent to movedTo */}
+      {impliedWallSide && onNeighborWallClick && (
+        <button
+          onClick={onNeighborWallClick}
+          className="absolute inset-0 cursor-pointer z-10 bg-transparent border-0 p-0"
+          title={`Place wall on ${impliedWallSide}`}
+        />
       )}
     </div>
   );

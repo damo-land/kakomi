@@ -44,7 +44,7 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
   return (
     <div className="board-container flex flex-col items-center w-full max-w-[calc(100dvh-160px)]">
       <div
-        className={`relative w-full aspect-square p-5 sm:p-7 rounded-2xl shadow-2xl transition-all duration-[420ms] bg-surface-sunken border border-ink-rule ${
+        className={`relative w-full aspect-square p-2 sm:p-5 rounded-2xl shadow-2xl transition-all duration-[420ms] bg-surface-sunken border border-ink-rule ${
           !isFinished ? 'animate-ring-pulse' : ''
         }`}
         style={{
@@ -91,6 +91,21 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
 
                 const isNeutralLocked = neutralLocked.has(key);
 
+                // During walling phase, cardinal neighbors of movedTo get an invisible tap zone
+                let impliedWallSide: WallSide | null = null;
+                if (phase === 'walling' && movedTo) {
+                  const movedToWallSides = legalWallMap.get(posKey(movedTo)) || [];
+                  if (x === movedTo.x && y === movedTo.y - 1 && movedToWallSides.includes('top')) impliedWallSide = 'top';
+                  else if (x === movedTo.x && y === movedTo.y + 1 && movedToWallSides.includes('bottom')) impliedWallSide = 'bottom';
+                  else if (y === movedTo.y && x === movedTo.x - 1 && movedToWallSides.includes('left')) impliedWallSide = 'left';
+                  else if (y === movedTo.y && x === movedTo.x + 1 && movedToWallSides.includes('right')) impliedWallSide = 'right';
+                }
+                const capturedMovedTo = movedTo;
+                const capturedSide = impliedWallSide;
+                const onNeighborWallClick = capturedMovedTo && capturedSide
+                  ? () => onWallClick({ pos: capturedMovedTo, side: capturedSide })
+                  : undefined;
+
                 return (
                   <Cell
                     key={key}
@@ -109,6 +124,8 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
                     isFinished={isFinished}
                     onCellClick={() => onCellClick(pos)}
                     onWallClick={(side) => onWallClick({ pos, side })}
+                    impliedWallSide={impliedWallSide}
+                    onNeighborWallClick={onNeighborWallClick}
                   />
                 );
               })}
