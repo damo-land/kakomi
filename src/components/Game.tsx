@@ -73,9 +73,9 @@ export function Game({ online }: GameProps) {
   const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
   const timerPaused = isOnline
     ? !online.isMyTurn || rulesOpen || newGameOpen
-    : rulesOpen || newGameOpen || isAITurn;
+    : rulesOpen || newGameOpen;
 
-  useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, timeout, timerPaused);
+  useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, timeout, timerPaused, state.currentPlayer);
 
   const handleAIMove = useCallback((action: PlayerAction | null) => {
     if (action) aiMove(action);

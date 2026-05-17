@@ -301,8 +301,6 @@ function reducer(state: GameState, action: Action): GameState {
       const activePhases: Phase[] = ['selecting', 'moving', 'walling'];
       if (!activePhases.includes(state.phase)) return state;
       if (state.turnTimeLimit === 0) return state;
-      // Pause timer during AI turns
-      if (state.aiConfig[state.currentPlayer] !== undefined) return state;
       if (state.turnTimeRemaining <= 1) {
         return { ...state, turnTimeRemaining: 0 };
       }

@@ -314,13 +314,14 @@ class Board:
 
         return True
 
-    def determine_winner(self) -> int:
+    def determine_winner(self, komi: float = 1.5) -> int:
         """
         Return +1 if player 1 wins, -1 if player 2 wins, 0 for draw.
-        Winner by territory count, tiebreak by largest single region.
+        Winner by territory count with komi for P2, tiebreak by largest single region.
         """
         scores = self.get_scores()
-        s1, s2 = scores.get(1, 0), scores.get(-1, 0)
+        s1 = scores.get(1, 0)
+        s2 = scores.get(-1, 0) + komi
 
         if s1 > s2:
             return 1

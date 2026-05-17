@@ -25,21 +25,25 @@ def main():
     parser = argparse.ArgumentParser(description='Train Wall Go AlphaZero')
     parser.add_argument('--num-iters', type=int, default=200, help='Training iterations')
     parser.add_argument('--num-eps', type=int, default=100, help='Self-play games per iteration')
-    parser.add_argument('--num-mcts-sims', type=int, default=100, help='MCTS simulations per move')
-    parser.add_argument('--arena-compare', type=int, default=40, help='Games for model comparison')
+    parser.add_argument('--num-mcts-sims', type=int, default=200, help='MCTS simulations per move')
+    parser.add_argument('--arena-compare', type=int, default=60, help='Games for model comparison')
     parser.add_argument('--checkpoint', type=str, default='./checkpoints/', help='Checkpoint directory')
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
     parser.add_argument('--load-file', type=str, default='best.pth.tar', help='Model file to load')
     parser.add_argument('--num-workers', type=int, default=24,
                         help='Parallel self-play workers (0=auto, 1=sequential)')
+    parser.add_argument('--weight-decay', type=float, default=1e-4, help='AdamW weight decay')
+    parser.add_argument('--gumbel-top-k', type=int, default=16, help='Gumbel top-k candidates')
+    parser.add_argument('--gumbel-scale', type=float, default=1.0,
+                        help='Gumbel noise scale (0=deterministic)')
     cli_args = parser.parse_args()
 
     args = SimpleNamespace(
         numIters=cli_args.num_iters,
         numEps=cli_args.num_eps,
-        tempThreshold=15,
-        updateThreshold=0.55,
+        tempThreshold=8,
+        updateThreshold=0.52,
         maxlenOfQueue=200000,
         numMCTSSims=cli_args.num_mcts_sims,
         arenaCompare=cli_args.arena_compare,
@@ -52,7 +56,16 @@ def main():
         epochs=10,
         batch_size=64,
         num_channels=128,
-        num_res_blocks=6,
+        num_res_blocks=10,
+        weight_decay=cli_args.weight_decay,
+
+        # Gumbel MCTS params
+        gumbel_top_k=cli_args.gumbel_top_k,
+        gumbel_scale=cli_args.gumbel_scale,
+        maxvisit_init=50.0,
+        value_scale=0.1,
+        # Arena uses fewer sims (evaluation, not training)
+        arena_mcts_sims=50,
 
         # Coach params
         numItersForTrainExamplesHistory=10,

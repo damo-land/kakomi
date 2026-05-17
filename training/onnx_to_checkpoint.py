@@ -154,7 +154,7 @@ def main():
         print('Outputs match ✓')
 
     # Save with optimizer state (fresh) to match NNet.load_checkpoint format
-    optimizer = torch.optim.Adam(net.parameters(), lr=MODEL_ARGS.lr)
+    optimizer = torch.optim.AdamW(net.parameters(), lr=MODEL_ARGS.lr, weight_decay=1e-4)
     os.makedirs(os.path.dirname(cli.output) or '.', exist_ok=True)
     torch.save({'state_dict': state_dict, 'optimizer': optimizer.state_dict()}, cli.output)
     print(f'Saved checkpoint to {cli.output}')

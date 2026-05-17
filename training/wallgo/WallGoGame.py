@@ -10,6 +10,8 @@ Action space (833 total):
 Tensor: 10 planes × 7 × 7.
 """
 
+from collections import deque
+
 import numpy as np
 
 from alpha_zero.Game import Game
@@ -18,6 +20,7 @@ from wallgo.WallGoLogic import (
     create_initial_board,
     free_placement_index,
     is_placement_phase,
+    MAX_STEPS,
     STONES_PER_PLAYER,
     WALL_TOP, WALL_BOTTOM, WALL_LEFT, WALL_RIGHT,  # re-exported for callers
 )
@@ -29,7 +32,7 @@ PLACE_ACTION_COUNT = N * N                          # 49
 MOVE_ACTION_COUNT = NUM_STONES * N * N * 4          # 784
 ACTION_SIZE = PLACE_ACTION_COUNT + MOVE_ACTION_COUNT  # 833
 
-NUM_PLANES = 10
+NUM_PLANES = 17
 
 
 # -----------------------------------------------------------------------------
@@ -90,27 +93,93 @@ def decode_action(action: int):
 # -----------------------------------------------------------------------------
 
 
+def _bfs_reachability(board: Board, player: int) -> np.ndarray:
+    """BFS distance from nearest stone of `player` to every cell, respecting walls.
+    Returns normalized distances (0=stone here, 1=max distance). Unreachable = 1.0."""
+    n = board.size
+    dist = np.full((n, n), float('inf'), dtype=np.float32)
+    queue = deque()
+
+    for y in range(n):
+        for x in range(n):
+            if board.stones[y][x] == player:
+                dist[y][x] = 0.0
+                queue.append((x, y, 0))
+
+    while queue:
+        cx, cy, d = queue.popleft()
+        for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0)]:
+            nx, ny = cx + dx, cy + dy
+            if not board.in_bounds(nx, ny):
+                continue
+            if board.is_wall_between(cx, cy, nx, ny):
+                continue
+            if dist[ny][nx] <= d + 1:
+                continue
+            dist[ny][nx] = d + 1
+            queue.append((nx, ny, d + 1))
+
+    # Normalize: 0 = stone, 1 = max or unreachable
+    max_dist = dist[dist < float('inf')].max() if np.any(dist < float('inf')) else 1.0
+    if max_dist == 0:
+        max_dist = 1.0
+    result = np.minimum(dist / max_dist, 1.0)
+    return result
+
+
+def _sealed_territory(board: Board, player: int) -> np.ndarray:
+    """Binary plane: 1 for cells in fully enclosed regions owned by `player`."""
+    n = board.size
+    plane = np.zeros((n, n), dtype=np.float32)
+    regions = board.flood_regions()
+    for cells, border_colors in regions:
+        if len(border_colors) == 1 and player in border_colors:
+            for (y, x) in cells:
+                plane[y][x] = 1.0
+    return plane
+
+
+def _mobility_plane(board: Board, player: int) -> np.ndarray:
+    """For each cell with a stone of `player`, encode legal move count (normalized)."""
+    n = board.size
+    plane = np.zeros((n, n), dtype=np.float32)
+    stones = board.get_player_stones(player)
+    max_moves = (2 * MAX_STEPS + 1) ** 2  # theoretical max reachable cells
+    for (y, x) in stones:
+        moves = board.get_legal_moves(x, y)
+        plane[y][x] = len(moves) / max_moves
+    return plane
+
+
 def board_to_tensor(board: Board, player: int) -> np.ndarray:
     """
-    Convert board state to a 10-plane tensor from `player`'s perspective.
+    Convert board state to a 17-plane tensor from `player`'s perspective.
 
     Planes:
-      0: my stones
-      1: opponent stones
-      2: my wallTop
-      3: opponent wallTop
-      4: my wallLeft
-      5: opponent wallLeft
-      6: board edges (constant 1 on the border cells)
-      7: my empty-cell territory
-      8: opponent empty-cell territory
-      9: placement-phase indicator (all 1.0 if placement phase, else 0.0)
+      0:  my stones
+      1:  opponent stones
+      2:  my wallTop
+      3:  opponent wallTop
+      4:  my wallLeft
+      5:  opponent wallLeft
+      6:  board edges (constant 1 on border cells)
+      7:  my empty-cell territory
+      8:  opponent empty-cell territory
+      9:  placement-phase indicator (all 1.0 if placement, else 0.0)
+      10: my stone reachability (BFS distance, normalized 0-1)
+      11: opponent stone reachability
+      12: my sealed territory (fully enclosed, permanent)
+      13: opponent sealed territory
+      14: my stone mobility (legal move count, normalized)
+      15: opponent stone mobility
+      16: game progress (turn number / max turns, continuous 0-1)
     """
     n = board.size
     tensor = np.zeros((NUM_PLANES, n, n), dtype=np.float32)
 
     opp = -player
 
+    # Planes 0-9: same as before
     tensor[0] = (board.stones == player).astype(np.float32)
     tensor[1] = (board.stones == opp).astype(np.float32)
 
@@ -120,7 +189,6 @@ def board_to_tensor(board: Board, player: int) -> np.ndarray:
     tensor[4] = (board.walls_left == player).astype(np.float32)
     tensor[5] = (board.walls_left == opp).astype(np.float32)
 
-    # Plane 6: edges
     tensor[6][0, :] = 1.0
     tensor[6][n - 1, :] = 1.0
     tensor[6][:, 0] = 1.0
@@ -134,6 +202,24 @@ def board_to_tensor(board: Board, player: int) -> np.ndarray:
 
     if is_placement_phase(board):
         tensor[9].fill(1.0)
+
+    # Planes 10-11: stone reachability (BFS distance)
+    tensor[10] = 1.0 - _bfs_reachability(board, player)   # 1=close, 0=far
+    tensor[11] = 1.0 - _bfs_reachability(board, opp)
+
+    # Planes 12-13: sealed territory
+    tensor[12] = _sealed_territory(board, player)
+    tensor[13] = _sealed_territory(board, opp)
+
+    # Planes 14-15: mobility
+    tensor[14] = _mobility_plane(board, player)
+    tensor[15] = _mobility_plane(board, opp)
+
+    # Plane 16: game progress
+    # Estimate progress from wall count (each turn places 1 wall, max ~80 walls in a game)
+    total_walls = int(np.count_nonzero(board.walls_top) + np.count_nonzero(board.walls_left))
+    max_walls = 2 * n * (n - 1)  # 84 for 7x7
+    tensor[16].fill(min(total_walls / max_walls, 1.0))
 
     return tensor
 
@@ -394,7 +480,8 @@ class WallGoGame(Game):
         n = tensor.shape[1]
 
         # Cell-centered planes: transform with coord_fn directly.
-        for plane in (0, 1, 6, 7, 8, 9):
+        # Planes 0,1 = stones; 6-16 = edges, territory, reachability, sealed, mobility, progress
+        for plane in (0, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
             for y in range(n):
                 for x in range(n):
                     ny, nx = coord_fn(y, x)

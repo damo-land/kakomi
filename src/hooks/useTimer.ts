@@ -10,6 +10,8 @@ export function useTimer(
   tickTimer: () => void,
   timeout: () => void,
   paused: boolean = false,
+  /** Changes each turn to guarantee the timer effect re-fires. */
+  turnKey: string = '',
 ) {
   const timeoutFiredRef = useRef(false);
 
@@ -35,5 +37,5 @@ export function useTimer(
     }, 1000);
 
     return () => clearInterval(id);
-  }, [phase, turnTimeRemaining, turnTimeLimit, tickTimer, timeout, paused]);
+  }, [phase, turnTimeRemaining, turnTimeLimit, tickTimer, timeout, paused, turnKey]);
 }

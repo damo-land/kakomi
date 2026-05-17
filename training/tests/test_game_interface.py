@@ -185,7 +185,7 @@ class TestBoardTensor:
         board = self.game.getInitBoard()
         tensor = board_to_tensor(board, 1)
         assert tensor.shape == (NUM_PLANES, 7, 7)
-        assert tensor.shape == (10, 7, 7)
+        assert tensor.shape == (17, 7, 7)
 
     def test_tensor_dtype(self):
         board = self.game.getInitBoard()

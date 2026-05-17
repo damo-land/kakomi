@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Cell, GameState, PlayerColor } from '@/lib/types';
 
-export type MoveQuality = 'excellent' | 'great' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+export type MoveQuality = 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder';
 
 export interface MoveEvaluation {
   player: PlayerColor;
@@ -30,15 +30,30 @@ export interface GameAnalysis {
 }
 
 function classifyDrop(drop: number): MoveQuality {
-  if (drop <= 0.02) return 'excellent';
-  if (drop <= 0.05) return 'great';
-  if (drop <= 0.10) return 'good';
-  if (drop <= 0.15) return 'inaccuracy';
-  if (drop <= 0.25) return 'mistake';
+  if (drop <= 0.03) return 'good';
+  if (drop <= 0.08) return 'ok';
+  if (drop <= 0.20) return 'inaccuracy';
+  if (drop <= 0.50) return 'mistake';
   return 'blunder';
 }
 
-const QUALITIES: MoveQuality[] = ['excellent', 'great', 'good', 'inaccuracy', 'mistake', 'blunder'];
+const QUALITIES: MoveQuality[] = ['good', 'ok', 'inaccuracy', 'mistake', 'blunder'];
+
+/** Evaluate a single board position via the server API. */
+async function evaluatePosition(
+  board: Cell[][],
+  player: PlayerColor,
+  players: PlayerColor[],
+): Promise<number> {
+  const res = await fetch('/api/ai/eval', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ board, player, players }),
+  });
+  if (!res.ok) throw new Error('Eval failed');
+  const { value } = await res.json();
+  return value;
+}
 
 export function useGameAnalysis(state: GameState): GameAnalysis | null {
   const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
@@ -63,26 +78,29 @@ export function useGameAnalysis(state: GameState): GameAnalysis | null {
     const player2 = players[1];
 
     async function run() {
-      const { predict } = await import('@/lib/ai/neural');
-
       const values: number[] = [];
       const totalPositions = boards.length;
 
-      // Evaluate each board position
       for (let i = 0; i < totalPositions; i++) {
         if (runIdRef.current !== runId) return;
 
         const board = boards[i];
-        // Determine whose turn it is at this position
-        // Position 0 = start, position i = after move i-1
-        // Moves alternate between players starting with moveLog[0].player
-        const currentPlayer = i === 0 ? player1 : (moveLog[i - 1]?.player === player1 ? player2 : player1);
+        // Position i = board before move i is played. Current player = who is about to move.
+        // For the last position (after all moves), use the opponent of whoever moved last.
+        const currentPlayer = i < moveLog.length
+          ? moveLog[i].player
+          : (moveLog.length > 0
+            ? (moveLog[moveLog.length - 1].player === player1 ? player2 : player1)
+            : player1);
 
-        const { value } = await predict(board, currentPlayer, currentPlayer === player1 ? player2 : player1, players);
-
-        // Normalize to player 1's perspective
-        const v1 = currentPlayer === player1 ? value : -value;
-        values.push(v1);
+        try {
+          const value = await evaluatePosition(board, currentPlayer, players);
+          // Normalize to player 1's perspective
+          const v1 = currentPlayer === player1 ? value : -value;
+          values.push(v1);
+        } catch {
+          values.push(0);
+        }
 
         if (runIdRef.current !== runId) return;
 
@@ -102,9 +120,6 @@ export function useGameAnalysis(state: GameState): GameAnalysis | null {
         const valueBefore = values[i] ?? 0;
         const valueAfter = values[i + 1] ?? 0;
 
-        // Value drop from the moving player's perspective
-        // If player1 moved: drop = valueBefore - valueAfter (positive means player1 lost value)
-        // If player2 moved: drop = valueAfter - valueBefore (since values are from p1 perspective, p2 wants value to decrease)
         const drop = player === player1
           ? Math.max(0, valueBefore - valueAfter)
           : Math.max(0, valueAfter - valueBefore);
@@ -118,7 +133,6 @@ export function useGameAnalysis(state: GameState): GameAnalysis | null {
         });
       }
 
-      // Build summary
       const summary = createEmptySummary(players);
       for (const move of moves) {
         summary[move.player][move.quality]++;

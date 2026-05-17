@@ -38,18 +38,45 @@ MAX_MOVES = 200  # Safety net: discard games that exceed this length
 # Episode logic — shared by sequential and parallel paths
 # ---------------------------------------------------------------------------
 
+def _compute_final_ownership(board, game) -> np.ndarray:
+    """Compute per-cell ownership from terminal board state.
+    Returns 7x7 array: +1 = player 1 territory, -1 = player 2, 0 = neutral."""
+    n = board.size
+    ownership = np.zeros((n, n), dtype=np.float32)
+    territory = board.get_territory_map()
+    for player_val, cells in territory.items():
+        for (y, x) in cells:
+            ownership[y][x] = float(player_val)
+    # Mark stone positions as owned by the stone's player
+    for y in range(n):
+        for x in range(n):
+            if board.stones[y][x] != 0:
+                ownership[y][x] = float(board.stones[y][x])
+    return ownership
+
+
+def _compute_final_score(board) -> int:
+    """Compute final score difference (P1 territory - P2 territory)."""
+    scores = board.get_scores()
+    return scores.get(1, 0) - scores.get(-1, 0)
+
+
 def _run_episode(game, nnet, args):
     """Execute one self-play episode.
 
-    Returns list of (board_tensor, pi, v) training examples.
-    Standalone function so it can be called from both the main process
-    (sequential) and worker processes (parallel).
+    Returns list of (board_tensor, pi_or_None, v, ownership, score) training examples.
+    pi is None for fast-search moves (playout cap randomization) — these
+    contribute value/ownership/score targets only.
     """
     mcts = MCTS(game, nnet, args)
     trainExamples = []
     board = game.getInitBoard()
     curPlayer = 1
     episodeStep = 0
+
+    full_sims = args.numMCTSSims
+    fast_sims = max(full_sims // 4, 10)
+    playout_cap_prob = getattr(args, 'playout_cap_prob', 0.25)
 
     while True:
         episodeStep += 1
@@ -60,20 +87,59 @@ def _run_episode(game, nnet, args):
         canonicalBoard = game.getCanonicalForm(board, curPlayer)
         temp = int(episodeStep < args.tempThreshold)
 
-        pi = mcts.getActionProb(canonicalBoard, temp=temp)
+        # Playout cap randomization: 25% full search, 75% fast search
+        use_full = np.random.random() < playout_cap_prob
+        sims = full_sims if use_full else fast_sims
+
+        pi = mcts.getActionProb(canonicalBoard, temp=temp, num_sims=sims)
         sym = game.getSymmetries(canonicalBoard, pi)
-        for b, p in sym:
-            trainExamples.append([b, curPlayer, p, None])
+        for sym_idx, (b, p) in enumerate(sym):
+            # Store pi only for full-search positions; None for fast-search
+            trainExamples.append([b, curPlayer, p if use_full else None, sym_idx])
 
         action = np.random.choice(len(pi), p=pi)
         board, curPlayer = game.getNextState(board, curPlayer, action)
 
         r = game.getGameEnded(board, curPlayer)
         if r != 0:
-            return [
-                (x[0], x[2], r * ((-1) ** (x[1] != curPlayer)))
-                for x in trainExamples
-            ]
+            ownership = _compute_final_ownership(board, game)
+            score_diff = _compute_final_score(board)
+
+            # Get symmetry coord functions for transforming ownership
+            from wallgo.WallGoGame import SYMMETRY_FNS
+            n = board.size
+
+            # Max possible territory on a 7×7 board (all 49 cells)
+            max_territory = n * n
+
+            results = []
+            for x in trainExamples:
+                player_sign = 1 if x[1] == 1 else -1
+                sym_idx = x[3]  # symmetry index stored during self-play
+
+                # Transform ownership map with the same symmetry as the board tensor
+                _, coord_fn = SYMMETRY_FNS[sym_idx]
+                own_transformed = np.zeros((n, n), dtype=np.float32)
+                for y in range(n):
+                    for xc in range(n):
+                        ny, nx = coord_fn(y, xc)
+                        own_transformed[ny][nx] = ownership[y][xc]
+                own_transformed = own_transformed * player_sign
+
+                # Value target: 50% binary outcome + 50% normalized score margin.
+                # The score margin gives richer gradient signal, especially for close games.
+                binary_outcome = float(r * ((-1) ** (x[1] != curPlayer)))
+                score_margin = float(np.clip(score_diff * player_sign / max_territory, -1.0, 1.0))
+                value_target = 0.5 * binary_outcome + 0.5 * score_margin
+
+                results.append((
+                    x[0],                                  # board tensor (already transformed)
+                    x[2],                                  # policy (or None)
+                    value_target,                          # mixed value target
+                    own_transformed,                       # ownership (transformed + player-relative)
+                    score_diff * player_sign,              # score (player-relative)
+                ))
+            return results
 
 
 # ---------------------------------------------------------------------------
@@ -141,6 +207,16 @@ class Coach:
         self.args = args
         self.trainExamplesHistory = []
         self.skipFirstSelfPlay = False
+        self.monitor = None
+
+        # Initialize training monitor if available
+        try:
+            from training_monitor import TrainingMonitor
+            self.monitor = TrainingMonitor(
+                auto_stop=getattr(args, 'auto_stop', False),
+            )
+        except ImportError:
+            pass
 
     def executeEpisode(self):
         """Execute one episode of self-play (sequential path)."""
@@ -157,6 +233,9 @@ class Coach:
 
         if use_parallel:
             log.info(f'Parallel self-play: {num_workers} workers (CPU inference)')
+
+        if self.monitor:
+            self.monitor.notify_start(vars(self.args))
 
         for i in range(1, self.args.numIters + 1):
             log.info(f'Starting Iter #{i} ...')
@@ -198,10 +277,19 @@ class Coach:
             self.pnet.load_checkpoint(
                 folder=self.args.checkpoint, filename='temp.pth.tar'
             )
-            pmcts = MCTS(self.game, self.pnet, self.args)
 
-            self.nnet.train(trainExamples)
-            nmcts = MCTS(self.game, self.nnet, self.args)
+            # Arena evaluation: deterministic mode, optionally fewer sims
+            from copy import copy
+            arena_args = copy(self.args)
+            arena_args.gumbel_scale = 0.0
+            arena_sims = getattr(self.args, 'arena_mcts_sims', None)
+            if arena_sims:
+                arena_args.numMCTSSims = arena_sims
+
+            pmcts = MCTS(self.game, self.pnet, arena_args)
+
+            train_losses = self.nnet.train(trainExamples)
+            nmcts = MCTS(self.game, self.nnet, arena_args)
 
             log.info('PITTING AGAINST PREVIOUS VERSION')
             arena = Arena(
@@ -214,10 +302,12 @@ class Coach:
             log.info(
                 f'NEW/PREV WINS : {nwins} / {pwins} ; DRAWS : {draws}'
             )
-            if (
-                pwins + nwins == 0
-                or float(nwins) / (pwins + nwins) < self.args.updateThreshold
-            ):
+            accepted = (
+                pwins + nwins > 0
+                and float(nwins) / (pwins + nwins) >= self.args.updateThreshold
+            )
+
+            if not accepted:
                 log.info('REJECTING NEW MODEL')
                 self.nnet.load_checkpoint(
                     folder=self.args.checkpoint, filename='temp.pth.tar'
@@ -229,6 +319,15 @@ class Coach:
                 )
                 self.nnet.save_checkpoint(
                     folder=self.args.checkpoint, filename='best.pth.tar'
+                )
+
+            # Training monitor
+            if self.monitor:
+                self.monitor.log_iteration(
+                    iteration=i,
+                    nwins=nwins, pwins=pwins, draws=draws,
+                    accepted=accepted,
+                    losses=train_losses or {},
                 )
 
     def _parallel_self_play(self, iterationTrainExamples, num_workers):

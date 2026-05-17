@@ -126,7 +126,11 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
       </div>
 
       {/* AI analysis */}
-      <AnalysisPanel analysis={analysis ?? null} players={state.players} />
+      <AnalysisPanel
+        analysis={analysis ?? null}
+        players={state.players}
+        playerNames={Object.fromEntries(state.players.map(p => [p, getPlayerName(p)])) as Record<PlayerColor, string>}
+      />
 
       {/* Rating change indicator */}
       {ratingChange && (

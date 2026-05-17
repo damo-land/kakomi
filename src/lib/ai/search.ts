@@ -15,9 +15,33 @@ interface ScoredAction {
 /** Sentinel thrown when time runs out during search. */
 class TimeoutError extends Error {}
 
+// ── Transposition table ──
+
+const enum TTFlag { EXACT, LOWER, UPPER }
+
+interface TTEntry {
+  score: number;
+  depth: number;
+  flag: TTFlag;
+}
+
 /**
- * Get territory counts for AI and opponents before a wall is placed.
+ * Compute a fast hash for a board position + current player.
+ * Not cryptographic — just needs to be collision-resistant enough for game tree.
  */
+function boardHash(board: Cell[][], player: PlayerColor): string {
+  let h = player as string;
+  for (let y = 0; y < board.length; y++) {
+    for (let x = 0; x < board.length; x++) {
+      const c = board[y][x];
+      h += (c.stone || '.') + (c.wallTop || '.') + (c.wallLeft || '.');
+    }
+  }
+  return h;
+}
+
+// ── Territory helpers ──
+
 function getTerritorySnapshot(
   board: Cell[][],
   aiPlayer: PlayerColor,
@@ -32,10 +56,46 @@ function getTerritorySnapshot(
   return { ai, opp };
 }
 
-/**
- * Enumerate all legal actions for a player on a given board.
- * Returns array of { action, boardAfter, score } for further evaluation.
- */
+function isSurroundedByTerritory(
+  board: Cell[][],
+  pos: Pos,
+  aiPlayer: PlayerColor,
+  territorySet: Set<string>,
+): boolean {
+  const size = board.length;
+  const cell = board[pos.y][pos.x];
+
+  if (pos.y > 0 && !cell.wallTop) {
+    const nKey = `${pos.x},${pos.y - 1}`;
+    const nStone = board[pos.y - 1][pos.x].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  if (pos.y < size - 1 && !board[pos.y + 1][pos.x].wallTop) {
+    const nKey = `${pos.x},${pos.y + 1}`;
+    const nStone = board[pos.y + 1][pos.x].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  if (pos.x > 0 && !cell.wallLeft) {
+    const nKey = `${pos.x - 1},${pos.y}`;
+    const nStone = board[pos.y][pos.x - 1].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+  if (pos.x < size - 1 && !board[pos.y][pos.x + 1].wallLeft) {
+    const nKey = `${pos.x + 1},${pos.y}`;
+    const nStone = board[pos.y][pos.x + 1].stone;
+    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
+  }
+
+  return true;
+}
+
+function getNextPlayer(player: PlayerColor, players: PlayerColor[]): PlayerColor {
+  const idx = players.indexOf(player);
+  return players[(idx + 1) % players.length];
+}
+
+// ── Move enumeration ──
+
 function enumerateAndScore(
   board: Cell[][],
   player: PlayerColor,
@@ -47,7 +107,6 @@ function enumerateAndScore(
   const stones = getPlayerStones(board, player);
   const results: ScoredAction[] = [];
 
-  // Pre-compute AI territory on the original board for idle-move detection
   const preMoveTerritory = player === aiPlayer
     ? getTerritoryMap(board, players)[aiPlayer]
     : undefined;
@@ -67,17 +126,10 @@ function enumerateAndScore(
 
       const snapshot = getTerritorySnapshot(boardAfterMove, aiPlayer, players);
 
-      // Build moveInfo for idle-move detection using pre-move territory.
-      // A stone's cell isn't in the territory set (occupied cells aren't "empty"),
-      // so check adjacency: the stone is "inside" territory if all its neighbours
-      // are either territory, walls, edges, or own stones.
       const moveInfo: MoveInfo | undefined = player === aiPlayer
         ? { from, to }
         : undefined;
 
-      // Override: check if from/to are inside settled AI territory on the
-      // pre-move board. Since stones occupy cells (not in territory set),
-      // check if the stone is surrounded by AI territory / walls / edges.
       let fromInTerritory = false;
       let toInTerritory = false;
       if (preMoveTerritory && moveInfo) {
@@ -92,7 +144,6 @@ function enumerateAndScore(
         const boardAfterWall = cloneBoard(boardAfterMove);
         placeWall(boardAfterWall, wall, player);
 
-        // Only pass moveInfo when both from and to are within AI territory
         const effectiveMoveInfo = (fromInTerritory && toInTerritory)
           ? moveInfo
           : undefined;
@@ -111,74 +162,35 @@ function enumerateAndScore(
   return results;
 }
 
-/**
- * Check if a stone position is "inside" settled territory — i.e., all
- * walkable neighbours (respecting walls) are either AI territory or AI stones.
- */
-function isSurroundedByTerritory(
-  board: Cell[][],
-  pos: Pos,
-  aiPlayer: PlayerColor,
-  territorySet: Set<string>,
-): boolean {
-  const size = board.length;
-  const cell = board[pos.y][pos.x];
+// ── Alpha-beta with transposition table ──
 
-  // Check each direction: if no wall blocks, the neighbour must be territory or own stone
-  // Up
-  if (pos.y > 0 && !cell.wallTop) {
-    const nKey = `${pos.x},${pos.y - 1}`;
-    const nStone = board[pos.y - 1][pos.x].stone;
-    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
-  }
-  // Down
-  if (pos.y < size - 1 && !board[pos.y + 1][pos.x].wallTop) {
-    const nKey = `${pos.x},${pos.y + 1}`;
-    const nStone = board[pos.y + 1][pos.x].stone;
-    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
-  }
-  // Left
-  if (pos.x > 0 && !cell.wallLeft) {
-    const nKey = `${pos.x - 1},${pos.y}`;
-    const nStone = board[pos.y][pos.x - 1].stone;
-    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
-  }
-  // Right
-  if (pos.x < size - 1 && !board[pos.y][pos.x + 1].wallLeft) {
-    const nKey = `${pos.x + 1},${pos.y}`;
-    const nStone = board[pos.y][pos.x + 1].stone;
-    if (!territorySet.has(nKey) && nStone !== aiPlayer) return false;
-  }
-
-  return true;
-}
-
-/**
- * Get the next player in turn order after the given player.
- */
-function getNextPlayer(player: PlayerColor, players: PlayerColor[]): PlayerColor {
-  const idx = players.indexOf(player);
-  return players[(idx + 1) % players.length];
-}
-
-/**
- * Recursive minimax from the AI's perspective with time checking.
- * Throws TimeoutError if deadline exceeded.
- */
-function minimax(
+function alphaBeta(
   board: Cell[][],
   aiPlayer: PlayerColor,
   currentPlayer: PlayerColor,
   players: PlayerColor[],
   config: AIConfig,
   depthRemaining: number,
+  alpha: number,
+  beta: number,
   pruneWidth: number,
   deadline: number,
+  tt: Map<string, TTEntry>,
 ): number {
   if (Date.now() > deadline) throw new TimeoutError();
 
   if (depthRemaining === 0) {
     return evaluateBoard(board, aiPlayer, players, config.weights).total;
+  }
+
+  const hash = boardHash(board, currentPlayer);
+
+  // Transposition table lookup
+  const cached = tt.get(hash);
+  if (cached && cached.depth >= depthRemaining) {
+    if (cached.flag === TTFlag.EXACT) return cached.score;
+    if (cached.flag === TTFlag.LOWER && cached.score >= beta) return cached.score;
+    if (cached.flag === TTFlag.UPPER && cached.score <= alpha) return cached.score;
   }
 
   const candidates = enumerateAndScore(board, currentPlayer, aiPlayer, players, config, deadline);
@@ -189,40 +201,69 @@ function minimax(
   const isMaximizing = currentPlayer === aiPlayer;
   const nextPlayer = getNextPlayer(currentPlayer, players);
 
-  // Prune to top candidates if configured
+  // Move ordering: sort by heuristic score so alpha-beta cuts early
+  candidates.sort((a, b) => isMaximizing ? b.score - a.score : a.score - b.score);
+
+  // Prune to top candidates
   let selected = candidates;
   if (pruneWidth > 0 && candidates.length > pruneWidth) {
-    candidates.sort((a, b) => isMaximizing ? b.score - a.score : a.score - b.score);
     selected = candidates.slice(0, pruneWidth);
   }
 
-  let best = isMaximizing ? -Infinity : Infinity;
+  const origAlpha = alpha;
+  let bestScore = isMaximizing ? -Infinity : Infinity;
+
   for (const candidate of selected) {
     if (Date.now() > deadline) throw new TimeoutError();
 
-    const score = minimax(
+    const score = alphaBeta(
       candidate.boardAfter,
       aiPlayer,
       nextPlayer,
       players,
       config,
       depthRemaining - 1,
+      alpha,
+      beta,
       pruneWidth,
       deadline,
+      tt,
     );
+
     if (isMaximizing) {
-      if (score > best) best = score;
+      if (score > bestScore) bestScore = score;
+      if (score > alpha) alpha = score;
     } else {
-      if (score < best) best = score;
+      if (score < bestScore) bestScore = score;
+      if (score < beta) beta = score;
     }
+
+    // Alpha-beta cutoff
+    if (alpha >= beta) break;
   }
 
-  return best;
+  // Store in transposition table
+  let flag: TTFlag;
+  if (isMaximizing) {
+    if (bestScore <= origAlpha) flag = TTFlag.UPPER;
+    else if (bestScore >= beta) flag = TTFlag.LOWER;
+    else flag = TTFlag.EXACT;
+  } else {
+    if (bestScore >= beta) flag = TTFlag.LOWER;
+    else if (bestScore <= origAlpha) flag = TTFlag.UPPER;
+    else flag = TTFlag.EXACT;
+  }
+
+  tt.set(hash, { score: bestScore, depth: depthRemaining, flag });
+
+  return bestScore;
 }
 
+// ── Public API ──
+
 /**
- * Find the best move for an AI player using iterative deepening with a time limit.
- * Always completes depth-1 (greedy), then deepens until time runs out.
+ * Find the best move using iterative deepening alpha-beta with
+ * transposition table and move ordering.
  */
 export function findBestAction(
   board: Cell[][],
@@ -231,8 +272,9 @@ export function findBestAction(
   config: AIConfig,
 ): PlayerAction | null {
   const deadline = Date.now() + config.timeLimitMs;
+  const tt = new Map<string, TTEntry>();
 
-  // --- Depth-1: enumerate and score all candidates ---
+  // Depth-1: enumerate and score all candidates
   let candidates: ScoredAction[];
   try {
     candidates = enumerateAndScore(board, aiPlayer, aiPlayer, players, config, deadline);
@@ -243,13 +285,14 @@ export function findBestAction(
 
   if (candidates.length === 0) return null;
 
+  // Move ordering: best first
   candidates.sort((a, b) => b.score - a.score);
 
-  // Apply noise and select best at depth-1 (our baseline result)
+  // Apply noise and select best at depth-1 (baseline)
   let bestCandidates = applyNoiseAndSort(candidates, config);
   let bestAction = pickFromTopN(bestCandidates, config.topNRandomSelection);
 
-  // --- Iterative deepening: depth 2, 3, ... until time runs out ---
+  // Iterative deepening: depth 2, 3, ... until time runs out
   const nextPlayer = getNextPlayer(aiPlayer, players);
   const pruneWidth = config.pruneWidth || 0;
   let depth = 2;
@@ -264,21 +307,96 @@ export function findBestAction(
       for (const candidate of topCandidates) {
         if (Date.now() > deadline) throw new TimeoutError();
 
-        candidate.score = minimax(
+        candidate.score = alphaBeta(
           candidate.boardAfter,
           aiPlayer,
           nextPlayer,
           players,
           config,
           depth - 1,
+          -Infinity,
+          Infinity,
           pruneWidth,
           deadline,
+          tt,
         );
       }
 
       // Completed this depth — update best result
+      // Re-sort candidates by new scores for next iteration's move ordering
+      topCandidates.sort((a, b) => b.score - a.score);
       bestCandidates = applyNoiseAndSort(topCandidates, config);
       bestAction = pickFromTopN(bestCandidates, config.topNRandomSelection);
+      depth++;
+    } catch (e) {
+      if (e instanceof TimeoutError) break;
+      throw e;
+    }
+  }
+
+  return bestAction;
+}
+
+/**
+ * Find the best move using neural policy to select candidates,
+ * then deep alpha-beta search with heuristic evaluation.
+ * Requires pre-selected candidate actions (from neural policy).
+ */
+export function findBestActionFromCandidates(
+  board: Cell[][],
+  aiPlayer: PlayerColor,
+  players: PlayerColor[],
+  config: AIConfig,
+  candidateActions: PlayerAction[],
+): PlayerAction | null {
+  const deadline = Date.now() + config.timeLimitMs;
+  const tt = new Map<string, TTEntry>();
+
+  // Score each neural-selected candidate
+  const candidates: ScoredAction[] = [];
+  for (const action of candidateActions) {
+    const boardAfter = cloneBoard(board);
+    if (action.from.x !== action.to.x || action.from.y !== action.to.y) {
+      boardAfter[action.from.y][action.from.x].stone = null;
+      boardAfter[action.to.y][action.to.x].stone = aiPlayer;
+    }
+    placeWall(boardAfter, action.wall, aiPlayer);
+
+    const score = evaluateBoard(boardAfter, aiPlayer, players, config.weights).total;
+    candidates.push({ action, boardAfter, score });
+  }
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => b.score - a.score);
+  let bestAction = candidates[0].action;
+
+  // Iterative deepening alpha-beta on the neural-selected candidates
+  const nextPlayer = getNextPlayer(aiPlayer, players);
+  let depth = 2;
+
+  while (Date.now() < deadline) {
+    try {
+      for (const candidate of candidates) {
+        if (Date.now() > deadline) throw new TimeoutError();
+
+        candidate.score = alphaBeta(
+          candidate.boardAfter,
+          aiPlayer,
+          nextPlayer,
+          players,
+          config,
+          depth - 1,
+          -Infinity,
+          Infinity,
+          0, // no pruning at inner nodes — candidates already filtered by neural policy
+          deadline,
+          tt,
+        );
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      bestAction = candidates[0].action;
       depth++;
     } catch (e) {
       if (e instanceof TimeoutError) break;
@@ -326,7 +444,6 @@ export function findBestPlacement(
     }
   }
 
-  // Add noise and pick from top 3
   for (const c of candidates) {
     c.score += (Math.random() * 2 - 1) * 0.5;
   }

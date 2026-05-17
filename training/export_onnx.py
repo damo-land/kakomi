@@ -1,5 +1,7 @@
 """
-Export trained PyTorch model to ONNX for browser inference.
+Export trained PyTorch model to ONNX for browser/server inference.
+
+Only exports policy + value heads (ownership and score are training-only).
 
 Usage:
     python export_onnx.py
@@ -8,19 +10,34 @@ Usage:
 
 import argparse
 import logging
+import os
 from types import SimpleNamespace
 
 import numpy as np
 import torch
+import torch.nn as nn
 
-from wallgo.WallGoGame import WallGoGame
+from wallgo.WallGoGame import WallGoGame, NUM_PLANES
 from wallgo.pytorch.NNet import NNet
+from wallgo.pytorch.WallGoNNet import WallGoNNet
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s %(name)s %(levelname)s: %(message)s'
 )
 log = logging.getLogger(__name__)
+
+
+class WallGoNNetExport(nn.Module):
+    """Wrapper that only returns policy + value (drops ownership + score)."""
+
+    def __init__(self, full_model):
+        super().__init__()
+        self.model = full_model
+
+    def forward(self, x):
+        pi, v, _own, _sc = self.model(x)
+        return pi, v
 
 
 def main():
@@ -31,7 +48,7 @@ def main():
 
     args = SimpleNamespace(
         num_channels=128,
-        num_res_blocks=6,
+        num_res_blocks=10,
         lr=0.001,
         dropout=0.3,
         epochs=10,
@@ -48,16 +65,17 @@ def main():
     nnet.load_checkpoint(folder, filename)
     nnet.nnet.eval()
 
-    # Move to CPU for ONNX export
-    model = nnet.nnet.cpu()
+    # Wrap to export only policy + value
+    export_model = WallGoNNetExport(nnet.nnet).cpu()
+    export_model.eval()
 
-    # Dummy input — 10 planes, see board_to_tensor in WallGoGame.py
-    dummy_input = torch.randn(1, 10, 7, 7)
+    # Dummy input — 17 planes
+    dummy_input = torch.randn(1, NUM_PLANES, 7, 7)
 
     # Export
     log.info(f'Exporting to {cli_args.output}...')
     torch.onnx.export(
-        model,
+        export_model,
         dummy_input,
         cli_args.output,
         input_names=['board'],
@@ -75,15 +93,15 @@ def main():
     import onnxruntime as ort
     session = ort.InferenceSession(cli_args.output)
 
-    test_input = np.random.randn(1, 10, 7, 7).astype(np.float32)
+    test_input = np.random.randn(1, NUM_PLANES, 7, 7).astype(np.float32)
     ort_result = session.run(None, {'board': test_input})
 
-    model.eval()
+    export_model.eval()
     with torch.no_grad():
-        pt_pi, pt_v = model(torch.FloatTensor(test_input))
+        pt_pi, pt_v = export_model(torch.FloatTensor(test_input))
 
     pt_pi_np = torch.exp(pt_pi).numpy()
-    ort_pi_np = np.exp(ort_result[0])  # ONNX outputs log_softmax
+    ort_pi_np = np.exp(ort_result[0])
 
     max_diff_pi = np.max(np.abs(pt_pi_np - ort_pi_np))
     max_diff_v = np.max(np.abs(pt_v.numpy() - ort_result[1]))
@@ -94,5 +112,4 @@ def main():
 
 
 if __name__ == '__main__':
-    import os
     main()

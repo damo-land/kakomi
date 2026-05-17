@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Cell, PlayerColor, Pos, WallSide, PlayerAction } from '@/lib/types';
+import { Cell, PlayerColor, PlayerAction } from '@/lib/types';
 import { cloneBoard, getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
 import { getLegalWallActions, placeWall } from '@/utils/wall';
@@ -13,10 +13,10 @@ import {
 
 const N = 7;
 const PLACE_OFFSET = 49;
-const NUM_SIMS = 200;
+const NUM_SIMS = 400;
 const CPUCT = 1.0;
 
-// Lazy-loaded ONNX session (persists across requests in the same serverless instance)
+// Lazy-loaded ONNX session
 let sessionPromise: Promise<import('onnxruntime-node').InferenceSession> | null = null;
 
 async function getSession() {
@@ -41,7 +41,6 @@ async function predict(
   const ort = await import('onnxruntime-node');
 
   const tensor9 = boardToTensor(board, player, opponent, players);
-  // Pad to 10 planes (plane 9 = placement indicator, always 0 during action phase)
   const tensor = new Float32Array(10 * N * N);
   tensor.set(tensor9);
 
@@ -122,12 +121,10 @@ async function mctsMove(
     for (let i = 0; i < ACTION_SIZE; i++) { if (mask[i] > 0) { hasMove = true; break; } }
 
     if (!hasMove) {
-      // Check if opponent has moves
       const mask2 = getValid(b, co);
       let opp = false;
       for (let i = 0; i < ACTION_SIZE; i++) { if (mask2[i] > 0) { opp = true; break; } }
       if (opp) return await simulate(b, co, cp, depth + 1);
-      // Terminal — score
       const t = getTerritoryMap(b, players);
       const own = t[player]?.size ?? 0;
       const oppS = t[opponent]?.size ?? 0;
