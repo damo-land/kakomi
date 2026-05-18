@@ -61,7 +61,9 @@ export default function ProfilePage() {
     const { error: updateError } = await supabase
       .from('profiles')
       .update({ display_name: displayName })
-      .eq('id', user.id);
+      .eq('id', user.id)
+      .select()
+      .single();
     if (updateError) {
       setSaveError('Failed to save. Please try again.');
       return;
