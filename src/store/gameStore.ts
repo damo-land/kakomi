@@ -69,6 +69,7 @@ function createSnapshot(state: GameState): GameSnapshot {
     scores: { ...state.scores },
     scoreHistoryLength: state.scoreHistory.length,
     influenceHistoryLength: state.influenceHistory.length,
+    moveLog: [...state.moveLog],
   };
 }
 
@@ -481,8 +482,30 @@ function reducer(state: GameState, action: Action): GameState {
 
     case 'UNDO': {
       if (state.history.length === 0) return state;
-      const snapshot = state.history[state.history.length - 1];
-      const newHistory = state.history.slice(0, -1);
+
+      // Push current state to future for redo
+      const future = [...state.future, createSnapshot(state)];
+
+      // Pop snapshots, skipping consecutive AI turns (selecting or placing) at the end
+      // of history. This ensures a single undo always lands on a human player's turn.
+      let historyArr = state.history;
+      let snapshot = historyArr[historyArr.length - 1];
+      historyArr = historyArr.slice(0, -1);
+
+      while (
+        historyArr.length > 0 &&
+        snapshot.aiConfig[snapshot.currentPlayer] !== undefined &&
+        (snapshot.phase === 'selecting' || snapshot.phase === 'placing')
+      ) {
+        snapshot = historyArr[historyArr.length - 1];
+        historyArr = historyArr.slice(0, -1);
+      }
+
+      // Mid-turn snapshots (phase 'moving') lack selectedPiece info; restore as 'selecting'
+      // so the player can re-select their stone from a clean state.
+      const restoredPhase = (snapshot.phase === 'moving' || snapshot.phase === 'walling')
+        ? 'selecting'
+        : snapshot.phase;
 
       const emptyTerritories: Partial<Record<PlayerColor, Set<string>>> = {};
       for (const p of state.players) {
@@ -495,7 +518,7 @@ function reducer(state: GameState, action: Action): GameState {
         boardSize: snapshot.boardSize,
         players: snapshot.players,
         aiConfig: snapshot.aiConfig,
-        phase: snapshot.phase,
+        phase: restoredPhase,
         currentPlayer: snapshot.currentPlayer,
         stonesPlaced: snapshot.stonesPlaced,
         scores: snapshot.scores,
@@ -504,9 +527,9 @@ function reducer(state: GameState, action: Action): GameState {
         stepsRemaining: 2,
         legalMoves: [],
         legalWalls: [],
-        history: newHistory,
-        future: [...state.future, createSnapshot(state)],
-        moveLog: snapshot.phase === 'selecting' ? state.moveLog.slice(0, -1) : state.moveLog,
+        history: historyArr,
+        future,
+        moveLog: snapshot.moveLog,
         winner: null,
         territories: emptyTerritories,
         neutralLocked: new Set<string>(),
@@ -530,13 +553,18 @@ function reducer(state: GameState, action: Action): GameState {
         emptyTerritories[p] = new Set();
       }
 
+      // Mid-turn snapshots lack selectedPiece/legalWalls; restore as 'selecting'
+      const restoredPhase = (snapshot.phase === 'moving' || snapshot.phase === 'walling')
+        ? 'selecting'
+        : snapshot.phase;
+
       const newState: GameState = {
         ...state,
         board: snapshot.board,
         boardSize: snapshot.boardSize,
         players: snapshot.players,
         aiConfig: snapshot.aiConfig,
-        phase: snapshot.phase,
+        phase: restoredPhase,
         currentPlayer: snapshot.currentPlayer,
         stonesPlaced: snapshot.stonesPlaced,
         scores: snapshot.scores,
@@ -547,6 +575,7 @@ function reducer(state: GameState, action: Action): GameState {
         legalWalls: [],
         history: [...state.history, createSnapshot(state)],
         future: newFuture,
+        moveLog: snapshot.moveLog,
         winner: null,
         territories: emptyTerritories,
         neutralLocked: new Set<string>(),

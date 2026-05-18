@@ -186,6 +186,7 @@ export interface GameSnapshot {
   scores: Partial<Record<PlayerColor, number>>;
   scoreHistoryLength: number;
   influenceHistoryLength: number;
+  moveLog: MoveLogEntry[];
 }
 
 export function posKey(p: Pos): string {
