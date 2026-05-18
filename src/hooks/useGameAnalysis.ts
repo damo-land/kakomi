@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Cell, GameState, PlayerColor } from '@/lib/types';
+import { predict } from '@/lib/ai/neural';
 
 export type MoveQuality = 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blunder';
 
@@ -39,19 +40,14 @@ function classifyDrop(drop: number): MoveQuality {
 
 const QUALITIES: MoveQuality[] = ['good', 'ok', 'inaccuracy', 'mistake', 'blunder'];
 
-/** Evaluate a single board position via the server API. */
+/** Evaluate a single board position using the client-side neural network. */
 async function evaluatePosition(
   board: Cell[][],
   player: PlayerColor,
   players: PlayerColor[],
 ): Promise<number> {
-  const res = await fetch('/api/ai/eval', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ board, player, players }),
-  });
-  if (!res.ok) throw new Error('Eval failed');
-  const { value } = await res.json();
+  const opponent = players.find(p => p !== player)!;
+  const { value } = await predict(board, player, opponent, players);
   return value;
 }
 
