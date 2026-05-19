@@ -69,7 +69,7 @@ def _stop_pod():
 
 # ── Plateau detection ──
 
-PLATEAU_WINDOW = 5
+PLATEAU_WINDOW = 15
 MAX_CONSECUTIVE_REJECTS = 8
 MIN_ELO_IMPROVEMENT = 20
 
@@ -90,20 +90,23 @@ def _detect_plateau(history: list) -> tuple:
         return True, f'Model rejected {consecutive_rejects} times in a row'
 
     # Check 2: Elo vs baseline stagnant
+    # ELO is only logged every 5 iterations, so we need far fewer samples
+    # than PLATEAU_WINDOW to detect a trend.
     recent = history[-PLATEAU_WINDOW:]
     elo_values = [e['elo_vs_baseline'] for e in recent if e.get('elo_vs_baseline') is not None]
-    if len(elo_values) >= PLATEAU_WINDOW:
+    if len(elo_values) >= 2:
         improvement = max(elo_values) - min(elo_values)
         if improvement < MIN_ELO_IMPROVEMENT:
-            return True, f'Elo vs baseline improved only {improvement:.0f} in last {PLATEAU_WINDOW} evals'
+            return True, f'Elo vs baseline improved only {improvement:.0f} in last {len(elo_values)} evals'
 
-    # Check 3: Win rate stagnant
-    win_rates = [e['win_rate'] for e in recent if e['win_rate'] is not None]
+    # Check 3: Win rate stagnant (only meaningful when arena games are played)
+    # With always-update (no arena), win_rate is always 0 — skip in that case.
+    win_rates = [e['win_rate'] for e in recent if e.get('win_rate', 0) > 0]
     if len(win_rates) >= PLATEAU_WINDOW:
         half = PLATEAU_WINDOW // 2
         best_recent = max(win_rates[-half:]) if win_rates[-half:] else 0
         best_earlier = max(win_rates[:half]) if win_rates[:half] else 0
-        if best_recent - best_earlier < 0.02:
+        if best_recent - best_earlier < 0.05:
             return True, f'Win rate stagnant: {best_recent:.1%} vs {best_earlier:.1%}'
 
     return False, ''
@@ -224,16 +227,13 @@ class TrainingMonitor:
 
     def _notify_iteration(self, iteration, win_rate, accepted, losses,
                           elo_vs_baseline, wall_hours, consecutive_rejects):
-        status = '✅ ACCEPTED' if accepted else '❌ REJECTED'
-        elo_str = f'{elo_vs_baseline:+.0f}' if elo_vs_baseline is not None else 'n/a'
+        elo_str = f'{elo_vs_baseline:+.0f}' if elo_vs_baseline is not None else '—'
 
         text = (
-            f'<b>Iteration {iteration}</b> — {status}\n'
-            f'Arena: {win_rate:.0%} win rate\n'
+            f'<b>Iteration {iteration}</b> — ✅ UPDATED\n'
             f'Loss: π={losses.get("pi", 0):.3f} v={losses.get("v", 0):.3f} '
             f'own={losses.get("own", 0):.3f} sc={losses.get("sc", 0):.3f}\n'
             f'Elo vs baseline: {elo_str}\n'
-            f'Rejects streak: {consecutive_rejects}\n'
             f'Wall time: {wall_hours:.1f}h'
         )
         _send_telegram(text)

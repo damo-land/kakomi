@@ -26,7 +26,6 @@ def main():
     parser.add_argument('--num-iters', type=int, default=200, help='Training iterations')
     parser.add_argument('--num-eps', type=int, default=100, help='Self-play games per iteration')
     parser.add_argument('--num-mcts-sims', type=int, default=200, help='MCTS simulations per move')
-    parser.add_argument('--arena-compare', type=int, default=60, help='Games for model comparison')
     parser.add_argument('--checkpoint', type=str, default='./checkpoints/', help='Checkpoint directory')
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
@@ -34,6 +33,12 @@ def main():
     parser.add_argument('--num-workers', type=int, default=24,
                         help='Parallel self-play workers (0=auto, 1=sequential)')
     parser.add_argument('--weight-decay', type=float, default=1e-4, help='AdamW weight decay')
+    parser.add_argument('--baseline-pit-interval', type=int, default=5,
+                        help='Evaluate vs baseline every N iterations')
+    parser.add_argument('--baseline-games', type=int, default=50,
+                        help='Games per baseline evaluation')
+    parser.add_argument('--baseline-mcts-sims', type=int, default=50,
+                        help='MCTS sims per move during baseline evaluation')
     parser.add_argument('--gumbel-top-k', type=int, default=16, help='Gumbel top-k candidates')
     parser.add_argument('--gumbel-scale', type=float, default=1.0,
                         help='Gumbel noise scale (0=deterministic)')
@@ -43,10 +48,8 @@ def main():
         numIters=cli_args.num_iters,
         numEps=cli_args.num_eps,
         tempThreshold=8,
-        updateThreshold=0.52,
         maxlenOfQueue=200000,
         numMCTSSims=cli_args.num_mcts_sims,
-        arenaCompare=cli_args.arena_compare,
         cpuct=1.5,
         checkpoint=cli_args.checkpoint,
 
@@ -64,8 +67,11 @@ def main():
         gumbel_scale=cli_args.gumbel_scale,
         maxvisit_init=50.0,
         value_scale=0.1,
-        # Arena uses fewer sims (evaluation, not training)
-        arena_mcts_sims=50,
+
+        # Baseline ELO tracking (AlphaZero always-update — no arena gate)
+        baseline_pit_interval=cli_args.baseline_pit_interval,
+        baseline_games=cli_args.baseline_games,
+        baseline_mcts_sims=cli_args.baseline_mcts_sims,
 
         # Coach params
         numItersForTrainExamplesHistory=10,

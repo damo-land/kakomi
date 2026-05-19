@@ -116,7 +116,7 @@ class NNet(NeuralNet):
                     # Target is in [-1, 1], convert to [0, 1] for BCE, clamp for safety
                     target_own_01 = torch.clamp((target_own + 1.0) / 2.0, 0.0, 1.0)
                     l_own = F.binary_cross_entropy(out_own[own_batch_idx], target_own_01)
-                    total_loss += 0.03 * l_own
+                    total_loss += 0.15 * l_own
                     own_losses.append(l_own.item())
 
                 # Score loss (if available) — check ALL examples in batch for valid score
@@ -129,8 +129,19 @@ class NNet(NeuralNet):
                     target_sc_idx = np.clip(target_sc_raw + 25, 0, NUM_SCORE_BUCKETS - 1).astype(np.int64)
                     target_sc_idx = torch.LongTensor(target_sc_idx).to(self.device)
                     l_sc = F.nll_loss(out_sc[sc_batch_idx], target_sc_idx)
-                    total_loss += 0.02 * l_sc
+                    total_loss += 0.07 * l_sc
                     sc_losses.append(l_sc.item())
+
+                    # Score CDF loss — ordinal gradient (KataGo-style)
+                    # Penalizes wrong buckets proportional to their distance from the truth,
+                    # giving richer gradient than NLL alone.
+                    sc_probs = torch.exp(out_sc[sc_batch_idx])           # (N, 51) softmax probs
+                    sc_cdf_pred = torch.cumsum(sc_probs, dim=1)          # (N, 51) predicted CDF
+                    bucket_ids = torch.arange(NUM_SCORE_BUCKETS, device=self.device).unsqueeze(0)  # (1, 51)
+                    target_expanded = target_sc_idx.unsqueeze(1)         # (N, 1)
+                    sc_cdf_target = (bucket_ids >= target_expanded).float()  # (N, 51) step function
+                    l_sc_cdf = torch.mean((sc_cdf_pred - sc_cdf_target) ** 2)
+                    total_loss += 0.07 * l_sc_cdf
 
                 # Backward
                 self.optimizer.zero_grad()

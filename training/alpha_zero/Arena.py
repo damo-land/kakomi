@@ -25,7 +25,7 @@ class Arena:
         self.game = game
         self.display = display
 
-    def playGame(self, verbose=False):
+    def playGame(self, verbose=False, max_moves=250):
         """
         Play one game. Returns 1 if player1 wins, -1 if player2 wins, 1e-4 for draw.
         """
@@ -36,14 +36,20 @@ class Arena:
 
         while True:
             it += 1
+            if it > max_moves:
+                return 1e-4  # safety: count as draw if game never ends
+
             canonicalBoard = self.game.getCanonicalForm(board, curPlayer)
 
             if verbose and self.display:
                 self.display(board)
 
+            valids = self.game.getValidMoves(canonicalBoard, 1)
+            if valids.sum() == 0:
+                return 1e-4  # no valid moves — treat as draw rather than crash
+
             action = players[curPlayer + 1](canonicalBoard)
 
-            valids = self.game.getValidMoves(canonicalBoard, 1)
             if valids[action] == 0:
                 log.error(f'Action {action} is not valid!')
                 log.error(f'valids = {valids}')

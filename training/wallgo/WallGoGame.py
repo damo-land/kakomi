@@ -468,6 +468,8 @@ class WallGoGame(Game):
                     mapped_stone = new_rank[stone_idx]
                 else:
                     mapped_stone = stone_idx
+                if not (0 <= mapped_stone < NUM_STONES):
+                    continue  # safety: skip if stone re-indexing produces an invalid index
                 new_pi[encode_move(mapped_stone, nd_y, nd_x, nws)] = p_val
 
             result.append((new_tensor, new_pi.astype(np.float32)))
