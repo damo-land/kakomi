@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { trackEvent } from '@/lib/clarity';
 
 export default function SignupPage() {
   return (
@@ -57,6 +58,7 @@ function SignupForm() {
       setError(error.message);
       setLoading(false);
     } else {
+      trackEvent('sign_up');
       setSuccess(true);
       setLoading(false);
     }

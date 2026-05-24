@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { trackEvent } from '@/lib/clarity';
 
 export default function OnboardingPage() {
   const { user, loading, needsOnboarding, refreshProfile } = useAuth();
@@ -91,6 +92,7 @@ export default function OnboardingPage() {
       return;
     }
 
+    trackEvent('onboarding_complete');
     await refreshProfile();
     router.replace('/');
   };

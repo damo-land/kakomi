@@ -12,6 +12,7 @@ import { useGameRecorder } from '@/hooks/useGameRecorder';
 import { Game } from '@/components/Game';
 import type { GameRecord } from '@/lib/supabase/types';
 import type { Pos, PlayerColor, Handicaps, PlayerAction } from '@/lib/types';
+import { trackEvent } from '@/lib/clarity';
 
 // Helper: get filled players from a game record
 function getFilledPlayers(record: GameRecord): { color: PlayerColor; userId: string }[] {
@@ -181,11 +182,13 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
 
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps,
           Object.keys(identities).length > 0 ? identities : undefined);
+        trackEvent('game_start_online');
         setLoading(false);
       })
       .catch(() => {
         // Even if profile fetch completely fails, still initialize the game
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps);
+        trackEvent('game_start_online');
         setLoading(false);
       });
   }, [gameRecord, user, gameId, state.gameId, setOnlineGame]);

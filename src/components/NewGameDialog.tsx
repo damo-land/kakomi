@@ -5,6 +5,7 @@ import { Plus, X, Link as LinkIcon } from 'react-feather';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
+import { trackEvent } from '@/lib/clarity';
 
 type Mode = 'local' | 'online';
 
@@ -120,6 +121,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       });
       const data = await res.json();
       if (data.invite_code && data.gameId) {
+        trackEvent('invite_created');
         if (copyLink) {
           const link = `${window.location.origin}/play/join/${data.invite_code}`;
           navigator.clipboard.writeText(link).catch(() => {});
@@ -147,6 +149,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       });
       const data = await res.json();
       if (data.gameId) {
+        trackEvent('invite_joined');
         onClose();
         router.push(`/play/${data.gameId}`);
       } else {

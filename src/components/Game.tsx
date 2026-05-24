@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Award, Heart, Flag, Wifi, WifiOff } from 'react-feather';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -21,6 +21,7 @@ import { MoveHistory } from './MoveHistory';
 import { useGameAnalysis } from '@/hooks/useGameAnalysis';
 import { PLAYER_CONFIG, type Pos, type WallAction, type Handicaps, type PlayerColor, type AIDifficulty, type PlayerAction } from '@/lib/types';
 import type { ConnectionStatus } from '@/hooks/useMultiplayerSync';
+import { trackEvent } from '@/lib/clarity';
 
 const mqSubscribe = (cb: () => void) => {
   const mq = window.matchMedia('(min-width: 768px)');
@@ -55,6 +56,7 @@ export function Game({ online }: GameProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
   const searchParams = useSearchParams();
+  const firedGameCompleteRef = useRef(false);
   const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
 
   useEffect(() => {
@@ -166,16 +168,26 @@ export function Game({ online }: GameProps) {
   }, []);
 
   const handleStartGame = useCallback((timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => {
+    firedGameCompleteRef.current = false;
+    trackEvent('game_start_local');
     newGame(timeLimit, boardSize, players, handicaps, aiConfig);
   }, [newGame]);
 
   const handleResign = useCallback(() => {
+    trackEvent('resign');
     if (isOnline) {
       online.onResign();
     } else {
       resign(state.currentPlayer);
     }
   }, [isOnline, online, resign, state.currentPlayer]);
+
+  useEffect(() => {
+    if (state.phase === 'finished' && !firedGameCompleteRef.current) {
+      firedGameCompleteRef.current = true;
+      trackEvent('game_complete');
+    }
+  }, [state.phase]);
 
   const handlePlayAgain = isOnline ? online.onPlayAgain : handleNewGame;
 
