@@ -104,11 +104,6 @@ export function Cell({
         </button>
       )}
 
-      {/* Stay in place indicator */}
-      {isLegalMove && cell.stone && phase === 'moving' && isSelected && (
-        <div className="absolute inset-0 z-5 pointer-events-none" />
-      )}
-
       {/* Clickable empty cell for placing or moving */}
       {isClickable && !cell.stone && phase !== 'moving' && (
         <button

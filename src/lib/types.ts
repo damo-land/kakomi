@@ -186,6 +186,7 @@ export interface GameSnapshot {
   scores: Partial<Record<PlayerColor, number>>;
   scoreHistoryLength: number;
   influenceHistoryLength: number;
+  boardHistoryLength: number;
   moveLog: MoveLogEntry[];
 }
 

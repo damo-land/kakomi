@@ -33,6 +33,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Game is not completed or not rated' }, { status: 400 });
   }
 
+  // Idempotency: both players' clients call this endpoint when the game ends.
+  // If rating_history already has entries for this game, ratings were already
+  // processed — return early to prevent double-updates.
+  const { count } = await admin
+    .from('rating_history')
+    .select('id', { count: 'exact', head: true })
+    .eq('game_id', gameId);
+
+  if (count && count > 0) {
+    return NextResponse.json({ already_processed: true });
+  }
+
   // Collect all player IDs and their colors
   const playerSlots: { color: string; userId: string }[] = [];
   if (game.player_r) playerSlots.push({ color: 'R', userId: game.player_r });
@@ -163,9 +175,9 @@ export async function POST(request: Request) {
     }
   }
 
-  // Compute new ratings and update DB
+  // Compute new ratings
   const response: Record<string, { before: number; after: number; change: number }> = {};
-  const dbUpdates: PromiseLike<unknown>[] = [];
+  const ratingUpdates: PromiseLike<unknown>[] = [];
   const historyInserts: { user_id: string; board_size: number; rating: number; rd: number; game_id: string }[] = [];
 
   for (const p of playerSlots) {
@@ -179,7 +191,7 @@ export async function POST(request: Request) {
       change: newRating.rating - pr.glicko.rating,
     };
 
-    dbUpdates.push(
+    ratingUpdates.push(
       admin
         .from('ratings')
         .update({
@@ -205,8 +217,15 @@ export async function POST(request: Request) {
     });
   }
 
-  dbUpdates.push(admin.from('rating_history').insert(historyInserts));
-  await Promise.all(dbUpdates);
+  // Insert history FIRST — this acts as the atomic claim for rating processing.
+  // The unique constraint on (game_id, user_id) in rating_history means a concurrent
+  // second call will fail here and return early, preventing double rating updates.
+  const { error: historyError } = await admin.from('rating_history').insert(historyInserts);
+  if (historyError) {
+    return NextResponse.json({ already_processed: true });
+  }
+
+  await Promise.all(ratingUpdates);
 
   return NextResponse.json(response);
 }

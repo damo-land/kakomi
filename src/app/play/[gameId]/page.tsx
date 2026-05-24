@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, use, Suspense } from 'react';
+import { useEffect, useState, useCallback, useRef, use, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Copy, Check } from 'react-feather';
@@ -40,7 +40,7 @@ export default function OnlineGamePage({ params }: { params: Promise<{ gameId: s
 }
 
 function OnlineGameInner({ gameId }: { gameId: string }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [gameRecord, setGameRecord] = useState<GameRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +50,9 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
   const [rematchState, setRematchState] = useState<'idle' | 'requesting' | 'received' | 'declined'>('idle');
   const [playerLeftModal, setPlayerLeftModal] = useState<PlayerColor | null>(null);
   const [rematchAccepted, setRematchAccepted] = useState<Set<PlayerColor>>(new Set());
+  // Track whether this client initiated the rematch (only the initiator creates the game for 3+ players)
+  const isRematchRequesterRef = useRef(false);
+  const hasCreatedRematchRef = useRef(false);
 
   const {
     state,
@@ -60,6 +63,13 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
   } = useGameStore();
 
   const { recordMove } = useGameRecorder(state);
+
+  // Redirect unauthenticated users to login rather than showing an infinite spinner
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace(`/login?redirect=/play/${encodeURIComponent(gameId)}`);
+    }
+  }, [authLoading, user, router, gameId]);
 
   // Fetch game record
   useEffect(() => {
@@ -130,7 +140,12 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     const playerIds = filledPlayers.map(p => p.userId);
 
     const mySlot = filledPlayers.find(p => p.userId === user.id);
-    const localPlayer: PlayerColor = mySlot?.color ?? 'R';
+    if (!mySlot) {
+      setError('You are not a player in this game');
+      setLoading(false);
+      return;
+    }
+    const localPlayer: PlayerColor = mySlot.color;
 
     const handicaps: Handicaps = {};
     if (gameRecord.handicaps) {
@@ -182,8 +197,12 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
   const handleRecordMove = useCallback((move: import('@/lib/supabase/types').SerializedMove) => recordMove(move), [recordMove]);
 
   const handleRematchRequest = useCallback(() => setRematchState('received'), []);
-  const handleRematchAccept = useCallback((newGameId: string) => {
-    if (newGameId === 'pending') return;
+  const handleRematchAccept = useCallback((newGameId: string, fromPlayer: PlayerColor) => {
+    if (newGameId === 'pending') {
+      // Track this player's acceptance so the gate check can see it
+      setRematchAccepted(prev => new Set([...prev, fromPlayer]));
+      return;
+    }
     router.push(`/play/${newGameId}`);
   }, [router]);
   const handleRematchDecline = useCallback(() => setRematchState('declined'), []);
@@ -236,25 +255,31 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
 
   // Rematch handlers
   const handlePlayAgain = useCallback(() => {
+    if (state.players.length > 2) {
+      // Mark this client as the game creator for 3+ player rematches.
+      // Other players just signal acceptance; only the requester calls the API.
+      isRematchRequesterRef.current = true;
+      hasCreatedRematchRef.current = false;
+      // Signal own acceptance so others can track the gate
+      broadcastRematchAccept('pending');
+    }
     broadcastRematchRequest();
     setRematchState('requesting');
-  }, [broadcastRematchRequest]);
+  }, [broadcastRematchRequest, broadcastRematchAccept, state.players.length]);
 
   const handleAcceptRematch = useCallback(async () => {
     if (!gameRecord) return;
     const filledPlayers = getFilledPlayers(gameRecord);
-    const otherPlayers = filledPlayers.filter(p => p.color !== state.localPlayer);
 
     if (filledPlayers.length > 2) {
-      const newAccepted = new Set(rematchAccepted);
-      newAccepted.add(state.localPlayer!);
-      setRematchAccepted(newAccepted);
-      if (!otherPlayers.every(p => newAccepted.has(p.color))) {
-        broadcastRematchAccept('pending');
-        return;
-      }
+      // 3+ player: non-requesters just signal acceptance and wait.
+      // The requester (who called handlePlayAgain) will create the game via the useEffect below.
+      broadcastRematchAccept('pending');
+      setRematchState('requesting');
+      return;
     }
 
+    // 2-player: the accepter creates the game directly
     try {
       const res = await fetch('/api/games/rematch', {
         method: 'POST',
@@ -275,7 +300,47 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     } catch {
       // Failed to create rematch
     }
-  }, [gameRecord, state.localPlayer, rematchAccepted, broadcastRematchAccept, router]);
+  }, [gameRecord, broadcastRematchAccept, router]);
+
+  // For 3+ player rematches: the requester creates the game when all others have accepted.
+  // This prevents multiple players from simultaneously calling the API and creating duplicate games.
+  useEffect(() => {
+    if (!isRematchRequesterRef.current) return;
+    if (rematchState !== 'requesting') return;
+    if (!gameRecord) return;
+    const filledPlayers = getFilledPlayers(gameRecord);
+    if (filledPlayers.length <= 2) return;
+    if (hasCreatedRematchRef.current) return;
+
+    const otherPlayers = filledPlayers.filter(p => p.color !== state.localPlayer);
+    if (!otherPlayers.every(p => rematchAccepted.has(p.color))) return;
+
+    hasCreatedRematchRef.current = true;
+
+    fetch('/api/games/rematch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        player_r: gameRecord.player_r,
+        player_b: gameRecord.player_b,
+        player_g: gameRecord.player_g,
+        player_y: gameRecord.player_y,
+        board_size: gameRecord.board_size,
+      }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.gameId) {
+          broadcastRematchAccept(data.gameId);
+          router.push(`/play/${data.gameId}`);
+        } else {
+          hasCreatedRematchRef.current = false; // reset so user can retry
+        }
+      })
+      .catch(() => {
+        hasCreatedRematchRef.current = false;
+      });
+  }, [rematchState, rematchAccepted, gameRecord, state.localPlayer, broadcastRematchAccept, router]);
 
   const handleDeclineRematch = useCallback(() => {
     broadcastRematchDecline();

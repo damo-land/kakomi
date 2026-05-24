@@ -56,23 +56,38 @@ export async function POST(request: Request) {
     if (candidates && candidates.length > 0) {
       const opponent = candidates[0];
 
-      // Calculate handicap for large rating gaps
-      const ratingDiff = Math.abs(userRating - opponent.rating);
-      const handicap = ratingDiff > 300 ? Math.floor((ratingDiff - 300) / 100) : 0;
-      const handicaps: Record<string, number> = {};
-      if (handicap > 0) {
-        // Give handicap to weaker player
-        if (userRating < opponent.rating) {
-          handicaps['R'] = handicap; // user gets R, lower rated gets handicap
-        } else {
-          handicaps['B'] = handicap;
-        }
+      // Atomically claim the opponent's queue slot before creating the game.
+      // Two concurrent matchers could both find the same candidate; the condition
+      // .eq('status', 'waiting') ensures only one succeeds.
+      const { data: claimed } = await supabase
+        .from('matchmaking_queue')
+        .update({ status: 'matched', matched_game_id: null })
+        .eq('id', opponent.id)
+        .eq('status', 'waiting')
+        .select('id');
+
+      if (!claimed || claimed.length === 0) {
+        // Opponent was claimed by a concurrent user — try the next bracket
+        continue;
       }
 
       // Randomly assign colors
       const userIsR = Math.random() < 0.5;
       const playerR = userIsR ? user.id : opponent.user_id;
       const playerB = userIsR ? opponent.user_id : user.id;
+
+      // Calculate handicap for large rating gaps
+      const ratingDiff = Math.abs(userRating - opponent.rating);
+      const handicap = ratingDiff > 300 ? Math.floor((ratingDiff - 300) / 100) : 0;
+      const handicaps: Record<string, number> = {};
+      if (handicap > 0) {
+        // Give handicap to the weaker player's actual slot
+        if (userRating < opponent.rating) {
+          handicaps[userIsR ? 'R' : 'B'] = handicap; // user is weaker
+        } else {
+          handicaps[userIsR ? 'B' : 'R'] = handicap; // opponent is weaker
+        }
+      }
 
       // Create the game
       const { data: game, error: gameError } = await supabase
@@ -91,13 +106,18 @@ export async function POST(request: Request) {
         .single();
 
       if (gameError || !game) {
+        // Release the claim so the opponent can match with someone else
+        await supabase
+          .from('matchmaking_queue')
+          .update({ status: 'waiting', matched_game_id: null })
+          .eq('id', opponent.id);
         return NextResponse.json({ error: 'Failed to create game' }, { status: 500 });
       }
 
-      // Update opponent's queue entry
+      // Record the actual game ID on the opponent's queue entry
       await supabase
         .from('matchmaking_queue')
-        .update({ status: 'matched', matched_game_id: game.id })
+        .update({ matched_game_id: game.id })
         .eq('id', opponent.id);
 
       return NextResponse.json({

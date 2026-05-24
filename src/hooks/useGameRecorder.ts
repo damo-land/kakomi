@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { GameState } from '@/lib/types';
 import type { SerializedMove } from '@/lib/supabase/types';
@@ -10,7 +10,7 @@ import type { SerializedMove } from '@/lib/supabase/types';
  * Only active when game has a gameId (online mode).
  */
 export function useGameRecorder(state: GameState) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const lastMoveCount = useRef(0);
   const hasFinalized = useRef(false);
 
@@ -62,17 +62,16 @@ export function useGameRecorder(state: GameState) {
       });
   }, [state.gameId, state.mode, state.phase, state.winner, state.scores, state.players, supabase]);
 
-  return {
-    /** Append a move to the game record */
-    recordMove: async (move: SerializedMove) => {
-      if (!state.gameId) return;
-      lastMoveCount.current++;
+  const recordMove = useCallback(async (move: SerializedMove) => {
+    if (!state.gameId) return;
+    lastMoveCount.current++;
 
-      // Use Postgres jsonb append
-      await supabase.rpc('append_game_move', {
-        game_id: state.gameId,
-        move_data: move,
-      });
-    },
-  };
+    // Use Postgres jsonb append
+    await supabase.rpc('append_game_move', {
+      game_id: state.gameId,
+      move_data: move,
+    });
+  }, [state.gameId, supabase]);
+
+  return { recordMove };
 }

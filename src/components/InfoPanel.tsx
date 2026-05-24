@@ -10,26 +10,47 @@ interface InfoPanelProps {
   isAIThinking?: boolean;
 }
 
-function phaseText(state: GameState): string {
+function phaseText(state: GameState, profile?: { display_name?: string | null } | null, soloHumanColor?: PlayerColor | null): string {
   switch (state.phase) {
     case 'placing': return 'Placement phase';
     case 'selecting':
     case 'moving': return 'Move & build';
     case 'walling': return 'Place wall';
-    case 'finished':
+    case 'finished': {
       if (state.winner === 'draw') return 'Draw!';
-      return `${PLAYER_CONFIG[state.winner as PlayerColor].displayName} wins!`;
+      const winner = state.winner as PlayerColor;
+      const identity = state.userIdentities[winner];
+      let winnerName: string;
+      if (state.mode === 'online' && identity?.name) {
+        winnerName = identity.name;
+      } else if (state.mode === 'local' && winner === soloHumanColor && profile?.display_name) {
+        winnerName = profile.display_name;
+      } else {
+        winnerName = PLAYER_CONFIG[winner].displayName;
+      }
+      return `${winnerName} wins!`;
+    }
   }
 }
 
-function placementHint(state: GameState): string | null {
+function placementHint(state: GameState, profile?: { display_name?: string | null } | null, soloHumanColor?: PlayerColor | null): string | null {
   if (state.phase !== 'placing') return null;
   const order = placingOrder(state.players, state.boardSize);
   const { fixedPerPlayer } = getPlacementConfig(state.boardSize, state.players.length);
   const fixedStones = state.players.length * fixedPerPlayer;
   const placeIndex = state.stonesPlaced - fixedStones;
   if (placeIndex >= order.length) return null;
-  return `${PLAYER_CONFIG[order[placeIndex]].displayName}: place a stone`;
+  const placer = order[placeIndex];
+  const identity = state.userIdentities[placer];
+  let placerName: string;
+  if (state.mode === 'online' && identity?.name) {
+    placerName = identity.name;
+  } else if (state.mode === 'local' && placer === soloHumanColor && profile?.display_name) {
+    placerName = profile.display_name;
+  } else {
+    placerName = PLAYER_CONFIG[placer].displayName;
+  }
+  return `${placerName}: place a stone`;
 }
 
 export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
@@ -54,23 +75,34 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
         </span>
       );
     }
-    if (state.phase === 'placing' && placementHint(state)) {
-      return <span>{placementHint(state)}</span>;
+    const placingHint = placementHint(state, profile, soloHumanColor);
+    if (state.phase === 'placing' && placingHint) {
+      return <span>{placingHint}</span>;
     }
     if (state.phase === 'selecting' || state.phase === 'moving') {
       return <span>Click your selected stone to stay in place</span>;
     }
-    if (!placementHint(state)) {
+    // Only show handicap summary outside the active move phases (not during walling,
+    // where it would conflict with the "place wall" instruction).
+    if (state.phase !== 'walling' && !placingHint) {
       const handicappedPlayers = state.players.filter(p => (state.handicaps[p] ?? 0) > 0);
       if (handicappedPlayers.length > 0) {
         return (
           <span>
-            {handicappedPlayers.map((p, i) => (
-              <span key={p}>
-                {i > 0 && ', '}
-                <span className={PLAYER_CONFIG[p].text}>{PLAYER_CONFIG[p].displayName}</span> +{state.handicaps[p]}
-              </span>
-            ))}
+            {handicappedPlayers.map((p, i) => {
+              const identity = state.userIdentities[p];
+              const name = (state.mode === 'online' && identity?.name)
+                ? identity.name
+                : (state.mode === 'local' && p === soloHumanColor && profile?.display_name)
+                  ? profile.display_name
+                  : PLAYER_CONFIG[p].displayName;
+              return (
+                <span key={p}>
+                  {i > 0 && ', '}
+                  <span className={PLAYER_CONFIG[p].text}>{name}</span> +{state.handicaps[p]}
+                </span>
+              );
+            })}
           </span>
         );
       }
@@ -84,7 +116,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">
           <div className={`text-xl font-serif font-medium tracking-tight ${isActionPhase ? turnConfig.text : 'text-ink-3'}`}>
-            {phaseText(state)}
+            {phaseText(state, profile, soloHumanColor)}
           </div>
           {timerDisplay && (
             <div className={`font-mono text-base font-bold tabular-nums ${

@@ -17,7 +17,7 @@ interface MultiplayerSyncProps {
   onResign: (player: PlayerColor) => void;
   onRecordMove: (move: import('@/lib/supabase/types').SerializedMove) => void;
   onRematchRequest?: () => void;
-  onRematchAccept?: (newGameId: string) => void;
+  onRematchAccept?: (newGameId: string, fromPlayer: PlayerColor) => void;
   onRematchDecline?: () => void;
   onPlayerLeft?: (player: PlayerColor) => void;
 }
@@ -43,12 +43,12 @@ export function useMultiplayerSync({
   const channelRef = useRef<RealtimeChannel | null>(null);
   const gameStartTime = useRef(Date.now());
 
-  // Sequence tracking: separate counters for send and receive
+  // Sequence tracking: per-sender receive counters (each player independently counts from 0)
   const sendSeq = useRef(0);
-  const lastReceivedSeq = useRef(-1);
+  const lastReceivedSeqMap = useRef<Map<PlayerColor, number>>(new Map());
 
-  // Buffer for out-of-order messages
-  const messageBuffer = useRef<Map<number, GameMessage>>(new Map());
+  // Per-sender buffer for out-of-order messages
+  const messageBufferMap = useRef<Map<PlayerColor, Map<number, GameMessage>>>(new Map());
 
   // Stable refs for callbacks so channel listener doesn't go stale
   const onRemoteActionRef = useRef(onRemoteAction);
@@ -88,29 +88,30 @@ export function useMultiplayerSync({
     }
   }, [localPlayer]);
 
-  // Flush any buffered messages that are now in-order
-  const flushBuffer = useCallback(() => {
-    const buffer = messageBuffer.current;
-    while (buffer.has(lastReceivedSeq.current + 1)) {
-      const nextSeq = lastReceivedSeq.current + 1;
-      const msg = buffer.get(nextSeq)!;
-      buffer.delete(nextSeq);
-      lastReceivedSeq.current = nextSeq;
+  // Flush any buffered messages for a given sender that are now in-order
+  const flushBufferForSender = useCallback((sender: PlayerColor) => {
+    const buffer = messageBufferMap.current.get(sender);
+    if (!buffer) return;
+    let lastSeq = lastReceivedSeqMap.current.get(sender) ?? -1;
+    while (buffer.has(lastSeq + 1)) {
+      const msg = buffer.get(lastSeq + 1)!;
+      buffer.delete(lastSeq + 1);
+      lastSeq++;
       processMessage(msg);
     }
+    lastReceivedSeqMap.current.set(sender, lastSeq);
+    if (buffer.size === 0) messageBufferMap.current.delete(sender);
   }, [processMessage]);
 
   // Handle an incoming message with sequence validation
   const handleIncoming = useCallback((msg: GameMessage) => {
-    if (msg.type === 'ping') return;
-
     // Non-sequenced messages (no seq number)
     if (msg.type === 'rematch_request') {
       if (msg.player !== localPlayer) onRematchRequestRef.current?.();
       return;
     }
     if (msg.type === 'rematch_accept') {
-      if (msg.player !== localPlayer) onRematchAcceptRef.current?.(msg.gameId);
+      if (msg.player !== localPlayer) onRematchAcceptRef.current?.(msg.gameId, msg.player);
       return;
     }
     if (msg.type === 'rematch_decline') {
@@ -118,26 +119,36 @@ export function useMultiplayerSync({
       return;
     }
     if (msg.type === 'left') {
-      if (msg.player !== localPlayer) onPlayerLeftRef.current?.(msg.player as PlayerColor);
+      if (msg.player !== localPlayer && !notifiedLeftRef.current.has(msg.player as PlayerColor)) {
+        notifiedLeftRef.current.add(msg.player as PlayerColor);
+        onPlayerLeftRef.current?.(msg.player as PlayerColor);
+      }
       return;
     }
 
     const seq = 'seq' in msg ? msg.seq : -1;
     if (seq < 0) return;
 
+    // All sequenced messages carry a player field — track per sender
+    const sender = msg.player;
+    const lastSeq = lastReceivedSeqMap.current.get(sender) ?? -1;
+
     // Already processed — deduplicate (e.g. reconnect replay)
-    if (seq <= lastReceivedSeq.current) return;
+    if (seq <= lastSeq) return;
 
     // Next expected — process immediately
-    if (seq === lastReceivedSeq.current + 1) {
-      lastReceivedSeq.current = seq;
+    if (seq === lastSeq + 1) {
+      lastReceivedSeqMap.current.set(sender, seq);
       processMessage(msg);
-      flushBuffer();
+      flushBufferForSender(sender);
     } else {
-      // Out-of-order — buffer for later
-      messageBuffer.current.set(seq, msg);
+      // Out-of-order — buffer for this sender
+      if (!messageBufferMap.current.has(sender)) {
+        messageBufferMap.current.set(sender, new Map());
+      }
+      messageBufferMap.current.get(sender)!.set(seq, msg);
     }
-  }, [processMessage, flushBuffer]);
+  }, [processMessage, flushBufferForSender, localPlayer]);
 
   // Recover missed moves from DB on reconnect
   const recoverFromDB = useCallback(async () => {
@@ -151,15 +162,38 @@ export function useMultiplayerSync({
     if (!data?.moves) return;
 
     const moves = data.moves as import('@/lib/supabase/types').SerializedMove[];
-    // Replay any moves we haven't seen yet
+    // Replay any moves we haven't seen yet (per-sender deduplication)
     for (const move of moves) {
-      if (move.turn <= lastReceivedSeq.current) continue;
       if (move.player === localPlayer) continue; // skip our own moves
+      const sender = move.player as PlayerColor;
+      const senderLastSeq = lastReceivedSeqMap.current.get(sender) ?? -1;
+      if (move.turn <= senderLastSeq) continue;
 
-      lastReceivedSeq.current = move.turn;
-      onRemoteActionRef.current(deserializeAction(move));
+      lastReceivedSeqMap.current.set(sender, move.turn);
+
+      // Placement moves are stored with from===to and side==='none'.
+      // They must be replayed as placements, not actions.
+      const isPlacement =
+        move.from[0] === move.to[0] &&
+        move.from[1] === move.to[1] &&
+        move.wall.side === 'none';
+
+      if (isPlacement) {
+        onRemotePlaceRef.current({ x: move.from[0], y: move.from[1] });
+      } else {
+        onRemoteActionRef.current(deserializeAction(move));
+      }
     }
-  }, [gameId, localPlayer]);
+
+    // Flush any messages that arrived out-of-order during the async DB fetch
+    const sendersProcessed = new Set(moves.map(m => m.player as PlayerColor));
+    for (const sender of sendersProcessed) {
+      if (sender !== localPlayer) flushBufferForSender(sender);
+    }
+  }, [gameId, localPlayer, flushBufferForSender]);
+
+  // Deduplicate player-left notifications (presence sync + broadcast can both fire)
+  const notifiedLeftRef = useRef<Set<PlayerColor>>(new Set());
 
   // Track whether the component is actually unmounting vs just re-running the effect
   const unmountingRef = useRef(false);
@@ -190,7 +224,8 @@ export function useMultiplayerSync({
         setPlayersOnline(prev => {
           // Check if any previously-online player has gone offline
           for (const p of prev) {
-            if (!onlineNow.has(p)) {
+            if (!onlineNow.has(p) && !notifiedLeftRef.current.has(p)) {
+              notifiedLeftRef.current.add(p);
               onPlayerLeftRef.current?.(p);
             }
           }
@@ -200,6 +235,7 @@ export function useMultiplayerSync({
       .subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
           setConnectionStatus('connected');
+          notifiedLeftRef.current = new Set();
           await channel.track({ player: localPlayer, online_at: new Date().toISOString() });
           // On reconnect, recover any moves we may have missed
           await recoverFromDB();

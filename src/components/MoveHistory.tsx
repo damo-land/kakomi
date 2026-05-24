@@ -7,6 +7,7 @@ interface MoveHistoryProps {
   moveLog: MoveLogEntry[];
   players: PlayerColor[];
   boardSize: number;
+  playerNames?: Partial<Record<PlayerColor, string>>;
 }
 
 function posToLabel(x: number, y: number, boardSize: number): string {
@@ -25,7 +26,7 @@ function wallLabel(side: string): string {
   }
 }
 
-export function MoveHistory({ moveLog, players, boardSize }: MoveHistoryProps) {
+export function MoveHistory({ moveLog, players, boardSize, playerNames }: MoveHistoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom on new moves
@@ -65,7 +66,7 @@ export function MoveHistory({ moveLog, players, boardSize }: MoveHistoryProps) {
         <span className="font-mono text-[10px] text-ink-4">#</span>
         {players.map(p => (
           <span key={p} className={`font-mono text-[10px] tracking-[0.1em] uppercase ${PLAYER_CONFIG[p].text}`}>
-            {PLAYER_CONFIG[p].displayName}
+            {playerNames?.[p] ?? PLAYER_CONFIG[p].displayName}
           </span>
         ))}
       </div>

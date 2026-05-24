@@ -25,7 +25,7 @@ def main():
     parser = argparse.ArgumentParser(description='Train Wall Go AlphaZero')
     parser.add_argument('--num-iters', type=int, default=200, help='Training iterations')
     parser.add_argument('--num-eps', type=int, default=100, help='Self-play games per iteration')
-    parser.add_argument('--num-mcts-sims', type=int, default=200, help='MCTS simulations per move')
+    parser.add_argument('--num-mcts-sims', type=int, default=100, help='MCTS simulations per move')
     parser.add_argument('--checkpoint', type=str, default='./checkpoints/', help='Checkpoint directory')
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
@@ -42,6 +42,20 @@ def main():
     parser.add_argument('--gumbel-top-k', type=int, default=16, help='Gumbel top-k candidates')
     parser.add_argument('--gumbel-scale', type=float, default=1.0,
                         help='Gumbel noise scale (0=deterministic)')
+    parser.add_argument('--playout-cap-prob', type=float, default=1.0,
+                        help='Fraction of moves using full MCTS (1.0=all contribute policy targets, '
+                             '0.25=OLIVAW-style — only use <1.0 with large compute budgets)')
+    parser.add_argument('--historical-frac', type=float, default=0.0,
+                        help='Fraction of self-play episodes vs past checkpoints '
+                             '(0.0=pure self-play AlphaZero, >0 adds diversity at data-quality cost)')
+    parser.add_argument('--load-examples', action='store_true',
+                        help='Also restore training examples history when using --load-model. '
+                             'Omit to start fresh examples with loaded weights (recommended when '
+                             'changing playout_cap_prob, as old None-policy examples persist for '
+                             '10 iters otherwise)')
+    parser.add_argument('--baseline-lookback', type=int, default=20,
+                        help='ELO eval: compare current model vs this many iterations ago '
+                             '(falls back to baseline.pth.tar when checkpoint not yet available)')
     cli_args = parser.parse_args()
 
     args = SimpleNamespace(
@@ -68,10 +82,15 @@ def main():
         maxvisit_init=50.0,
         value_scale=0.1,
 
+        # Self-play data quality
+        playout_cap_prob=cli_args.playout_cap_prob,
+        historical_frac=cli_args.historical_frac,
+
         # Baseline ELO tracking (AlphaZero always-update — no arena gate)
         baseline_pit_interval=cli_args.baseline_pit_interval,
         baseline_games=cli_args.baseline_games,
         baseline_mcts_sims=cli_args.baseline_mcts_sims,
+        baseline_lookback=cli_args.baseline_lookback,
 
         # Coach params
         numItersForTrainExamplesHistory=10,
@@ -91,8 +110,8 @@ def main():
 
     coach = Coach(game, nnet, args)
 
-    if cli_args.load_model:
-        log.info("Loading train examples...")
+    if cli_args.load_model and cli_args.load_examples:
+        log.info("Loading train examples from previous run...")
         coach.loadTrainExamples()
 
     log.info('Starting training loop...')

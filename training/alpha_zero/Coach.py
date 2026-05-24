@@ -83,7 +83,10 @@ def _run_episode(game, nnet, args):
 
     full_sims = args.numMCTSSims
     fast_sims = max(full_sims // 4, 10)
-    playout_cap_prob = getattr(args, 'playout_cap_prob', 0.25)
+    # playout_cap_prob=1.0 means every move uses full search and contributes policy targets.
+    # Values < 1.0 (e.g. 0.25 OLIVAW-style) withhold policy on fast-search moves, which
+    # starves the policy head of training data — harmful at low game counts.
+    playout_cap_prob = getattr(args, 'playout_cap_prob', 1.0)
 
     while True:
         episodeStep += 1
@@ -94,7 +97,6 @@ def _run_episode(game, nnet, args):
         canonicalBoard = game.getCanonicalForm(board, curPlayer)
         temp = int(episodeStep < args.tempThreshold)
 
-        # Playout cap randomization: 25% full search, 75% fast search
         use_full = np.random.random() < playout_cap_prob
         sims = full_sims if use_full else fast_sims
 
@@ -103,7 +105,7 @@ def _run_episode(game, nnet, args):
             return []  # no valid moves in a non-terminal state — discard episode
         sym = game.getSymmetries(canonicalBoard, pi)
         for sym_idx, (b, p) in enumerate(sym):
-            # Store pi only for full-search positions; None for fast-search
+            # Store pi for full-search positions; None for fast-search (no policy target)
             trainExamples.append([b, curPlayer, p if use_full else None, sym_idx])
 
         action = np.random.choice(len(pi), p=pi)
@@ -118,8 +120,8 @@ def _run_episode(game, nnet, args):
             from wallgo.WallGoGame import SYMMETRY_FNS
             n = board.size
 
-            # Max possible territory on a 7×7 board (all 49 cells)
-            max_territory = n * n
+            # Max possible territory: empty cells only (stones never count as territory)
+            max_territory = n * n - board.stone_count()
 
             results = []
             for x in trainExamples:
@@ -161,16 +163,15 @@ _worker_state = {}  # per-process state, populated by _init_worker
 def _init_worker(n, args_dict, checkpoint_folder):
     """Per-process initializer for parallel self-play workers.
 
-    Hides CUDA so workers use CPU-only inference, avoiding GPU memory
-    contention and CUDA-fork issues.  Each worker gets its own Game,
-    NNet, and args — fully independent.  Checkpoint loading is deferred
-    to the first episode so we can switch checkpoints per-task.
+    Each worker uses the best available device (CUDA on pod, MPS on Mac,
+    CPU as fallback) via NNet.get_device(). With 'spawn' multiprocessing,
+    each worker gets its own CUDA context — no fork-safety issues.
+    Memory: 24 workers × ~120MB model = ~2.9GB, well within 24GB VRAM
+    on RTX 3090. torch.set_num_threads(1) prevents CPU thread
+    oversubscription for non-GPU ops.
     """
-    # Hide GPU before torch is imported so workers stay on CPU.
-    os.environ['CUDA_VISIBLE_DEVICES'] = ''
-
     import torch
-    torch.set_num_threads(1)  # prevent CPU oversubscription
+    torch.set_num_threads(1)  # prevent CPU oversubscription for non-GPU ops
 
     from types import SimpleNamespace
     from wallgo.WallGoGame import WallGoGame
@@ -185,6 +186,54 @@ def _init_worker(n, args_dict, checkpoint_folder):
     _worker_state['args'] = args
     _worker_state['checkpoint_folder'] = checkpoint_folder
     _worker_state['loaded_ckpt'] = None  # lazy-loaded on first episode
+
+
+def _arena_game(task):
+    """Play one arena game in a worker process.
+
+    task: (seed, current_first, current_ckpt, ref_ckpt, folder, args_dict, n)
+    Returns: +1 if current model wins, -1 if ref wins, 1e-4 for draw.
+
+    Each worker loads both models independently — no shared state, no CUDA
+    contention (spawn gives each worker its own GPU context).
+    """
+    seed, current_first, current_ckpt, ref_ckpt, checkpoint_folder, args_dict, n = task
+    np.random.seed(seed)
+
+    import torch
+    torch.set_num_threads(1)
+
+    from types import SimpleNamespace
+    from wallgo.WallGoGame import WallGoGame
+    from wallgo.pytorch.NNet import NNet as NNetWrapper
+
+    args = SimpleNamespace(**args_dict)
+    game = WallGoGame(n=n)
+
+    current_nnet = NNetWrapper(game, args)
+    current_nnet.load_checkpoint(checkpoint_folder, current_ckpt)
+    ref_nnet = NNetWrapper(game, args)
+    ref_nnet.load_checkpoint(checkpoint_folder, ref_ckpt)
+
+    current_mcts = MCTS(game, current_nnet, args)
+    ref_mcts = MCTS(game, ref_nnet, args)
+
+    if current_first:
+        # player1=current, player2=ref → raw result is from current's perspective
+        arena = Arena(
+            lambda x: np.argmax(current_mcts.getActionProb(x, temp=0)),
+            lambda x: np.argmax(ref_mcts.getActionProb(x, temp=0)),
+            game,
+        )
+        return arena.playGame()
+    else:
+        # player1=ref, player2=current → flip sign so +1 still means current wins
+        arena = Arena(
+            lambda x: np.argmax(ref_mcts.getActionProb(x, temp=0)),
+            lambda x: np.argmax(current_mcts.getActionProb(x, temp=0)),
+            game,
+        )
+        return -arena.playGame()
 
 
 def _worker_episode(task):
@@ -253,40 +302,73 @@ class Coach:
         )
         log.info('Saved baseline checkpoint (baseline.pth.tar)')
 
-    def _evaluate_vs_baseline(self):
-        """Pit current model against the fixed baseline, return ELO difference.
+    def _evaluate_vs_baseline(self, current_iter=0):
+        """Pit current model against a reference checkpoint, return ELO difference.
 
-        Uses gumbel_scale=0.5 for diversity (neither fully greedy nor fully random).
-        Returns None if baseline checkpoint doesn't exist.
+        Reference is checkpoint_{max(1, current_iter - lookback)} if it exists,
+        falling back to baseline.pth.tar (the model at training start).
+        This gives a meaningful signal: "how much stronger am I vs N iters ago?"
+        Games run in parallel (same spawn pool as self-play) — each worker loads
+        both models independently. ~21 min sequential → ~3 min with 8 workers.
         """
-        baseline_path = os.path.join(self.args.checkpoint, 'baseline.pth.tar')
-        if not os.path.exists(baseline_path):
-            log.warning('baseline.pth.tar not found, skipping ELO evaluation')
-            return None
+        lookback = getattr(self.args, 'baseline_lookback', 20)
+        target_iter = max(1, current_iter - lookback)
+        ref_ckpt = self.getCheckpointFile(target_iter)
+        ref_path = os.path.join(self.args.checkpoint, ref_ckpt)
 
-        baseline_nnet = self.nnet.__class__(self.game, self.args)
-        baseline_nnet.load_checkpoint(self.args.checkpoint, 'baseline.pth.tar')
+        if not os.path.exists(ref_path):
+            # Fall back to the model saved at the start of this run
+            ref_ckpt = 'baseline.pth.tar'
+            ref_path = os.path.join(self.args.checkpoint, ref_ckpt)
+            if not os.path.exists(ref_path):
+                log.warning('No reference checkpoint found, skipping ELO evaluation')
+                return None
 
-        eval_args = copy(self.args)
-        eval_args.gumbel_scale = 0.5  # slight diversity to reduce variance
+        log.info(f'ELO eval: current (iter {current_iter}) vs {ref_ckpt}')
+
+        # Save current weights to disk so workers can load them
+        current_ckpt = '_eval_current.pth.tar'
+        self.nnet.save_checkpoint(folder=self.args.checkpoint, filename=current_ckpt)
+
+        # Build eval args (primitive types only — must survive pickling)
         baseline_sims = getattr(self.args, 'baseline_mcts_sims', 50)
-        eval_args.numMCTSSims = baseline_sims
+        eval_args_dict = {
+            k: v for k, v in vars(self.args).items()
+            if isinstance(v, (int, float, str, bool))
+        }
+        eval_args_dict['numMCTSSims'] = baseline_sims
+        eval_args_dict['gumbel_scale'] = 0.5  # slight diversity to reduce variance
 
-        baseline_mcts = MCTS(self.game, baseline_nnet, eval_args)
-        current_mcts = MCTS(self.game, self.nnet, eval_args)
-
+        # Build tasks: balanced first/second assignment to eliminate first-mover bias
         n_games = getattr(self.args, 'baseline_games', 50)
-        arena = Arena(
-            lambda x: np.argmax(baseline_mcts.getActionProb(x, temp=0)),
-            lambda x: np.argmax(current_mcts.getActionProb(x, temp=0)),
-            self.game,
-        )
-        baseline_wins, current_wins, draws = arena.playGames(n_games)
+        half = n_games // 2
+        seeds = np.random.randint(0, 2**31, size=n_games).tolist()
+        tasks = [
+            (seed, i < half, current_ckpt, ref_ckpt,
+             self.args.checkpoint, eval_args_dict, self.game.n)
+            for i, seed in enumerate(seeds)
+        ]
+
+        num_workers = getattr(self.args, 'num_workers', 8)
+        ctx = multiprocessing.get_context('spawn')
+        current_wins = ref_wins = draws = 0
+        with ctx.Pool(processes=min(num_workers, n_games)) as pool:
+            for result in tqdm(
+                pool.imap_unordered(_arena_game, tasks),
+                total=n_games,
+                desc='ELO eval',
+            ):
+                if result > 0.5:
+                    current_wins += 1
+                elif result < -0.5:
+                    ref_wins += 1
+                else:
+                    draws += 1
 
         # ELO formula: 400 * log10((wins+0.5) / (losses+0.5)) — Laplace smoothed
-        elo = 400.0 * math.log10((current_wins + 0.5) / (baseline_wins + 0.5))
+        elo = 400.0 * math.log10((current_wins + 0.5) / (ref_wins + 0.5))
         log.info(
-            f'Baseline eval: current={current_wins} baseline={baseline_wins} '
+            f'vs {ref_ckpt}: current={current_wins} ref={ref_wins} '
             f'draws={draws} → Elo={elo:+.0f}'
         )
         return elo
@@ -302,10 +384,10 @@ class Coach:
         Main training loop (AlphaZero always-update style).
 
         Every iteration:
-          1. Self-play (75% current model, 25% random historical checkpoint)
+          1. Self-play (pure current-model by default; historical_frac>0 mixes past checkpoints)
           2. Train neural network on accumulated examples
           3. Always save the updated model as best.pth.tar + checkpoint_N.pth.tar
-          4. Every baseline_pit_interval iterations: evaluate vs fixed baseline
+          4. Every baseline_pit_interval iterations: ELO eval vs rolling lookback checkpoint
         """
         num_workers = getattr(self.args, 'num_workers', 1)
         if num_workers <= 0:
@@ -367,11 +449,10 @@ class Coach:
             )
             log.info(f'Saved checkpoint_{i}.pth.tar and best.pth.tar')
 
-            # Periodic ELO evaluation vs fixed baseline
+            # Periodic ELO evaluation vs rolling lookback checkpoint
             elo_vs_baseline = None
             if i % baseline_pit_interval == 0:
-                log.info(f'Evaluating vs baseline (iter {i})...')
-                elo_vs_baseline = self._evaluate_vs_baseline()
+                elo_vs_baseline = self._evaluate_vs_baseline(i)
 
             # Training monitor
             if self.monitor:
@@ -386,9 +467,11 @@ class Coach:
     def _parallel_self_play(self, iterationTrainExamples, num_workers):
         """Run self-play episodes across multiple CPU-only worker processes.
 
-        75% of episodes use the current model; 25% use randomly-sampled past
-        checkpoints (historical opponent sampling) to prevent catastrophic
-        forgetting and improve training data diversity.
+        By default (historical_frac=0.0) all episodes use the current model —
+        pure AlphaZero self-play. Set historical_frac > 0 to have that fraction
+        of episodes play against past checkpoints (diversity/forgetting tradeoff).
+        When enabled, only the most recent max_hist_checkpoints are sampled to
+        avoid polluting data with near-random early-training opponents.
         """
         # Save current weights for workers to load
         self.nnet.save_checkpoint(
@@ -396,13 +479,17 @@ class Coach:
         )
 
         # Build episode task list: (seed, checkpoint_filename)
-        historical = self._list_historical_checkpoints()
+        hist_frac = getattr(self.args, 'historical_frac', 0.0)
+        historical = self._list_historical_checkpoints() if hist_frac > 0 else []
+        max_hist = getattr(self.args, 'max_hist_checkpoints', 20)
+        if historical and len(historical) > max_hist:
+            historical = historical[-max_hist:]  # only recent, non-random history
+
         seeds = np.random.randint(0, 2**31, size=self.args.numEps).tolist()
 
         tasks = []
         for seed in seeds:
-            if historical and np.random.random() < 0.25:
-                # 25% historical: pick a random past checkpoint
+            if historical and np.random.random() < hist_frac:
                 hist_file = np.random.choice(historical)
                 tasks.append((seed, hist_file))
             else:

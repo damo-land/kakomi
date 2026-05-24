@@ -55,15 +55,19 @@ export async function POST(request: Request) {
 
     const ratingDiff = Math.abs(rR - rB);
     const handicap = ratingDiff > 300 ? Math.floor((ratingDiff - 300) / 100) : 0;
-    if (handicap > 0) {
-      if (rR < rB) handicaps['R'] = handicap;
-      else handicaps['B'] = handicap;
-    }
 
-    // Randomly swap colors
+    // Swap colors first, then assign handicap to the weaker player's final slot
     const swap = Math.random() < 0.5;
     finalR = swap ? player_b : player_r;
     finalB = swap ? player_r : player_b;
+
+    if (handicap > 0) {
+      if (rR < rB) {
+        handicaps[swap ? 'B' : 'R'] = handicap; // original R (weaker) now in B if swapped
+      } else {
+        handicaps[swap ? 'R' : 'B'] = handicap; // original B (weaker) now in R if swapped
+      }
+    }
   }
 
   const { data: game, error } = await admin

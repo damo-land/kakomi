@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Refresh the auth session
+  // Refresh the auth session on every request so tokens don't expire mid-session
   await supabase.auth.getUser();
 
   return supabaseResponse;

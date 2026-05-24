@@ -1,5 +1,5 @@
 import { Cell, PlayerColor, Handicaps, posKey } from '@/lib/types';
-import { getPlayerStones } from './board';
+import { getPlayerStones, cloneBoard } from './board';
 import { getLegalMoves } from './move';
 import { getLegalWallActions } from './wall';
 import { getTerritoryMap, getResolvedCells, calculateScores, getLargestTerritory } from './territory';
@@ -9,8 +9,14 @@ export function playerHasActions(board: Cell[][], player: PlayerColor): boolean 
   for (const stone of stones) {
     const moves = getLegalMoves(board, stone);
     for (const move of moves) {
-      const walls = getLegalWallActions(board, move);
-      if (walls.length > 0) return true;
+      if (move.x === stone.x && move.y === stone.y) {
+        if (getLegalWallActions(board, stone).length > 0) return true;
+      } else {
+        const tempBoard = cloneBoard(board);
+        tempBoard[stone.y][stone.x].stone = null;
+        tempBoard[move.y][move.x].stone = player;
+        if (getLegalWallActions(tempBoard, move).length > 0) return true;
+      }
     }
   }
   return false;

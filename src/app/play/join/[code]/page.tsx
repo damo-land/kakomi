@@ -34,7 +34,7 @@ export default function JoinPage() {
           setJoining(false);
           return;
         }
-        router.replace(`/play/${data.gameId}?player=${data.localPlayer}`);
+        router.replace(`/play/${data.gameId}`);
       })
       .catch(() => {
         setError('Failed to join match');

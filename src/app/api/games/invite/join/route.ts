@@ -102,29 +102,43 @@ export async function POST(request: Request) {
       }
     }
 
-    const { error: updateError } = await admin
+    // Guard against concurrent joiners: only succeed if player_b is still empty.
+    const { data: updateResult, error: updateError } = await admin
       .from('games')
       .update({ player_r: playerR, player_b: playerB, handicaps })
-      .eq('id', game.id);
+      .eq('id', game.id)
+      .is('player_b', null)
+      .select('id');
 
     if (updateError) {
       return NextResponse.json({ error: 'Failed to join game' }, { status: 500 });
+    }
+
+    if (!updateResult || updateResult.length === 0) {
+      return NextResponse.json({ error: 'Game slot was taken — please try again' }, { status: 409 });
     }
 
     const localPlayer = playerR === user.id ? 'R' : 'B';
     return NextResponse.json({ gameId: game.id, localPlayer });
   }
 
-  // For 3-4 player games: assign to next slot, no color randomization
+  // For 3-4 player games: assign to next slot, no color randomization.
+  // Use .is(assignedSlot, null) so two concurrent joiners can't both claim the same slot.
   const update: Record<string, unknown> = { [assignedSlot]: user.id };
 
-  const { error: updateError } = await admin
+  const { data: updateResult, error: updateError } = await admin
     .from('games')
     .update(update)
-    .eq('id', game.id);
+    .eq('id', game.id)
+    .is(assignedSlot, null)
+    .select('id');
 
   if (updateError) {
     return NextResponse.json({ error: 'Failed to join game' }, { status: 500 });
+  }
+
+  if (!updateResult || updateResult.length === 0) {
+    return NextResponse.json({ error: 'Game slot was taken — please try again' }, { status: 409 });
   }
 
   return NextResponse.json({ gameId: game.id, localPlayer: assignedColor, gameFull });

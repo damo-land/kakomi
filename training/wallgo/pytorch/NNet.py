@@ -116,7 +116,7 @@ class NNet(NeuralNet):
                     # Target is in [-1, 1], convert to [0, 1] for BCE, clamp for safety
                     target_own_01 = torch.clamp((target_own + 1.0) / 2.0, 0.0, 1.0)
                     l_own = F.binary_cross_entropy(out_own[own_batch_idx], target_own_01)
-                    total_loss += 0.15 * l_own
+                    total_loss += 1.0 * l_own
                     own_losses.append(l_own.item())
 
                 # Score loss (if available) — check ALL examples in batch for valid score

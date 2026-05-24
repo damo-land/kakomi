@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { PlayerColor, PLAYER_CONFIG } from '@/lib/types';
-import { type GameAnalysis, type MoveQuality, QUALITIES } from '@/hooks/useGameAnalysis';
+import { type GameAnalysis, type MoveEvaluation, type MoveQuality, QUALITIES } from '@/hooks/useGameAnalysis';
 
 interface AnalysisPanelProps {
   analysis: GameAnalysis | null;
@@ -25,7 +25,7 @@ export function AnalysisPanel({ analysis, players, playerNames }: AnalysisPanelP
 
   return (
     <div className="flex flex-col gap-3">
-      <WinChart values={values} players={players} playerNames={playerNames} loading={loading} progress={progress} />
+      <WinChart values={values} moves={moves} players={players} playerNames={playerNames} loading={loading} progress={progress} />
 
       {!loading && moves.length > 0 && (
         <QualityTable summary={summary} players={players} playerNames={playerNames} />
@@ -34,8 +34,9 @@ export function AnalysisPanel({ analysis, players, playerNames }: AnalysisPanelP
   );
 }
 
-function WinChart({ values, players, playerNames, loading, progress }: {
+function WinChart({ values, moves, players, playerNames, loading, progress }: {
   values: number[];
+  moves: MoveEvaluation[];
   players: PlayerColor[];
   playerNames: Record<PlayerColor, string>;
   loading: boolean;
@@ -122,7 +123,7 @@ function WinChart({ values, players, playerNames, loading, progress }: {
           strokeLinejoin="round"
         />
 
-        {renderDots(values, players)}
+        {renderDots(values, moves, players)}
 
         <text x={padX + 2} y={padY + 8} fontSize={9} fill={`${p1Config.rgba} 0.5)`}>{playerNames[players[0]]}</text>
         <text x={padX + 2} y={height - padY - 3} fontSize={9} fill={`${p2Config.rgba} 0.5)`}>{playerNames[players[1]]}</text>
@@ -137,7 +138,7 @@ function WinChart({ values, players, playerNames, loading, progress }: {
   );
 }
 
-function renderDots(values: number[], players: PlayerColor[]) {
+function renderDots(values: number[], moves: MoveEvaluation[], players: PlayerColor[]) {
   if (values.length < 3) return null;
 
   const width = 320;
@@ -150,16 +151,16 @@ function renderDots(values: number[], players: PlayerColor[]) {
   const yScale = (v: number) => padY + ((1 - v) / 2) * chartH;
 
   const dots: React.ReactNode[] = [];
-  const p1 = players[0];
 
   for (let i = 1; i < values.length; i++) {
     const prev = values[i - 1];
     const curr = values[i];
-    const isP1Move = i % 2 === 1;
+    const movePlayer = moves[i - 1]?.player ?? players[(i - 1) % players.length];
+    const isP1Move = movePlayer === players[0];
     const drop = isP1Move ? Math.max(0, prev - curr) : Math.max(0, curr - prev);
 
     if (drop > 0.15) {
-      const config = PLAYER_CONFIG[isP1Move ? p1 : players[1]];
+      const config = PLAYER_CONFIG[movePlayer];
       dots.push(
         <circle
           key={i}

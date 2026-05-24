@@ -70,12 +70,33 @@ export function Game({ online }: GameProps) {
   const hasAI = Object.keys(state.aiConfig).length > 0;
   const showUndoRedo = hasAI && !isOnline;
 
+  const humanPlayers = state.players.filter(p => state.aiConfig[p] === undefined);
+  const soloHumanColor = humanPlayers.length === 1 ? humanPlayers[0] : null;
+  function getPlayerName(player: PlayerColor): string {
+    const identity = state.userIdentities[player];
+    if (state.mode === 'online' && identity?.name) return identity.name;
+    if (state.mode === 'local' && player === soloHumanColor && profile?.display_name) return profile.display_name;
+    return PLAYER_CONFIG[player].displayName;
+  }
+  const playerNames = Object.fromEntries(state.players.map(p => [p, getPlayerName(p)])) as Record<PlayerColor, string>;
+
   const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
   const timerPaused = isOnline
     ? !online.isMyTurn || rulesOpen || newGameOpen
     : rulesOpen || newGameOpen;
 
-  useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, timeout, timerPaused, state.currentPlayer);
+  // In online games the timer only runs on our own turn, so a timeout means we
+  // ran out of time — resign rather than auto-resolve (which would never be
+  // broadcast to the opponent and would cause a desync).
+  const handleTimeout = useCallback(() => {
+    if (isOnline) {
+      online!.onResign();
+    } else {
+      timeout();
+    }
+  }, [isOnline, online, timeout]);
+
+  useTimer(state.phase, state.turnTimeRemaining, state.turnTimeLimit, tickTimer, handleTimeout, timerPaused, state.currentPlayer);
 
   const handleAIMove = useCallback((action: PlayerAction | null) => {
     if (action) aiMove(action);
@@ -103,8 +124,11 @@ export function Game({ online }: GameProps) {
 
     switch (state.phase) {
       case 'placing':
-        placeStone(pos);
-        if (isOnline) online.onBroadcastPlacement(pos);
+        // Guard: skip no-op placements (occupied cell) to avoid spurious broadcast messages
+        if (state.board[pos.y][pos.x].stone === null) {
+          placeStone(pos);
+          if (isOnline) online.onBroadcastPlacement(pos);
+        }
         break;
       case 'selecting':
         selectPiece(pos);
@@ -308,7 +332,7 @@ export function Game({ online }: GameProps) {
                   <>
                     <InfoPanel state={state} isAIThinking={isAIThinking} />
                     {actionButtons}
-                    <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} />
+                    <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
                   </>
                 )}
               </div>
@@ -363,7 +387,7 @@ export function Game({ online }: GameProps) {
           <div className="bg-surface-raised rounded-2xl border border-ink-rule p-7 max-w-sm w-full mx-4 flex flex-col gap-4 items-center text-center animate-fade-in">
             <h2 className="text-xl font-serif font-medium text-ink-1">Player left</h2>
             <p className="text-[15px] leading-[23px] text-ink-2">
-              {PLAYER_CONFIG[online.playerLeftModal].displayName} has left the match.
+              {getPlayerName(online.playerLeftModal)} has left the match.
             </p>
             <button
               onClick={online.onDismissPlayerLeft}

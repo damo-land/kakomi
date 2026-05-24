@@ -90,6 +90,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const [openGames, setOpenGames] = useState<{ id: string; invite_code: string; player_count: number; players_joined: number; creator: { display_name: string | null; username: string }; created_at: string }[]>([]);
   const [creatingMatch, setCreatingMatch] = useState(false);
   const [joiningGame, setJoiningGame] = useState<string | null>(null);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -101,6 +102,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   // Fetch open games when dialog opens in online mode
   useEffect(() => {
     if (!open || mode !== 'online') return;
+    setOnlineError(null);
     fetch('/api/games/open')
       .then(r => r.json())
       .then(d => setOpenGames(d.games ?? []))
@@ -109,6 +111,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
   const handleCreateMatch = useCallback(async (copyLink: boolean) => {
     setCreatingMatch(true);
+    setOnlineError(null);
     try {
       const res = await fetch('/api/games/invite', {
         method: 'POST',
@@ -122,10 +125,12 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           navigator.clipboard.writeText(link).catch(() => {});
         }
         onClose();
-        router.push(`/play/${data.gameId}?player=R`);
+        router.push(`/play/${data.gameId}`);
+      } else {
+        setOnlineError(data.error || 'Failed to create match');
       }
     } catch {
-      // silently fail
+      setOnlineError('Network error — please try again');
     } finally {
       setCreatingMatch(false);
     }
@@ -133,6 +138,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
   const handleJoinOpen = useCallback(async (code: string) => {
     setJoiningGame(code);
+    setOnlineError(null);
     try {
       const res = await fetch('/api/games/invite/join', {
         method: 'POST',
@@ -142,10 +148,17 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       const data = await res.json();
       if (data.gameId) {
         onClose();
-        router.push(`/play/${data.gameId}?player=${data.localPlayer}`);
+        router.push(`/play/${data.gameId}`);
+      } else {
+        setOnlineError(data.error || 'Failed to join match');
+        // Refresh list so stale / full games disappear
+        fetch('/api/games/open')
+          .then(r => r.json())
+          .then(d => setOpenGames(d.games ?? []))
+          .catch(() => {});
       }
     } catch {
-      // silently fail
+      setOnlineError('Network error — please try again');
     } finally {
       setJoiningGame(null);
     }
@@ -356,6 +369,10 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
               </p>
             )}
           </>
+        )}
+
+        {onlineError && mode === 'online' && (
+          <p className="text-sm text-sem-error text-center">{onlineError}</p>
         )}
 
         {/* Actions */}

@@ -28,7 +28,6 @@ type Action =
   | { type: 'SELECT_PIECE'; pos: Pos }
   | { type: 'MOVE_TO'; pos: Pos }
   | { type: 'BUILD_WALL'; wall: WallAction }
-  | { type: 'SKIP_MOVE' }
   | { type: 'DESELECT' }
   | { type: 'UNDO' }
   | { type: 'REDO' }
@@ -69,6 +68,7 @@ function createSnapshot(state: GameState): GameSnapshot {
     scores: { ...state.scores },
     scoreHistoryLength: state.scoreHistory.length,
     influenceHistoryLength: state.influenceHistory.length,
+    boardHistoryLength: state.boardHistory.length,
     moveLog: [...state.moveLog],
   };
 }
@@ -361,7 +361,10 @@ function reducer(state: GameState, action: Action): GameState {
       if (state.board[pos.y][pos.x].stone !== state.currentPlayer) return state;
 
       const moves = getLegalMoves(state.board, pos);
-      const hasValidAction = moves.some(m => {
+      // Only include destinations that actually have a legal wall to place after the move.
+      // Filtering here prevents the player from clicking a destination with no walls,
+      // which would auto-advance the turn without a broadcast (online desync) or log entry.
+      const validMoves = moves.filter(m => {
         if (m.x === pos.x && m.y === pos.y) {
           return getLegalWallActions(state.board, pos).length > 0;
         }
@@ -371,7 +374,7 @@ function reducer(state: GameState, action: Action): GameState {
         return getLegalWallActions(tempBoard, m).length > 0;
       });
 
-      if (!hasValidAction) return state;
+      if (validMoves.length === 0) return state;
 
       return {
         ...state,
@@ -379,7 +382,7 @@ function reducer(state: GameState, action: Action): GameState {
         selectedPiece: pos,
         movedTo: null,
         stepsRemaining: 2,
-        legalMoves: moves,
+        legalMoves: validMoves,
         legalWalls: [],
       };
     }
@@ -445,24 +448,6 @@ function reducer(state: GameState, action: Action): GameState {
       newState.legalWalls = [];
       updateTerritoryAndScores(newState);
       advanceTurn(newState);
-
-      return newState;
-    }
-
-    case 'SKIP_MOVE': {
-      if (state.phase !== 'moving' || !state.selectedPiece) return state;
-
-      const newState = {
-        ...state,
-        board: cloneBoard(state.board),
-        history: [...state.history, createSnapshot(state)],
-        future: [],
-      };
-
-      newState.movedTo = newState.selectedPiece;
-      newState.phase = 'walling';
-      newState.legalMoves = [];
-      newState.legalWalls = getLegalWallActions(newState.board, newState.selectedPiece!);
 
       return newState;
     }
@@ -536,7 +521,7 @@ function reducer(state: GameState, action: Action): GameState {
         turnTimeRemaining: state.turnTimeLimit,
         scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
         influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
-        boardHistory: state.boardHistory.slice(0, snapshot.scoreHistoryLength),
+        boardHistory: state.boardHistory.slice(0, snapshot.boardHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
@@ -582,7 +567,7 @@ function reducer(state: GameState, action: Action): GameState {
         turnTimeRemaining: state.turnTimeLimit,
         scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
         influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
-        boardHistory: state.boardHistory.slice(0, snapshot.scoreHistoryLength),
+        boardHistory: state.boardHistory.slice(0, snapshot.boardHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
@@ -758,7 +743,7 @@ function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         phase: 'finished',
-        winner: remaining.length === 1 ? remaining[0] : determineWinner(state.board, state.players, state.handicaps),
+        winner: remaining.length === 1 ? remaining[0] : determineWinner(state.board, remaining, state.handicaps),
       };
     }
 
@@ -776,7 +761,6 @@ export function useGameStoreLocal() {
   const selectPiece = useCallback((pos: Pos) => dispatch({ type: 'SELECT_PIECE', pos }), []);
   const moveTo = useCallback((pos: Pos) => dispatch({ type: 'MOVE_TO', pos }), []);
   const buildWall = useCallback((wall: WallAction) => dispatch({ type: 'BUILD_WALL', wall }), []);
-  const skipMove = useCallback(() => dispatch({ type: 'SKIP_MOVE' }), []);
   const deselect = useCallback(() => dispatch({ type: 'DESELECT' }), []);
   const undo = useCallback(() => dispatch({ type: 'UNDO' }), []);
   const redo = useCallback(() => dispatch({ type: 'REDO' }), []);
@@ -807,7 +791,6 @@ export function useGameStoreLocal() {
     selectPiece,
     moveTo,
     buildWall,
-    skipMove,
     deselect,
     undo,
     redo,

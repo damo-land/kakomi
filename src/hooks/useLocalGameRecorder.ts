@@ -178,13 +178,10 @@ export function useLocalGameRecorder(state: GameState, userId: string | undefine
           console.error('[useLocalGameRecorder] Failed to save game:', error);
           return;
         }
-        console.log('[useLocalGameRecorder] Game saved:', (data as { id: string })?.id);
-
         // Update rating for AI games
         if (isVsAI && aiDifficulty && data) {
           updateLocalRating(supabase, userId, humanColor, state, aiDifficulty)
             .then(change => {
-              console.log('[useLocalGameRecorder] Rating updated:', change);
               setRatingChange(change);
             })
             .catch(err => {

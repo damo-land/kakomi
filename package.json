@@ -12,6 +12,7 @@
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.103.3",
     "next": "16.1.6",
+    "onnxruntime-node": "^1.25.1",
     "onnxruntime-web": "^1.24.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -24,7 +25,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
-    "onnxruntime-node": "^1.25.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
