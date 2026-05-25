@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { TURN_TIME_SECONDS } from '@/lib/types';
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
         status: 'waiting',
         player_r: user.id,
         invite_code,
-        time_limit: 90,
+        time_limit: TURN_TIME_SECONDS,
         rated: true,
       })
       .select('id, invite_code')

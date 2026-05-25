@@ -259,6 +259,7 @@ export function Game({ online }: GameProps) {
         turnTimeLimit={state.turnTimeLimit}
         currentPlayer={state.currentPlayer}
         phase={state.phase}
+        dimmed={isOnline && !online!.isMyTurn}
       />
 
       {isWide ? (

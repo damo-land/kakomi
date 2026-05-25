@@ -52,6 +52,7 @@ export function useGameRecorder(state: GameState) {
         completed_at: new Date().toISOString(),
       })
       .eq('id', state.gameId)
+      .eq('status', 'active') // only the first client to finish writes the authoritative winner
       .then(() => {
         // Trigger rating update
         fetch('/api/games/complete', {

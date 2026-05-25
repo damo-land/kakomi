@@ -137,6 +137,11 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     if (!isGameFull(gameRecord)) return;
     if (state.gameId === gameId) return;
 
+    // Cancellation flag: if gameRecord updates while the async profile fetch is in-flight,
+    // React re-runs this effect. The previous async chain must not call setOnlineGame
+    // a second time (which would reset game state and drop any already-received moves).
+    let cancelled = false;
+
     const filledPlayers = getFilledPlayers(gameRecord);
     const playerIds = filledPlayers.map(p => p.userId);
 
@@ -163,6 +168,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
       .select('id, display_name, username, avatar_seed')
       .in('id', playerIds)
       .then(({ data, error: profileError }: { data: { id: string; display_name: string | null; username: string; avatar_seed: number }[] | null; error: unknown }) => {
+        if (cancelled) return;
         if (profileError) {
           console.warn('Failed to fetch player profiles:', profileError);
         }
@@ -186,11 +192,14 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
         setLoading(false);
       })
       .catch(() => {
+        if (cancelled) return;
         // Even if profile fetch completely fails, still initialize the game
         setOnlineGame(gameId, localPlayer, gameRecord.board_size, gameRecord.time_limit, players, handicaps);
         trackEvent('game_start_online');
         setLoading(false);
       });
+
+    return () => { cancelled = true; };
   }, [gameRecord, user, gameId, state.gameId, setOnlineGame]);
 
   // Multiplayer sync callbacks
@@ -209,7 +218,18 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     router.push(`/play/${newGameId}`);
   }, [router]);
   const handleRematchDecline = useCallback(() => setRematchState('declined'), []);
-  const handlePlayerLeft = useCallback((player: PlayerColor) => setPlayerLeftModal(player), []);
+  const handlePlayerLeft = useCallback((player: PlayerColor) => {
+    // Don't show the modal if the game is already over — it's irrelevant
+    if (state.phase !== 'finished') setPlayerLeftModal(player);
+  }, [state.phase]);
+
+  // If a rematch request is pending for too long (requester disconnected, network failure),
+  // reset to idle so players aren't stuck waiting indefinitely.
+  useEffect(() => {
+    if (rematchState !== 'requesting') return;
+    const id = setTimeout(() => setRematchState('idle'), 60_000);
+    return () => clearTimeout(id);
+  }, [rematchState]);
 
   // Only start multiplayer sync once game state is fully initialized
   const multiplayerReady = !!state.localPlayer && state.gameId === gameId;
@@ -229,6 +249,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     localPlayer: state.localPlayer || 'R',
     enabled: multiplayerReady,
     state,
+    gameStartedAt: gameRecord ? new Date(gameRecord.created_at).getTime() : undefined,
     onRemoteAction: handleRemoteAction,
     onRemotePlace: handleRemotePlace,
     onResign: handleResignRemote,
@@ -277,7 +298,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     if (filledPlayers.length > 2) {
       // 3+ player: non-requesters just signal acceptance and wait.
       // The requester (who called handlePlayAgain) will create the game via the useEffect below.
-      broadcastRematchAccept('pending');
+      broadcastRematchAccept('pending'); // fire-and-forget — no navigation follows
       setRematchState('requesting');
       return;
     }
@@ -297,7 +318,13 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
       });
       const data = await res.json();
       if (data.gameId) {
-        broadcastRematchAccept(data.gameId);
+        // Wait for the broadcast to be delivered before navigating. Without this,
+        // the channel may close (during page unload) before Supabase processes the
+        // send, leaving the requester stuck in 'requesting' state indefinitely.
+        await Promise.race([
+          broadcastRematchAccept(data.gameId),
+          new Promise<void>(r => setTimeout(r, 300)),
+        ]);
         router.push(`/play/${data.gameId}`);
       }
     } catch {
@@ -332,9 +359,13 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
       }),
     })
       .then(res => res.json())
-      .then(data => {
+      .then(async (data) => {
         if (data.gameId) {
-          broadcastRematchAccept(data.gameId);
+          // Await broadcast delivery before navigating (same reason as 2-player accept)
+          await Promise.race([
+            broadcastRematchAccept(data.gameId),
+            new Promise<void>(r => setTimeout(r, 300)),
+          ]);
           router.push(`/play/${data.gameId}`);
         } else {
           hasCreatedRematchRef.current = false; // reset so user can retry

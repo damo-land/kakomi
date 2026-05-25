@@ -46,3 +46,18 @@ export function serializePlacement(
     timestamp: Date.now() - gameStartTime,
   };
 }
+
+export function serializeResign(
+  player: PlayerColor,
+  turn: number,
+  gameStartTime: number,
+): SerializedMove {
+  return {
+    turn,
+    player,
+    from: [0, 0],
+    to: [0, 0],
+    wall: { pos: [0, 0], side: 'resign' },
+    timestamp: Date.now() - gameStartTime,
+  };
+}

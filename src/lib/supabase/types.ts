@@ -25,7 +25,7 @@ export interface GameRecord {
   id: string;
   board_size: number;
   player_count: number;
-  status: 'waiting' | 'active' | 'completed' | 'abandoned' | 'timeout';
+  status: 'waiting' | 'active' | 'completed' | 'abandoned';
   winner: string | null;
   player_r: string | null;
   player_b: string | null;

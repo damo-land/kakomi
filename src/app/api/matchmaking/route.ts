@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { TURN_TIME_SECONDS } from '@/lib/types';
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
           player_r: playerR,
           player_b: playerB,
           handicaps,
-          time_limit: 90,
+          time_limit: TURN_TIME_SECONDS,
           rated: true,
         })
         .select()
