@@ -104,7 +104,7 @@ class NNet(NeuralNet):
 
                 # Value loss (always computed)
                 l_v = torch.sum((target_vs - out_v) ** 2) / target_vs.size(0)
-                total_loss = l_pi + 1.0 * l_v
+                total_loss = l_pi + 0.25 * l_v
 
                 # Ownership loss (if available) — check ALL examples in batch for valid ownership
                 own_indices = [i for i in batch_indices
@@ -116,7 +116,7 @@ class NNet(NeuralNet):
                     # Target is in [-1, 1], convert to [0, 1] for BCE, clamp for safety
                     target_own_01 = torch.clamp((target_own + 1.0) / 2.0, 0.0, 1.0)
                     l_own = F.binary_cross_entropy(out_own[own_batch_idx], target_own_01)
-                    total_loss += 1.0 * l_own
+                    total_loss += 0.15 * l_own
                     own_losses.append(l_own.item())
 
                 # Score loss (if available) — check ALL examples in batch for valid score
@@ -129,7 +129,7 @@ class NNet(NeuralNet):
                     target_sc_idx = np.clip(target_sc_raw + 25, 0, NUM_SCORE_BUCKETS - 1).astype(np.int64)
                     target_sc_idx = torch.LongTensor(target_sc_idx).to(self.device)
                     l_sc = F.nll_loss(out_sc[sc_batch_idx], target_sc_idx)
-                    total_loss += 0.07 * l_sc
+                    total_loss += 0.05 * l_sc
                     sc_losses.append(l_sc.item())
 
                     # Score CDF loss — ordinal gradient (KataGo-style)
@@ -141,11 +141,12 @@ class NNet(NeuralNet):
                     target_expanded = target_sc_idx.unsqueeze(1)         # (N, 1)
                     sc_cdf_target = (bucket_ids >= target_expanded).float()  # (N, 51) step function
                     l_sc_cdf = torch.mean((sc_cdf_pred - sc_cdf_target) ** 2)
-                    total_loss += 0.07 * l_sc_cdf
+                    total_loss += 0.05 * l_sc_cdf
 
                 # Backward
                 self.optimizer.zero_grad()
                 total_loss.backward()
+                torch.nn.utils.clip_grad_norm_(self.nnet.parameters(), 1.0)
                 self.optimizer.step()
 
                 pi_losses.append(l_pi.item())

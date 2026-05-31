@@ -120,7 +120,7 @@ export function useLocalGameRecorder(state: GameState, userId: string | undefine
   useEffect(() => {
     if (prevPhase.current === 'finished' && state.phase !== 'finished') {
       hasRecorded.current = false;
-      setRatingChange(null);
+      queueMicrotask(() => setRatingChange(null));
     }
     prevPhase.current = state.phase;
   }, [state.phase]);

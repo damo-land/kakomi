@@ -22,7 +22,6 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     const supabase = createClient();
 
     supabase

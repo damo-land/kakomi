@@ -18,10 +18,11 @@ EPS = 1e-8
 class MCTS:
     """Gumbel AlphaZero MCTS with sequential halving."""
 
-    def __init__(self, game, nnet, args):
+    def __init__(self, game, nnet, args, rng=None):
         self.game = game
         self.nnet = nnet
         self.args = args
+        self.rng = rng if rng is not None else np.random.default_rng()
 
         # Tree state
         self.Qsa = {}       # Q values for (s, a)
@@ -68,7 +69,7 @@ class MCTS:
 
         # Step 1: Gumbel-Top-k — sample noise ONCE, reuse throughout
         if self.gumbel_scale > 0:
-            gumbel = np.random.gumbel(size=action_size) * self.gumbel_scale
+            gumbel = self.rng.gumbel(size=action_size) * self.gumbel_scale
         else:
             gumbel = np.zeros(action_size)
 

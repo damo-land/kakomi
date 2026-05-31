@@ -147,8 +147,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
 
     const mySlot = filledPlayers.find(p => p.userId === user.id);
     if (!mySlot) {
-      setError('You are not a player in this game');
-      setLoading(false);
+      queueMicrotask(() => { setError('You are not a player in this game'); setLoading(false); });
       return;
     }
     const localPlayer: PlayerColor = mySlot.color;

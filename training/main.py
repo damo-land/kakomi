@@ -23,9 +23,9 @@ log = logging.getLogger(__name__)
 
 def main():
     parser = argparse.ArgumentParser(description='Train Wall Go AlphaZero')
-    parser.add_argument('--num-iters', type=int, default=200, help='Training iterations')
-    parser.add_argument('--num-eps', type=int, default=100, help='Self-play games per iteration')
-    parser.add_argument('--num-mcts-sims', type=int, default=100, help='MCTS simulations per move')
+    parser.add_argument('--num-iters', type=int, default=2000, help='Training iterations')
+    parser.add_argument('--num-eps', type=int, default=500, help='Self-play games per iteration')
+    parser.add_argument('--num-mcts-sims', type=int, default=400, help='MCTS simulations per move')
     parser.add_argument('--checkpoint', type=str, default='./checkpoints/', help='Checkpoint directory')
     parser.add_argument('--load-model', action='store_true', help='Load existing model')
     parser.add_argument('--load-folder', type=str, default='./checkpoints/', help='Model folder to load')
@@ -56,22 +56,32 @@ def main():
     parser.add_argument('--baseline-lookback', type=int, default=20,
                         help='ELO eval: compare current model vs this many iterations ago '
                              '(falls back to baseline.pth.tar when checkpoint not yet available)')
+    parser.add_argument('--no-batched', action='store_true',
+                        help='Disable batched GPU self-play (use legacy multiprocessing)')
+    parser.add_argument('--max-game-threads', type=int, default=200,
+                        help='Max concurrent game threads for batched self-play')
+    parser.add_argument('--inference-batch-size', type=int, default=64,
+                        help='Max batch size for GPU inference server')
+    parser.add_argument('--train-sample-size', type=int, default=200_000,
+                        help='Max examples sampled from replay buffer per training step')
+    parser.add_argument('--replay-half-life', type=int, default=100,
+                        help='Replay buffer recency decay: examples from N iters ago weighted at 50%%')
     cli_args = parser.parse_args()
 
     args = SimpleNamespace(
         numIters=cli_args.num_iters,
         numEps=cli_args.num_eps,
-        tempThreshold=8,
-        maxlenOfQueue=200000,
+        tempThreshold=25,
+        maxlenOfQueue=2000000,
         numMCTSSims=cli_args.num_mcts_sims,
         cpuct=1.5,
         checkpoint=cli_args.checkpoint,
 
         # Neural net params
-        lr=0.001,
+        lr=0.0005,
         dropout=0.3,
-        epochs=10,
-        batch_size=64,
+        epochs=2,
+        batch_size=256,
         num_channels=128,
         num_res_blocks=10,
         weight_decay=cli_args.weight_decay,
@@ -93,8 +103,13 @@ def main():
         baseline_lookback=cli_args.baseline_lookback,
 
         # Coach params
-        numItersForTrainExamplesHistory=10,
+        numItersForTrainExamplesHistory=5,
         num_workers=cli_args.num_workers,
+        use_batched=not cli_args.no_batched,
+        max_game_threads=cli_args.max_game_threads,
+        inference_batch_size=cli_args.inference_batch_size,
+        train_sample_size=cli_args.train_sample_size,
+        replay_half_life=cli_args.replay_half_life,
     )
 
     log.info('Initializing Wall Go AlphaZero training')

@@ -82,6 +82,7 @@ def main():
         output_names=['policy', 'value'],
         dynamic_axes={'board': {0: 'batch'}},
         opset_version=13,
+        dynamo=False,
     )
 
     # Verify

@@ -423,9 +423,10 @@ class TestEndToEnd:
     # Shared flags for a minimal-but-complete training run
     _BASE_FLAGS = [
         '--num-iters', '2',
-        '--num-eps', '2',
+        '--num-eps', '10',
         '--num-mcts-sims', '5',
         '--num-workers', '1',
+        '--no-batched',
         '--gumbel-top-k', '4',
         '--baseline-pit-interval', '99',   # suppress baseline eval
     ]
@@ -475,29 +476,18 @@ class TestEndToEnd:
             assert 'Loading train examples' not in combined, \
                 "--load-model alone must NOT load training examples"
 
-    def test_resume_with_load_examples_flag(self):
-        """--load-model --load-examples must restore training history."""
+    def test_resume_from_checkpoint(self):
+        """--load-model must resume training from saved weights."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            # Step 1: initial run (saves checkpoint_1.pth.tar.examples at iter 2)
             r1 = self._run([], tmpdir)
             assert r1.returncode == 0, f"Initial run failed:\n{r1.stderr[-2000:]}"
 
-            # The examples file is saved as checkpoint_{numIters-1}.pth.tar.examples
-            # With numIters=2, saveTrainExamples(1) → checkpoint_1.pth.tar.examples
-            examples_file = os.path.join(tmpdir, 'checkpoint_1.pth.tar.examples')
-            assert os.path.exists(examples_file), \
-                "Expected checkpoint_1.pth.tar.examples after 2-iter run"
-
-            # Step 2: resume loading that specific checkpoint + its examples
+            # Resume with weights only (replay buffer regenerates fresh data)
             r2 = self._run(
-                ['--load-model', '--load-folder', tmpdir,
-                 '--load-file', 'checkpoint_1.pth.tar', '--load-examples'],
+                ['--load-model', '--load-folder', tmpdir, '--load-file', 'best.pth.tar'],
                 tmpdir,
             )
-            assert r2.returncode == 0, f"Resume-with-examples failed:\n{r2.stderr[-2000:]}"
-            combined = r2.stdout + r2.stderr
-            assert 'Loading train examples' in combined, \
-                "--load-examples must trigger example loading"
+            assert r2.returncode == 0, f"Resume run failed:\n{r2.stderr[-2000:]}"
 
     def test_new_cli_args_in_help(self):
         """All four new CLI args must appear in --help output."""
@@ -509,8 +499,8 @@ class TestEndToEnd:
         for arg in ['playout-cap-prob', 'historical-frac', 'load-examples', 'baseline-lookback']:
             assert arg in r.stdout, f"--{arg} missing from --help"
 
-    def test_default_mcts_sims_is_100(self):
-        """Default numMCTSSims must be 100 — not the old 200."""
+    def test_default_mcts_sims_is_400(self):
+        """Default numMCTSSims must be 400."""
         with tempfile.TemporaryDirectory() as tmpdir:
             # --num-iters 0 runs learn() with an empty loop: fast, just prints config
             r = subprocess.run(
@@ -518,8 +508,8 @@ class TestEndToEnd:
                 capture_output=True, text=True, cwd=TRAINING_DIR, timeout=20,
             )
             assert r.returncode == 0, r.stderr[-500:]
-            assert 'numMCTSSims=100' in r.stderr, (
-                "Expected numMCTSSims=100 in config log. "
+            assert 'numMCTSSims=400' in r.stderr, (
+                "Expected numMCTSSims=400 in config log. "
                 f"Got: {[l for l in r.stderr.splitlines() if 'numMCTSSims' in l]}"
             )
 

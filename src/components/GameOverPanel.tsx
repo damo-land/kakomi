@@ -53,7 +53,7 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
   useEffect(() => {
     if (!user && state.phase === 'finished') {
       if (shouldShowSignInPrompt()) {
-        setShowSignIn(true);
+        queueMicrotask(() => setShowSignIn(true));
       } else {
         incrementDismissCounter();
       }

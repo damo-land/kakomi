@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { NavShell } from '@/components/NavShell';
@@ -16,11 +16,13 @@ export default function JoinPage() {
   const { user, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const joiningRef = useRef(false);
 
   // Auto-join when signed in
   useEffect(() => {
-    if (authLoading || !user || joining) return;
-    setJoining(true);
+    if (authLoading || !user || joiningRef.current) return;
+    joiningRef.current = true;
+    queueMicrotask(() => setJoining(true));
 
     fetch('/api/games/invite/join', {
       method: 'POST',

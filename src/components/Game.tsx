@@ -61,7 +61,7 @@ export function Game({ online }: GameProps) {
 
   useEffect(() => {
     if (searchParams.get('new') !== null) {
-      setNewGameOpen(true);
+      queueMicrotask(() => setNewGameOpen(true));
       window.history.replaceState(null, '', '/');
     }
   }, [searchParams]);

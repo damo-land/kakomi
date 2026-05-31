@@ -49,7 +49,7 @@ export default function ProfilePage() {
   }, [user]);
 
   useEffect(() => {
-    if (profile) setDisplayName(profile.display_name || '');
+    if (profile) queueMicrotask(() => setDisplayName(profile.display_name || ''));
   }, [profile]);
 
   const [saveError, setSaveError] = useState<string | null>(null);

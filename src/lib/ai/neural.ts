@@ -3,12 +3,14 @@
  * Loads the ONNX model and provides board encoding + policy decoding.
  *
  * Action space: 784 = 4 stones × 49 destinations × 4 wall sides
- * Input tensor: 10 feature planes × 7×7
+ * Input tensor: 17 feature planes × 7×7
  */
 
 import { Cell, PlayerColor, PlayerAction, Pos, WallSide } from '@/lib/types';
 import { getPlayerStones } from '@/utils/board';
-import { getTerritoryMap } from '@/utils/territory';
+import { getTerritoryMap, floodRegions } from '@/utils/territory';
+import { isWallBetween } from '@/utils/wall';
+import { getLegalMoves } from '@/utils/move';
 
 const N = 7;
 const NUM_STONES = 4;
@@ -38,9 +40,17 @@ function decodeAction(action: number): [number, number, number, number] {
   return [stoneIdx, destY, destX, wallSide];
 }
 
+const NUM_PLANES = 17;
+
 /**
- * Encode the board state into a 9-plane tensor from the given player's perspective.
+ * Encode the board state into a 17-plane tensor from the given player's perspective.
  * Must match board_to_tensor in WallGoGame.py exactly.
+ *
+ * Planes 0-9:  stones, walls, edges, territory, placement indicator
+ * Planes 10-11: BFS reachability from each player's stones
+ * Planes 12-13: sealed territory (single-owner enclosed regions)
+ * Planes 14-15: stone mobility (legal move count, normalized)
+ * Plane 16:     game progress (wall count / max walls)
  */
 export function boardToTensor(
   board: Cell[][],
@@ -48,37 +58,32 @@ export function boardToTensor(
   opponent: PlayerColor,
   players: PlayerColor[],
 ): Float32Array {
-  const tensor = new Float32Array(10 * N * N);
+  const tensor = new Float32Array(NUM_PLANES * N * N);
   const size = board.length;
 
-  // Helper to set a plane value
   const set = (plane: number, y: number, x: number, val: number) => {
     tensor[plane * N * N + y * N + x] = val;
   };
+
+  let totalWalls = 0;
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const cell = board[y][x];
 
-      // Plane 0: current player stones
       if (cell.stone === player) set(0, y, x, 1);
-      // Plane 1: opponent stones
       if (cell.stone === opponent) set(1, y, x, 1);
-
-      // Plane 2: current player wallTop
       if (cell.wallTop === player) set(2, y, x, 1);
-      // Plane 3: opponent wallTop
       if (cell.wallTop === opponent) set(3, y, x, 1);
-
-      // Plane 4: current player wallLeft
       if (cell.wallLeft === player) set(4, y, x, 1);
-      // Plane 5: opponent wallLeft
       if (cell.wallLeft === opponent) set(5, y, x, 1);
 
-      // Plane 6: board edges
       if (x === 0 || x === size - 1 || y === 0 || y === size - 1) {
         set(6, y, x, 1);
       }
+
+      if (cell.wallTop) totalWalls++;
+      if (cell.wallLeft) totalWalls++;
     }
   }
 
@@ -100,7 +105,100 @@ export function boardToTensor(
     }
   }
 
+  // Plane 9: placement-phase indicator (always 0 during move phase — AI only plays moves)
+
+  // Planes 10-11: BFS reachability
+  const ownReach = bfsReachability(board, player);
+  const oppReach = bfsReachability(board, opponent);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      set(10, y, x, 1.0 - ownReach[y][x]);
+      set(11, y, x, 1.0 - oppReach[y][x]);
+    }
+  }
+
+  // Planes 12-13: sealed territory
+  const regions = floodRegions(board);
+  for (const region of regions) {
+    if (region.borderColors.size === 1) {
+      const owner = [...region.borderColors][0];
+      const plane = owner === player ? 12 : owner === opponent ? 13 : -1;
+      if (plane >= 0) {
+        for (const key of region.cells) {
+          const [xStr, yStr] = key.split(',');
+          set(plane, parseInt(yStr), parseInt(xStr), 1);
+        }
+      }
+    }
+  }
+
+  // Planes 14-15: stone mobility
+  const maxMoves = (2 * 2 + 1) ** 2; // (2 * MAX_STEPS + 1)^2 = 25
+  for (const p of [player, opponent]) {
+    const plane = p === player ? 14 : 15;
+    const stones = getPlayerStones(board, p);
+    for (const stone of stones) {
+      const moves = getLegalMoves(board, stone);
+      set(plane, stone.y, stone.x, moves.length / maxMoves);
+    }
+  }
+
+  // Plane 16: game progress
+  const maxWalls = 2 * size * (size - 1); // 84 for 7x7
+  const progress = Math.min(totalWalls / maxWalls, 1.0);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      set(16, y, x, progress);
+    }
+  }
+
   return tensor;
+}
+
+/** BFS distance from player's stones, normalized 0-1. Unreachable = 1.0. */
+function bfsReachability(board: Cell[][], player: PlayerColor): number[][] {
+  const size = board.length;
+  const dist: number[][] = Array.from({ length: size }, () => Array(size).fill(Infinity));
+  const queue: [number, number, number][] = [];
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (board[y][x].stone === player) {
+        dist[y][x] = 0;
+        queue.push([x, y, 0]);
+      }
+    }
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const [cx, cy, d] = queue[head++];
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= size || ny < 0 || ny >= size) continue;
+      if (isWallBetween(board, { x: cx, y: cy }, { x: nx, y: ny })) continue;
+      if (dist[ny][nx] <= d + 1) continue;
+      dist[ny][nx] = d + 1;
+      queue.push([nx, ny, d + 1]);
+    }
+  }
+
+  // Normalize
+  let maxDist = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (dist[y][x] < Infinity && dist[y][x] > maxDist) maxDist = dist[y][x];
+    }
+  }
+  if (maxDist === 0) maxDist = 1;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      dist[y][x] = Math.min(dist[y][x] / maxDist, 1.0);
+    }
+  }
+  return dist;
 }
 
 /** ONNX inference session — loaded lazily on first use. */
@@ -139,7 +237,7 @@ export async function predict(
   const ort = await import('onnxruntime-web');
 
   const tensor = boardToTensor(board, player, opponent, players);
-  const inputTensor = new ort.Tensor('float32', tensor, [1, 10, N, N]);
+  const inputTensor = new ort.Tensor('float32', tensor, [1, NUM_PLANES, N, N]);
 
   const results = await session.run({ board: inputTensor });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,18 +12,18 @@ export default function OnboardingPage() {
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [prefilled, setPrefilled] = useState(false);
+  const prefilled = useRef(false);
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   // Pre-fill display name from Google profile once user is available
   useEffect(() => {
-    if (user && !prefilled) {
+    if (user && !prefilled.current) {
+      prefilled.current = true;
       const googleName = user.user_metadata?.full_name || user.user_metadata?.name || '';
-      if (googleName) setDisplayName(googleName);
-      setPrefilled(true);
+      if (googleName) queueMicrotask(() => setDisplayName(googleName));
     }
-  }, [user, prefilled]);
+  }, [user]);
 
   // Redirect away if not authenticated or already has profile
   useEffect(() => {

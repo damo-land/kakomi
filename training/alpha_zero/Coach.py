@@ -42,6 +42,63 @@ MAX_MOVES = 200  # Safety net: discard games that exceed this length
 
 
 # ---------------------------------------------------------------------------
+# Replay buffer with recency-weighted sampling
+# ---------------------------------------------------------------------------
+
+class ReplayBuffer:
+    """Fixed-size replay buffer with exponential-decay sampling.
+
+    Replaces the old 'keep last N iterations' approach, which caused sudden
+    distribution shifts when old data dropped out. Exponential decay gives
+    smooth transitions: recent data is weighted more but old data still
+    contributes diversity.
+    """
+
+    def __init__(self, max_size=2_000_000):
+        self.max_size = max_size
+        self.buffer = []         # list of training examples
+        self.iterations = []     # iteration each example was added
+        self._write_pos = 0      # ring-buffer write cursor
+        self._full = False
+
+    def __len__(self):
+        return len(self.buffer) if not self._full else self.max_size
+
+    def add(self, examples, iteration):
+        """Add a batch of examples tagged with their iteration number."""
+        for ex in examples:
+            if len(self.buffer) < self.max_size:
+                self.buffer.append(ex)
+                self.iterations.append(iteration)
+            else:
+                self._full = True
+                self.buffer[self._write_pos] = ex
+                self.iterations[self._write_pos] = iteration
+            self._write_pos = (self._write_pos + 1) % self.max_size
+
+    def sample(self, n, current_iter, half_life=100):
+        """Sample n examples with recency bias.
+
+        half_life: examples from this many iterations ago are weighted at 50%.
+        """
+        size = len(self)
+        if size == 0:
+            return []
+        n = min(n, size)
+
+        iters = np.array(self.iterations[:size], dtype=np.float64)
+        weights = np.power(2.0, -(current_iter - iters) / half_life)
+        weights /= weights.sum()
+
+        indices = np.random.default_rng().choice(size, size=n, p=weights, replace=False)
+        return [self.buffer[i] for i in indices]
+
+    def sample_all(self):
+        """Return all examples (for backward compat / small buffers)."""
+        return list(self.buffer[:len(self)])
+
+
+# ---------------------------------------------------------------------------
 # Episode logic — shared by sequential and parallel paths
 # ---------------------------------------------------------------------------
 
@@ -68,14 +125,19 @@ def _compute_final_score(board) -> int:
     return scores.get(1, 0) - scores.get(-1, 0)
 
 
-def _run_episode(game, nnet, args):
+def _run_episode(game, nnet, args, rng=None):
     """Execute one self-play episode.
 
     Returns list of (board_tensor, pi_or_None, v, ownership, score) training examples.
     pi is None for fast-search moves (playout cap randomization) — these
     contribute value/ownership/score targets only.
+
+    Args:
+        rng: numpy Generator for thread-safe randomness. If None, creates one.
     """
-    mcts = MCTS(game, nnet, args)
+    if rng is None:
+        rng = np.random.default_rng()
+    mcts = MCTS(game, nnet, args, rng=rng)
     trainExamples = []
     board = game.getInitBoard()
     curPlayer = 1
@@ -97,18 +159,21 @@ def _run_episode(game, nnet, args):
         canonicalBoard = game.getCanonicalForm(board, curPlayer)
         temp = int(episodeStep < args.tempThreshold)
 
-        use_full = np.random.random() < playout_cap_prob
+        use_full = rng.random() < playout_cap_prob
         sims = full_sims if use_full else fast_sims
 
         pi = mcts.getActionProb(canonicalBoard, temp=temp, num_sims=sims)
         if np.sum(pi) < 1e-8:
             return []  # no valid moves in a non-terminal state — discard episode
+        # Sample 1 random symmetry (not all 8) for genuine data diversity.
+        # With more games per iteration, this gives better coverage than
+        # 8 perfectly-correlated copies of fewer unique positions.
         sym = game.getSymmetries(canonicalBoard, pi)
-        for sym_idx, (b, p) in enumerate(sym):
-            # Store pi for full-search positions; None for fast-search (no policy target)
-            trainExamples.append([b, curPlayer, p if use_full else None, sym_idx])
+        sym_idx = rng.integers(len(sym))
+        b, p = sym[sym_idx]
+        trainExamples.append([b, curPlayer, p if use_full else None, sym_idx])
 
-        action = np.random.choice(len(pi), p=pi)
+        action = rng.choice(len(pi), p=pi)
         board, curPlayer = game.getNextState(board, curPlayer, action)
 
         r = game.getGameEnded(board, curPlayer)
@@ -243,7 +308,7 @@ def _worker_episode(task):
     cached so repeated episodes with the same checkpoint skip disk I/O.
     """
     seed, checkpoint_file = task
-    np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     # Lazy-load (or switch) checkpoint only when it changes
     if _worker_state.get('loaded_ckpt') != checkpoint_file:
@@ -255,6 +320,7 @@ def _worker_episode(task):
         _worker_state['game'],
         _worker_state['nnet'],
         _worker_state['args'],
+        rng=rng,
     )
     _release_memory()
     return result
@@ -278,7 +344,10 @@ class Coach:
         self.game = game
         self.nnet = nnet
         self.args = args
-        self.trainExamplesHistory = []
+        self.trainExamplesHistory = []  # legacy, kept for loadTrainExamples compat
+        self.replay_buffer = ReplayBuffer(
+            max_size=getattr(args, 'maxlenOfQueue', 2_000_000)
+        )
         self.skipFirstSelfPlay = False
         self.monitor = None
 
@@ -384,20 +453,20 @@ class Coach:
         Main training loop (AlphaZero always-update style).
 
         Every iteration:
-          1. Self-play (pure current-model by default; historical_frac>0 mixes past checkpoints)
+          1. Self-play (batched GPU inference by default; --no-batched for legacy multiprocessing)
           2. Train neural network on accumulated examples
           3. Always save the updated model as best.pth.tar + checkpoint_N.pth.tar
           4. Every baseline_pit_interval iterations: ELO eval vs rolling lookback checkpoint
         """
         num_workers = getattr(self.args, 'num_workers', 1)
-        if num_workers <= 0:
-            num_workers = min(os.cpu_count() or 1, 16)
-        use_parallel = num_workers > 1
+        use_batched = getattr(self.args, 'use_batched', True)
 
         baseline_pit_interval = getattr(self.args, 'baseline_pit_interval', 5)
 
-        if use_parallel:
-            log.info(f'Parallel self-play: {num_workers} workers (CPU inference)')
+        if use_batched:
+            log.info(f'Batched GPU self-play: {self.args.numEps} concurrent games')
+        elif num_workers > 1:
+            log.info(f'Legacy parallel self-play: {num_workers} workers')
 
         if self.monitor:
             self.monitor.notify_start(vars(self.args))
@@ -411,31 +480,36 @@ class Coach:
             if not self.skipFirstSelfPlay or i > 1:
                 iterationTrainExamples = deque([], maxlen=self.args.maxlenOfQueue)
 
-                if use_parallel:
+                if use_batched:
+                    self._batched_self_play(iterationTrainExamples, i)
+                elif num_workers > 1:
                     self._parallel_self_play(iterationTrainExamples, num_workers)
                 else:
-                    for _ in trange(self.args.numEps, desc='Self Play'):
+                    for ep in trange(self.args.numEps, desc='Self Play'):
+                        rng = np.random.default_rng(ep * 1000 + i)
                         iterationTrainExamples += _run_episode(
-                            self.game, self.nnet, self.args
+                            self.game, self.nnet, self.args, rng=rng
                         )
                         _release_memory()
 
-                self.trainExamplesHistory.append(iterationTrainExamples)
-
-            if len(self.trainExamplesHistory) > self.args.numItersForTrainExamplesHistory:
-                log.warning(
-                    f"Removing oldest entry in trainExamplesHistory. "
-                    f"len={len(self.trainExamplesHistory)}"
+                # Add to replay buffer (exponential-decay sampling)
+                self.replay_buffer.add(list(iterationTrainExamples), i)
+                log.info(
+                    f'Replay buffer: {len(self.replay_buffer):,} examples '
+                    f'(+{len(iterationTrainExamples):,} this iter)'
                 )
-                self.trainExamplesHistory.pop(0)
 
-            # Save training examples every 5 iterations (and on the last).
-            if i % 5 == 0 or i == self.args.numIters:
-                self.saveTrainExamples(i - 1)
+            # Sample training batch from replay buffer with recency bias
+            train_sample_size = getattr(self.args, 'train_sample_size', 200_000)
+            half_life = getattr(self.args, 'replay_half_life', 100)
+            buf_size = len(self.replay_buffer)
 
-            trainExamples = []
-            for e in self.trainExamplesHistory:
-                trainExamples.extend(e)
+            if buf_size <= train_sample_size:
+                trainExamples = self.replay_buffer.sample_all()
+            else:
+                trainExamples = self.replay_buffer.sample(
+                    train_sample_size, i, half_life=half_life
+                )
             shuffle(trainExamples)
 
             # Train and always update — no arena acceptance gate (AlphaZero style)
@@ -463,6 +537,47 @@ class Coach:
                     losses=train_losses or {},
                     elo_vs_baseline=elo_vs_baseline,
                 )
+
+    def _batched_self_play(self, iterationTrainExamples, iteration):
+        """Run self-play with batched GPU inference via threading.
+
+        All games run as threads sharing one GPU model via a BatchedInferenceServer.
+        The server collects tensors into batches (up to 64) and runs one forward
+        pass per batch — ~40x faster than per-worker single-sample inference.
+        """
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from batched_inference import BatchedInferenceServer
+
+        server = BatchedInferenceServer.from_nnet(
+            self.nnet,
+            max_batch=getattr(self.args, 'inference_batch_size', 64),
+            timeout_ms=getattr(self.args, 'inference_timeout_ms', 1),
+        )
+
+        num_eps = self.args.numEps
+        max_threads = getattr(self.args, 'max_game_threads', 200)
+
+        def run_one(seed):
+            rng = np.random.default_rng(seed)
+            return _run_episode(self.game, server, self.args, rng=rng)
+
+        seeds = np.random.randint(0, 2**31, size=num_eps).tolist()
+        completed = 0
+
+        with ThreadPoolExecutor(max_workers=min(max_threads, num_eps)) as pool:
+            futures = {pool.submit(run_one, s): s for s in seeds}
+            for future in tqdm(as_completed(futures), total=num_eps, desc='Self Play (batched)'):
+                examples = future.result()
+                if examples:
+                    iterationTrainExamples += examples
+                completed += 1
+
+        total_evals, total_batches, avg_batch = server.stats()
+        log.info(
+            f'Batched inference: {total_evals:,} evals in {total_batches:,} batches '
+            f'(avg {avg_batch:.1f}/batch)'
+        )
+        server.stop()
 
     def _parallel_self_play(self, iterationTrainExamples, num_workers):
         """Run self-play episodes across multiple CPU-only worker processes.

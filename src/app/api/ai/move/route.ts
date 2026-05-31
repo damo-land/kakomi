@@ -59,11 +59,8 @@ async function predict(
   const session = await getSession();
   const ort = await import('onnxruntime-node');
 
-  const tensor9 = boardToTensor(board, player, opponent, players);
-  const tensor = new Float32Array(10 * N * N);
-  tensor.set(tensor9);
-
-  const inputTensor = new ort.Tensor('float32', tensor, [1, 10, N, N]);
+  const tensor = boardToTensor(board, player, opponent, players);
+  const inputTensor = new ort.Tensor('float32', tensor, [1, 17, N, N]);
   const results = await session.run({ board: inputTensor });
 
   const logPolicy = results['policy'].data as Float32Array;
