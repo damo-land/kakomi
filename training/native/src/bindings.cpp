@@ -3,6 +3,8 @@
 #include <pybind11/stl.h>
 #include "board.h"
 #include "game.h"
+#include "mcts.h"
+#include "episode.h"
 
 namespace py = pybind11;
 
@@ -184,4 +186,126 @@ PYBIND11_MODULE(wallgo_native, m) {
     m.attr("PLACE_ACTION_COUNT") = PLACE_ACTION_COUNT;
     m.attr("NUM_PLANES") = NUM_PLANES;
     m.attr("N") = N;
+
+    // --- MCTS ---
+    m.def("create_mcts", [](
+        py::object predict_fn,
+        int num_sims, int top_k, float gumbel_scale,
+        float maxvisit_init, float value_scale, uint64_t seed
+    ) {
+        // For create_mcts, predict_fn is stored long-term — must copy by value.
+        // The MCTS object outlives this function call, so we need to own the py::object.
+        // GIL is held here so the copy is safe.
+        PredictFn cpp_predict = [predict_fn](const float* tensor) -> std::pair<std::vector<float>, float> {
+            py::gil_scoped_acquire acquire;
+            py::array_t<float> tensor_np({NUM_PLANES, N, N});
+            std::memcpy(tensor_np.mutable_data(), tensor, TENSOR_SIZE * sizeof(float));
+
+            py::tuple result = predict_fn(tensor_np).cast<py::tuple>();
+            py::array_t<float> pi_arr = result[0].cast<py::array_t<float>>();
+            float v = result[1].cast<float>();
+
+            std::vector<float> pi(ACTION_SIZE);
+            std::memcpy(pi.data(), pi_arr.data(), ACTION_SIZE * sizeof(float));
+            return {pi, v};
+        };
+
+        WallGoGame* game = new WallGoGame();
+        return std::make_unique<MCTS>(*game, cpp_predict, num_sims, top_k,
+                                      gumbel_scale, maxvisit_init, value_scale, seed);
+    }, py::arg("predict_fn"), py::arg("num_sims") = 100,
+       py::arg("top_k") = 16, py::arg("gumbel_scale") = 1.0f,
+       py::arg("maxvisit_init") = 50.0f, py::arg("value_scale") = 0.1f,
+       py::arg("seed") = 42);
+
+    py::class_<MCTS>(m, "MCTS")
+        .def("getActionProb", [](MCTS& mcts, const Board& board, float temp, int num_sims) {
+            py::array_t<float> probs({ACTION_SIZE});
+            {
+                py::gil_scoped_release release;
+                mcts.getActionProb(board, temp, num_sims, probs.mutable_data());
+            }
+            return probs;
+        }, py::arg("board"), py::arg("temp") = 1.0f, py::arg("num_sims") = 0)
+        .def("clear", &MCTS::clear)
+    ;
+
+    // --- Episode runner ---
+    m.def("run_episode", [](
+        py::object predict_fn,
+        int num_mcts_sims,
+        int temp_threshold,
+        float playout_cap_prob,
+        int gumbel_top_k,
+        float gumbel_scale,
+        float maxvisit_init,
+        float value_scale,
+        uint64_t seed
+    ) -> py::list {
+        // Capture predict_fn by reference — the py::object is owned by the
+        // lambda parameter, which lives until this function returns (GIL held).
+        // The lambda itself only borrows the reference.
+        PredictFn cpp_predict = [&predict_fn](const float* tensor) -> std::pair<std::vector<float>, float> {
+            py::gil_scoped_acquire acquire;
+            py::array_t<float> tensor_np({NUM_PLANES, N, N});
+            std::memcpy(tensor_np.mutable_data(), tensor, TENSOR_SIZE * sizeof(float));
+
+            py::tuple result = predict_fn(tensor_np).cast<py::tuple>();
+            py::array_t<float> pi_arr = result[0].cast<py::array_t<float>>();
+            float v = result[1].cast<float>();
+
+            std::vector<float> pi(ACTION_SIZE);
+            std::memcpy(pi.data(), pi_arr.data(), ACTION_SIZE * sizeof(float));
+            return {pi, v};
+        };
+
+        std::vector<TrainingExample> examples;
+        {
+            py::gil_scoped_release release;
+            examples = ::run_episode(cpp_predict, num_mcts_sims, temp_threshold,
+                                     playout_cap_prob, gumbel_top_k, gumbel_scale,
+                                     maxvisit_init, value_scale, seed);
+        }
+
+        // Convert to Python list of 5-tuples matching Coach._run_episode format
+        py::list result;
+        for (auto& ex : examples) {
+            // Board tensor: numpy (17, 7, 7)
+            py::array_t<float> tensor_np({NUM_PLANES, N, N});
+            std::memcpy(tensor_np.mutable_data(), ex.board_tensor, TENSOR_SIZE * sizeof(float));
+
+            // Policy: numpy (833,) or None
+            py::object policy_obj;
+            if (ex.has_policy) {
+                py::array_t<float> pi_np({ACTION_SIZE});
+                std::memcpy(pi_np.mutable_data(), ex.policy, ACTION_SIZE * sizeof(float));
+                policy_obj = pi_np;
+            } else {
+                policy_obj = py::none();
+            }
+
+            // Ownership: numpy (7, 7)
+            py::array_t<float> own_np({N, N});
+            std::memcpy(own_np.mutable_data(), ex.ownership, N * N * sizeof(float));
+
+            result.append(py::make_tuple(
+                tensor_np,
+                policy_obj,
+                ex.value,
+                own_np,
+                ex.score
+            ));
+        }
+        return result;
+    },
+    py::arg("predict_fn"),
+    py::arg("num_mcts_sims") = 400,
+    py::arg("temp_threshold") = 25,
+    py::arg("playout_cap_prob") = 1.0f,
+    py::arg("gumbel_top_k") = 16,
+    py::arg("gumbel_scale") = 1.0f,
+    py::arg("maxvisit_init") = 50.0f,
+    py::arg("value_scale") = 0.1f,
+    py::arg("seed") = 42
+    );
 }

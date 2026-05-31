@@ -61,13 +61,16 @@ class BatchedInferenceServer:
         """Evaluate a board position. Blocks until batch result is ready.
 
         Args:
-            board: A Board object (canonical form, current player = +1).
+            board: A Board object (canonical form, current player = +1),
+                   or a numpy tensor (17, 7, 7) if already encoded (from C++).
 
         Returns:
             (pi, v): policy vector (numpy, shape action_size) and scalar value.
         """
-        # Convert board to tensor in the calling thread (parallel CPU work)
-        tensor = board_to_tensor(board, 1)
+        if isinstance(board, np.ndarray):
+            tensor = board
+        else:
+            tensor = board_to_tensor(board, 1)
 
         event = threading.Event()
         result_slot = [None]

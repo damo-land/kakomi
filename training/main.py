@@ -62,6 +62,14 @@ def main():
                         help='Max concurrent game threads for batched self-play')
     parser.add_argument('--inference-batch-size', type=int, default=64,
                         help='Max batch size for GPU inference server')
+    parser.add_argument('--no-native', action='store_true',
+                        help='Disable C++ native episode runner (use Python)')
+    parser.add_argument('--factored-policy', action='store_true',
+                        help='Use factored policy head (stone x dest x wall decomposition)')
+    parser.add_argument('--num-channels', type=int, default=128,
+                        help='ResNet channel count (128=5M params, 160=8M params)')
+    parser.add_argument('--num-res-blocks', type=int, default=10,
+                        help='Number of residual blocks')
     parser.add_argument('--train-sample-size', type=int, default=200_000,
                         help='Max examples sampled from replay buffer per training step')
     parser.add_argument('--replay-half-life', type=int, default=100,
@@ -82,8 +90,9 @@ def main():
         dropout=0.3,
         epochs=2,
         batch_size=256,
-        num_channels=128,
-        num_res_blocks=10,
+        num_channels=cli_args.num_channels,
+        num_res_blocks=cli_args.num_res_blocks,
+        factored_policy=cli_args.factored_policy,
         weight_decay=cli_args.weight_decay,
 
         # Gumbel MCTS params
@@ -106,6 +115,7 @@ def main():
         numItersForTrainExamplesHistory=5,
         num_workers=cli_args.num_workers,
         use_batched=not cli_args.no_batched,
+        use_native=not cli_args.no_native,
         max_game_threads=cli_args.max_game_threads,
         inference_batch_size=cli_args.inference_batch_size,
         train_sample_size=cli_args.train_sample_size,

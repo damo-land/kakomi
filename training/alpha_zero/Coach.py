@@ -556,10 +556,32 @@ class Coach:
 
         num_eps = self.args.numEps
         max_threads = getattr(self.args, 'max_game_threads', 200)
+        use_native = getattr(self.args, 'use_native', True)
 
-        def run_one(seed):
-            rng = np.random.default_rng(seed)
-            return _run_episode(self.game, server, self.args, rng=rng)
+        if use_native:
+            try:
+                import wallgo_native
+                def run_one(seed):
+                    return wallgo_native.run_episode(
+                        predict_fn=server.predict,
+                        num_mcts_sims=self.args.numMCTSSims,
+                        temp_threshold=self.args.tempThreshold,
+                        playout_cap_prob=getattr(self.args, 'playout_cap_prob', 1.0),
+                        gumbel_top_k=getattr(self.args, 'gumbel_top_k', 16),
+                        gumbel_scale=getattr(self.args, 'gumbel_scale', 1.0),
+                        maxvisit_init=getattr(self.args, 'maxvisit_init', 50.0),
+                        value_scale=getattr(self.args, 'value_scale', 0.1),
+                        seed=seed,
+                    )
+                log.info('Using C++ native episode runner')
+            except ImportError:
+                log.warning('wallgo_native not found, falling back to Python')
+                use_native = False
+
+        if not use_native:
+            def run_one(seed):
+                rng = np.random.default_rng(seed)
+                return _run_episode(self.game, server, self.args, rng=rng)
 
         seeds = np.random.randint(0, 2**31, size=num_eps).tolist()
         completed = 0

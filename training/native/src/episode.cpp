@@ -1,1 +1,191 @@
-// Stub — full implementation in Step 3
+#include "episode.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <random>
+
+// Compute per-cell ownership from terminal board state.
+// +1 = player 1 territory/stone, -1 = player 2, 0 = neutral
+static void compute_final_ownership(const Board& board, float* ownership) {
+    std::memset(ownership, 0, N * N * sizeof(float));
+
+    uint64_t t1, t2;
+    board.get_territory_map(t1, t2);
+
+    for (int y = 0; y < N; ++y) {
+        for (int x = 0; x < N; ++x) {
+            int bit = bit_idx(y, x);
+            if (t1 & (1ULL << bit)) ownership[y * N + x] = 1.0f;
+            else if (t2 & (1ULL << bit)) ownership[y * N + x] = -1.0f;
+            // Mark stone positions as owned by the stone's player
+            if (board.stones[y][x] != 0)
+                ownership[y * N + x] = static_cast<float>(board.stones[y][x]);
+        }
+    }
+}
+
+// Compute final score difference (P1 territory - P2 territory)
+static int compute_final_score(const Board& board) {
+    int s1, s2;
+    board.get_scores(s1, s2);
+    return s1 - s2;
+}
+
+// Transform ownership map with symmetry transform
+static void transform_ownership(const float* src, float* dst, int sym_idx) {
+    auto& t = SYMMETRY_TRANSFORMS[sym_idx];
+    std::memset(dst, 0, N * N * sizeof(float));
+    for (int y = 0; y < N; ++y)
+        for (int x = 0; x < N; ++x) {
+            int ny = t.map_y[y][x];
+            int nx = t.map_x[y][x];
+            dst[ny * N + nx] = src[y * N + x];
+        }
+}
+
+// Intermediate data collected during self-play (before game outcome is known)
+struct MoveRecord {
+    float board_tensor[TENSOR_SIZE];
+    float policy[ACTION_SIZE];
+    bool has_policy;
+    int player;    // +1 or -1
+    int sym_idx;   // which symmetry was applied
+};
+
+std::vector<TrainingExample> run_episode(
+    PredictFn predict_fn,
+    int num_mcts_sims,
+    int temp_threshold,
+    float playout_cap_prob,
+    int gumbel_top_k,
+    float gumbel_scale,
+    float maxvisit_init,
+    float value_scale,
+    uint64_t seed
+) {
+    WallGoGame game;
+    MCTS mcts(game, predict_fn, num_mcts_sims, gumbel_top_k,
+              gumbel_scale, maxvisit_init, value_scale, seed);
+
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<float> uniform(0.0f, 1.0f);
+
+    std::vector<MoveRecord> records;
+    Board board = game.getInitBoard();
+    int cur_player = 1;
+    int episode_step = 0;
+
+    int full_sims = num_mcts_sims;
+    int fast_sims = std::max(full_sims / 4, 10);
+
+    while (true) {
+        episode_step++;
+        if (episode_step > MAX_MOVES) return {};
+
+        Board canonical = game.getCanonicalForm(board, cur_player);
+        float temp = (episode_step < temp_threshold) ? 1.0f : 0.0f;
+
+        bool use_full = uniform(rng) < playout_cap_prob;
+        int sims = use_full ? full_sims : fast_sims;
+
+        float pi[ACTION_SIZE];
+        mcts.getActionProb(canonical, temp, sims, pi);
+
+        // Check valid
+        float pi_sum = 0.0f;
+        for (int a = 0; a < ACTION_SIZE; ++a) pi_sum += pi[a];
+        if (pi_sum < 1e-8f) return {};
+
+        // Get all 8 symmetries, pick one at random
+        float all_tensors[8 * TENSOR_SIZE];
+        float all_pis[8 * ACTION_SIZE];
+        game.getSymmetries(canonical, pi, all_tensors, all_pis);
+
+        std::uniform_int_distribution<int> sym_dist(0, 7);
+        int sym_idx = sym_dist(rng);
+
+        MoveRecord rec;
+        std::memcpy(rec.board_tensor, all_tensors + sym_idx * TENSOR_SIZE,
+                     TENSOR_SIZE * sizeof(float));
+        if (use_full) {
+            std::memcpy(rec.policy, all_pis + sym_idx * ACTION_SIZE,
+                         ACTION_SIZE * sizeof(float));
+            rec.has_policy = true;
+        } else {
+            std::memset(rec.policy, 0, ACTION_SIZE * sizeof(float));
+            rec.has_policy = false;
+        }
+        rec.player = cur_player;
+        rec.sym_idx = sym_idx;
+        records.push_back(rec);
+
+        // Sample action from policy
+        float r = uniform(rng);
+        float cumsum = 0.0f;
+        int action = 0;
+        for (int a = 0; a < ACTION_SIZE; ++a) {
+            cumsum += pi[a];
+            if (cumsum >= r) { action = a; break; }
+        }
+
+        auto [next_board, next_player] = game.getNextState(board, cur_player, action);
+        board = next_board;
+        cur_player = next_player;
+
+        // Check game end
+        float result = game.getGameEnded(board, cur_player);
+        if (result != 0.0f) {
+            // Game over — compute ownership and score
+            float ownership[N * N];
+            compute_final_ownership(board, ownership);
+            int score_diff = compute_final_score(board);
+
+            // Max possible territory
+            int max_territory = N * N - board.stone_count();
+            if (max_territory <= 0) max_territory = 1;
+
+            std::vector<TrainingExample> examples;
+            examples.reserve(records.size());
+
+            for (auto& rec : records) {
+                TrainingExample ex;
+                std::memcpy(ex.board_tensor, rec.board_tensor, sizeof(ex.board_tensor));
+                if (rec.has_policy) {
+                    std::memcpy(ex.policy, rec.policy, sizeof(ex.policy));
+                    ex.has_policy = true;
+                } else {
+                    std::memset(ex.policy, 0, sizeof(ex.policy));
+                    ex.has_policy = false;
+                }
+
+                int player_sign = (rec.player == 1) ? 1 : -1;
+
+                // Transform ownership with same symmetry as board tensor
+                float own_transformed[N * N];
+                transform_ownership(ownership, own_transformed, rec.sym_idx);
+                // Make player-relative
+                for (int i = 0; i < N * N; ++i)
+                    ex.ownership[i] = own_transformed[i] * player_sign;
+
+                // Value target: 50% binary + 50% score margin
+                float binary_outcome = result;
+                if (rec.player != cur_player) binary_outcome = -binary_outcome;
+                // Handle the alternation: result is from curPlayer's perspective
+                // If rec.player == curPlayer, binary = result
+                // If rec.player != curPlayer, binary = -result
+                // But we need to handle the sign flip like Python:
+                // binary_outcome = r * ((-1) ** (x[1] != curPlayer))
+                // When x[1] != curPlayer: multiply by -1
+                float score_margin = std::max(-1.0f, std::min(1.0f,
+                    static_cast<float>(score_diff * player_sign) / max_territory));
+                ex.value = 0.5f * binary_outcome + 0.5f * score_margin;
+
+                ex.score = static_cast<float>(score_diff * player_sign);
+
+                examples.push_back(ex);
+            }
+            return examples;
+        }
+    }
+}
