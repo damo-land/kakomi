@@ -53,20 +53,14 @@ struct MoveRecord {
     int sym_idx;   // which symmetry was applied
 };
 
-std::vector<TrainingExample> run_episode(
-    PredictFn predict_fn,
+// Internal: shared episode logic, takes a pre-constructed MCTS
+static std::vector<TrainingExample> run_episode_impl(
+    WallGoGame& game, MCTS& mcts,
     int num_mcts_sims,
     int temp_threshold,
     float playout_cap_prob,
-    int gumbel_top_k,
-    float gumbel_scale,
-    float maxvisit_init,
-    float value_scale,
     uint64_t seed
 ) {
-    WallGoGame game;
-    MCTS mcts(game, predict_fn, num_mcts_sims, gumbel_top_k,
-              gumbel_scale, maxvisit_init, value_scale, seed);
 
     std::mt19937_64 rng(seed);
     std::uniform_real_distribution<float> uniform(0.0f, 1.0f);
@@ -188,4 +182,32 @@ std::vector<TrainingExample> run_episode(
             return examples;
         }
     }
+}
+
+// Public API: PredictFn version (legacy, per-call Python callback)
+std::vector<TrainingExample> run_episode(
+    PredictFn predict_fn,
+    int num_mcts_sims, int temp_threshold, float playout_cap_prob,
+    int gumbel_top_k, float gumbel_scale,
+    float maxvisit_init, float value_scale, uint64_t seed
+) {
+    WallGoGame game;
+    MCTS mcts(game, predict_fn, num_mcts_sims, gumbel_top_k,
+              gumbel_scale, maxvisit_init, value_scale, seed);
+    return run_episode_impl(game, mcts, num_mcts_sims, temp_threshold,
+                            playout_cap_prob, seed);
+}
+
+// Public API: CppBatcher version (no per-call GIL)
+std::vector<TrainingExample> run_episode_batched(
+    CppBatcher* batcher,
+    int num_mcts_sims, int temp_threshold, float playout_cap_prob,
+    int gumbel_top_k, float gumbel_scale,
+    float maxvisit_init, float value_scale, uint64_t seed
+) {
+    WallGoGame game;
+    MCTS mcts(game, batcher, num_mcts_sims, gumbel_top_k,
+              gumbel_scale, maxvisit_init, value_scale, seed);
+    return run_episode_impl(game, mcts, num_mcts_sims, temp_threshold,
+                            playout_cap_prob, seed);
 }

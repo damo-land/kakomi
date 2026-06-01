@@ -1,5 +1,6 @@
 #pragma once
 #include "game.h"
+#include "cpp_batcher.h"
 
 #include <cstdint>
 #include <functional>
@@ -40,6 +41,11 @@ public:
          int num_sims, int top_k, float gumbel_scale,
          float maxvisit_init, float value_scale, uint64_t seed);
 
+    // Batcher-based constructor: uses CppBatcher instead of per-call Python callback
+    MCTS(const WallGoGame& game, CppBatcher* batcher,
+         int num_sims, int top_k, float gumbel_scale,
+         float maxvisit_init, float value_scale, uint64_t seed);
+
     // Run MCTS and write action probabilities to out[ACTION_SIZE]
     void getActionProb(const Board& canonical_board, float temp,
                        int num_sims, float* out_probs);
@@ -48,7 +54,8 @@ public:
 
 private:
     const WallGoGame& game_;
-    PredictFn predict_fn_;
+    PredictFn predict_fn_;       // legacy per-call callback
+    CppBatcher* batcher_;        // C++ batch queue (preferred)
 
     std::unordered_map<uint64_t, NodeData> tree_;
 

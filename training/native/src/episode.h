@@ -19,9 +19,21 @@ struct TrainingExample {
 
 // Run one complete self-play episode.
 // Returns vector of training examples, or empty vector if episode was discarded.
-// predict_fn is called with GIL handling done by the caller's wrapper.
 std::vector<TrainingExample> run_episode(
     PredictFn predict_fn,
+    int num_mcts_sims,
+    int temp_threshold,
+    float playout_cap_prob,
+    int gumbel_top_k,
+    float gumbel_scale,
+    float maxvisit_init,
+    float value_scale,
+    uint64_t seed
+);
+
+// Batcher-based version: uses CppBatcher for batched inference (no per-call GIL).
+std::vector<TrainingExample> run_episode_batched(
+    CppBatcher* batcher,
     int num_mcts_sims,
     int temp_threshold,
     float playout_cap_prob,

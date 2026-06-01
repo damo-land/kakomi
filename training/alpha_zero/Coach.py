@@ -561,9 +561,32 @@ class Coach:
         if use_native:
             try:
                 import wallgo_native
+
+                # Create C++ batch inference queue — eliminates per-prediction
+                # GIL round-trips. The model_forward_fn runs batched GPU inference
+                # and is called once per batch (not once per prediction).
+                import torch
+                model = self.nnet.nnet
+                device = self.nnet.device
+
+                def model_forward_fn(batch_np):
+                    batch_t = torch.FloatTensor(batch_np).to(device)
+                    model.eval()
+                    with torch.no_grad():
+                        log_pi, v, _, _ = model(batch_t)
+                    pi = torch.exp(log_pi).cpu().numpy()
+                    v_np = v.cpu().numpy()
+                    return (pi, v_np)
+
+                cpp_batcher = wallgo_native.create_batcher(
+                    model_forward_fn,
+                    max_batch=getattr(self.args, 'inference_batch_size', 64),
+                    timeout_us=500,
+                )
+
                 def run_one(seed):
-                    return wallgo_native.run_episode(
-                        predict_fn=server.predict,
+                    return wallgo_native.run_episode_batched(
+                        batcher=cpp_batcher,
                         num_mcts_sims=self.args.numMCTSSims,
                         temp_threshold=self.args.tempThreshold,
                         playout_cap_prob=getattr(self.args, 'playout_cap_prob', 1.0),
@@ -573,7 +596,7 @@ class Coach:
                         value_scale=getattr(self.args, 'value_scale', 0.1),
                         seed=seed,
                     )
-                log.info('Using C++ native episode runner')
+                log.info('Using C++ native episode runner with C++ batch queue')
             except ImportError:
                 log.warning('wallgo_native not found, falling back to Python')
                 use_native = False
@@ -594,11 +617,20 @@ class Coach:
                     iterationTrainExamples += examples
                 completed += 1
 
-        total_evals, total_batches, avg_batch = server.stats()
-        log.info(
-            f'Batched inference: {total_evals:,} evals in {total_batches:,} batches '
-            f'(avg {avg_batch:.1f}/batch)'
-        )
+        if use_native and 'cpp_batcher' in dir():
+            total_evals, total_batches = cpp_batcher.stats()
+            avg_batch = total_evals / max(total_batches, 1)
+            log.info(
+                f'C++ batched inference: {total_evals:,} evals in {total_batches:,} batches '
+                f'(avg {avg_batch:.1f}/batch)'
+            )
+            cpp_batcher.stop()
+        else:
+            total_evals, total_batches, avg_batch = server.stats()
+            log.info(
+                f'Batched inference: {total_evals:,} evals in {total_batches:,} batches '
+                f'(avg {avg_batch:.1f}/batch)'
+            )
         server.stop()
 
     def _parallel_self_play(self, iterationTrainExamples, num_workers):

@@ -12,6 +12,7 @@ pybind11_add_module(wallgo_native
     src/game.cpp
     src/mcts.cpp
     src/episode.cpp
+    src/cpp_batcher.cpp
     src/bindings.cpp
 )
 

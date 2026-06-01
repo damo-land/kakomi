@@ -7,7 +7,15 @@
 MCTS::MCTS(const WallGoGame& game, PredictFn predict_fn,
            int num_sims, int top_k, float gumbel_scale,
            float maxvisit_init, float value_scale, uint64_t seed)
-    : game_(game), predict_fn_(std::move(predict_fn)),
+    : game_(game), predict_fn_(std::move(predict_fn)), batcher_(nullptr),
+      rng_(seed), default_sims_(num_sims), top_k_(top_k),
+      gumbel_scale_(gumbel_scale), maxvisit_init_(maxvisit_init),
+      value_scale_(value_scale) {}
+
+MCTS::MCTS(const WallGoGame& game, CppBatcher* batcher,
+           int num_sims, int top_k, float gumbel_scale,
+           float maxvisit_init, float value_scale, uint64_t seed)
+    : game_(game), batcher_(batcher),
       rng_(seed), default_sims_(num_sims), top_k_(top_k),
       gumbel_scale_(gumbel_scale), maxvisit_init_(maxvisit_init),
       value_scale_(value_scale) {}
@@ -267,7 +275,17 @@ float MCTS::search(const Board& board, int forced_action) {
         float tensor[TENSOR_SIZE];
         game_.boardToTensor(board, 1, tensor);
 
-        auto [pi_vec, v] = predict_fn_(tensor);
+        std::vector<float> pi_vec(ACTION_SIZE);
+        float v;
+        if (batcher_) {
+            // C++ batch queue — no GIL needed, waits on condition variable
+            v = batcher_->predict(tensor, pi_vec.data());
+        } else {
+            // Legacy per-call Python callback
+            auto result = predict_fn_(tensor);
+            pi_vec = std::move(result.first);
+            v = result.second;
+        }
 
         float valids[ACTION_SIZE];
         game_.getValidMoves(board, 1, valids);

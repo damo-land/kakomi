@@ -230,7 +230,7 @@ PYBIND11_MODULE(wallgo_native, m) {
         .def("clear", &MCTS::clear)
     ;
 
-    // --- Episode runner ---
+    // --- Episode runner (legacy per-call callback) ---
     m.def("run_episode", [](
         py::object predict_fn,
         int num_mcts_sims,
@@ -242,9 +242,6 @@ PYBIND11_MODULE(wallgo_native, m) {
         float value_scale,
         uint64_t seed
     ) -> py::list {
-        // Capture predict_fn by reference — the py::object is owned by the
-        // lambda parameter, which lives until this function returns (GIL held).
-        // The lambda itself only borrows the reference.
         PredictFn cpp_predict = [&predict_fn](const float* tensor) -> std::pair<std::vector<float>, float> {
             py::gil_scoped_acquire acquire;
             py::array_t<float> tensor_np({NUM_PLANES, N, N});
@@ -299,6 +296,108 @@ PYBIND11_MODULE(wallgo_native, m) {
         return result;
     },
     py::arg("predict_fn"),
+    py::arg("num_mcts_sims") = 400,
+    py::arg("temp_threshold") = 25,
+    py::arg("playout_cap_prob") = 1.0f,
+    py::arg("gumbel_top_k") = 16,
+    py::arg("gumbel_scale") = 1.0f,
+    py::arg("maxvisit_init") = 50.0f,
+    py::arg("value_scale") = 0.1f,
+    py::arg("seed") = 42
+    );
+
+    // --- CppBatcher: C++ batch queue for inference (eliminates per-call GIL) ---
+    m.def("create_batcher", [](
+        py::object model_forward_fn,
+        int max_batch,
+        int timeout_us
+    ) {
+        // model_forward_fn: Python callable that takes (batch_np: ndarray[B,17,7,7])
+        // and returns (pi_np: ndarray[B,833], v_np: ndarray[B,1])
+        // We copy model_forward_fn by value since the batcher outlives this call.
+        BatchPredictFn batch_fn = [model_forward_fn](
+            const float* tensors, int batch_size, float* out_pi, float* out_v
+        ) {
+            py::gil_scoped_acquire acquire;
+
+            // Create batch tensor: (batch_size, 17, 7, 7)
+            py::array_t<float> batch_np({batch_size, NUM_PLANES, N, N});
+            std::memcpy(batch_np.mutable_data(), tensors,
+                        batch_size * TENSOR_SIZE * sizeof(float));
+
+            // Call Python model forward
+            py::tuple result = model_forward_fn(batch_np).cast<py::tuple>();
+            py::array_t<float> pi_arr = result[0].cast<py::array_t<float>>();
+            py::array_t<float> v_arr = result[1].cast<py::array_t<float>>();
+
+            // Copy results out
+            std::memcpy(out_pi, pi_arr.data(),
+                        batch_size * ACTION_SIZE * sizeof(float));
+            // v_arr may be (B,1) or (B,) — handle both
+            auto v_info = v_arr.request();
+            const float* v_data = static_cast<const float*>(v_info.ptr);
+            for (int i = 0; i < batch_size; ++i)
+                out_v[i] = v_data[i];
+        };
+
+        return std::make_unique<CppBatcher>(batch_fn, max_batch, timeout_us);
+    },
+    py::arg("model_forward_fn"),
+    py::arg("max_batch") = 64,
+    py::arg("timeout_us") = 500
+    );
+
+    py::class_<CppBatcher>(m, "CppBatcher")
+        .def("stop", &CppBatcher::stop)
+        .def("stats", [](const CppBatcher& b) {
+            auto s = b.stats();
+            return py::make_tuple(s.total_evals, s.total_batches);
+        })
+    ;
+
+    // --- Batched episode runner ---
+    m.def("run_episode_batched", [](
+        CppBatcher& batcher,
+        int num_mcts_sims,
+        int temp_threshold,
+        float playout_cap_prob,
+        int gumbel_top_k,
+        float gumbel_scale,
+        float maxvisit_init,
+        float value_scale,
+        uint64_t seed
+    ) -> py::list {
+        std::vector<TrainingExample> examples;
+        {
+            py::gil_scoped_release release;
+            examples = ::run_episode_batched(&batcher, num_mcts_sims, temp_threshold,
+                                             playout_cap_prob, gumbel_top_k, gumbel_scale,
+                                             maxvisit_init, value_scale, seed);
+        }
+
+        // Convert to Python — same format as run_episode
+        py::list result;
+        for (auto& ex : examples) {
+            py::array_t<float> tensor_np({NUM_PLANES, N, N});
+            std::memcpy(tensor_np.mutable_data(), ex.board_tensor, TENSOR_SIZE * sizeof(float));
+
+            py::object policy_obj;
+            if (ex.has_policy) {
+                py::array_t<float> pi_np({ACTION_SIZE});
+                std::memcpy(pi_np.mutable_data(), ex.policy, ACTION_SIZE * sizeof(float));
+                policy_obj = pi_np;
+            } else {
+                policy_obj = py::none();
+            }
+
+            py::array_t<float> own_np({N, N});
+            std::memcpy(own_np.mutable_data(), ex.ownership, N * N * sizeof(float));
+
+            result.append(py::make_tuple(tensor_np, policy_obj, ex.value, own_np, ex.score));
+        }
+        return result;
+    },
+    py::arg("batcher"),
     py::arg("num_mcts_sims") = 400,
     py::arg("temp_threshold") = 25,
     py::arg("playout_cap_prob") = 1.0f,
