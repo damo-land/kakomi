@@ -1,7 +1,7 @@
 declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    clarity?: (...args: any[]) => void;
+    clarity?: ((...args: any[]) => void) & { q?: unknown[][] };
   }
 }
 
