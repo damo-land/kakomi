@@ -44,15 +44,20 @@ def main():
     parser = argparse.ArgumentParser(description='Export Wall Go model to ONNX')
     parser.add_argument('--checkpoint', type=str, default='checkpoints/best.pth.tar')
     parser.add_argument('--output', type=str, default='wallgo_7x7.onnx')
+    parser.add_argument('--factored-policy', action='store_true',
+                        help='Checkpoint uses factored policy head')
+    parser.add_argument('--num-channels', type=int, default=128)
+    parser.add_argument('--num-res-blocks', type=int, default=10)
     cli_args = parser.parse_args()
 
     args = SimpleNamespace(
-        num_channels=128,
-        num_res_blocks=10,
+        num_channels=cli_args.num_channels,
+        num_res_blocks=cli_args.num_res_blocks,
         lr=0.001,
         dropout=0.3,
         epochs=10,
         batch_size=64,
+        factored_policy=cli_args.factored_policy,
     )
 
     game = WallGoGame(n=7)

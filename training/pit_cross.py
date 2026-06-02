@@ -48,20 +48,27 @@ def board_to_tensor_10plane(board, player):
 
 
 class OnnxPlayer:
-    """Player using old ONNX model with 10-plane encoding."""
+    """Player using ONNX model. Auto-detects plane count from model input shape."""
 
     def __init__(self, game, onnx_path, mcts_sims):
         import onnxruntime as ort
         self.game = game
         self.session = ort.InferenceSession(onnx_path)
         self.mcts_sims = mcts_sims
+        # Detect plane count from model input shape
+        input_shape = self.session.get_inputs()[0].shape
+        self.num_planes = input_shape[1] if len(input_shape) >= 2 else 17
+        log.info(f'ONNX model: {self.num_planes} input planes')
         # MCTS state
         self.Qsa = {}; self.Nsa = {}; self.Ns = {}
         self.Ps = {}; self.Es = {}; self.Vs = {}
         self.cpuct = 1.5
 
     def predict(self, board):
-        tensor = board_to_tensor_10plane(board, 1)
+        if self.num_planes == 17:
+            tensor = board_to_tensor(board, 1)
+        else:
+            tensor = board_to_tensor_10plane(board, 1)
         tensor = tensor.reshape(1, *tensor.shape).astype(np.float32)
         results = self.session.run(None, {'board': tensor})
         log_policy = results[0][0]
@@ -150,6 +157,8 @@ def main():
     parser.add_argument('--onnx-file', type=str, default='wallgo_7x7.onnx')
     parser.add_argument('--num-games', type=int, default=100)
     parser.add_argument('--num-mcts-sims', type=int, default=50)
+    parser.add_argument('--factored-policy', action='store_true',
+                        help='Checkpoint uses factored policy head')
     args_cli = parser.parse_args()
 
     args = SimpleNamespace(
@@ -157,6 +166,7 @@ def main():
         num_channels=128, num_res_blocks=10,
         lr=0.001, dropout=0.3, epochs=10, batch_size=64, weight_decay=1e-4,
         gumbel_scale=0.0, gumbel_top_k=16, maxvisit_init=50.0, value_scale=0.1,
+        factored_policy=args_cli.factored_policy,
     )
 
     game = WallGoGame(n=7)
