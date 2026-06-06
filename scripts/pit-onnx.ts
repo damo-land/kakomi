@@ -16,7 +16,6 @@ import { boardToTensor, getValidActionMask, decodeNeuralAction, ACTION_SIZE } fr
 
 const BOARD_SIZE = 7;
 const PLAYERS: PlayerColor[] = ['R', 'B'];
-const CPUCT = 1.0;
 const PLACE_OFFSET = 49;
 
 const args = process.argv.slice(2);
@@ -26,11 +25,23 @@ function getArg(name: string, fallback: string): string {
 }
 
 const NUM_GAMES = parseInt(getArg('--games', '20'));
-const NUM_SIMS = parseInt(getArg('--sims', '200'));
 const MODEL_A_PATH = path.resolve(getArg('--model-a', 'public/wallgo_7x7_2.onnx'));
 const MODEL_B_PATH = path.resolve(getArg('--model-b', 'public/wallgo_7x7.onnx'));
 const MODEL_A_NAME = path.basename(MODEL_A_PATH);
 const MODEL_B_NAME = path.basename(MODEL_B_PATH);
+
+// Per-player MCTS settings (defaults match original: 200 sims, cpuct 1.0, depth 50)
+interface MCTSConfig { sims: number; cpuct: number; maxDepth: number }
+const CONFIG_A: MCTSConfig = {
+  sims: parseInt(getArg('--sims-a', getArg('--sims', '200'))),
+  cpuct: parseFloat(getArg('--cpuct-a', getArg('--cpuct', '1.0'))),
+  maxDepth: parseInt(getArg('--depth-a', getArg('--depth', '50'))),
+};
+const CONFIG_B: MCTSConfig = {
+  sims: parseInt(getArg('--sims-b', getArg('--sims', '200'))),
+  cpuct: parseFloat(getArg('--cpuct-b', getArg('--cpuct', '1.0'))),
+  maxDepth: parseInt(getArg('--depth-b', getArg('--depth', '50'))),
+};
 
 // ── ONNX inference ──
 
@@ -51,9 +62,7 @@ async function predict(
 ) {
   const sess = await getSession(modelPath);
   const tensor = boardToTensor(board, player, opponent, PLAYERS);
-  const tensor10 = new Float32Array(10 * 7 * 7);
-  tensor10.set(tensor);
-  const inputTensor = new ortNode.Tensor('float32', tensor10, [1, 10, 7, 7]);
+  const inputTensor = new ortNode.Tensor('float32', tensor, [1, 17, 7, 7]);
   const results = await sess.run({ board: inputTensor });
 
   const logPolicy = results['policy'].data as Float32Array;
@@ -83,6 +92,7 @@ async function mctsMove(
   board: Cell[][],
   player: PlayerColor,
   opponent: PlayerColor,
+  config: MCTSConfig = CONFIG_A,
 ): Promise<PlayerAction | null> {
   const tree = new Map<string, Map<number, MCTSNode>>();
   const validCache = new Map<string, Float32Array>();
@@ -108,7 +118,7 @@ async function mctsMove(
   }
 
   async function sim(b: Cell[][], cp: PlayerColor, co: PlayerColor, depth: number): Promise<number> {
-    if (depth > 50) return 0;
+    if (depth > config.maxDepth) return 0;
 
     const m1 = vm(b, cp);
     const m2 = vm(b, co);
@@ -142,7 +152,7 @@ async function mctsMove(
     for (const [, nd] of nm) tn += nd.n;
     const sq = Math.sqrt(tn + 1);
     for (const [a, nd] of nm) {
-      const u = nd.q + CPUCT * nd.p * sq / (1 + nd.n);
+      const u = nd.q + config.cpuct * nd.p * sq / (1 + nd.n);
       if (u > bu) { bu = u; ba = a; }
     }
     if (ba === -1) return 0;
@@ -164,7 +174,7 @@ async function mctsMove(
     return v;
   }
 
-  for (let i = 0; i < NUM_SIMS; i++) await sim(board, player, opponent, 0);
+  for (let i = 0; i < config.sims; i++) await sim(board, player, opponent, 0);
 
   const rk = bk(board, player);
   const rn = tree.get(rk);
@@ -212,9 +222,11 @@ async function playGame(aColor: PlayerColor): Promise<{
       continue;
     }
 
-    const modelPath = cur === aColor ? MODEL_A_PATH : MODEL_B_PATH;
+    const isA = cur === aColor;
+    const modelPath = isA ? MODEL_A_PATH : MODEL_B_PATH;
+    const config = isA ? CONFIG_A : CONFIG_B;
     const opponent = cur === 'R' ? 'B' : 'R';
-    const action = await mctsMove(modelPath, board, cur, opponent);
+    const action = await mctsMove(modelPath, board, cur, opponent, config);
 
     if (!action) break;
 
@@ -236,7 +248,9 @@ async function playGame(aColor: PlayerColor): Promise<{
 // ── Main ──
 
 async function main() {
-  console.log(`\n${MODEL_A_NAME} vs ${MODEL_B_NAME} — ${NUM_GAMES} games (${NUM_SIMS} sims)`);
+  console.log(`\n${MODEL_A_NAME} vs ${MODEL_B_NAME} — ${NUM_GAMES} games`);
+  console.log(`  A: ${CONFIG_A.sims} sims, cpuct=${CONFIG_A.cpuct}, depth=${CONFIG_A.maxDepth}`);
+  console.log(`  B: ${CONFIG_B.sims} sims, cpuct=${CONFIG_B.cpuct}, depth=${CONFIG_B.maxDepth}`);
   console.log(`Model A alternates colors each game.\n`);
 
   let aWins = 0, bWins = 0, draws = 0;

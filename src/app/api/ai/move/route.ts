@@ -14,8 +14,8 @@ import {
 
 const N = 7;
 const PLACE_OFFSET = 49;
-const NUM_SIMS = 400;
-const CPUCT = 1.0;
+const NUM_SIMS = 1200;
+const CPUCT = 1.2;
 
 // In-memory per-user rate limiter: 10 requests per 60 s (resets on server restart)
 const userRequestTimes = new Map<string, number[]>();
@@ -130,7 +130,7 @@ async function mctsMove(
   async function simulate(
     b: Cell[][], cp: PlayerColor, co: PlayerColor, depth: number,
   ): Promise<number> {
-    if (depth > 50) return 0;
+    if (depth > 80) return 0;
 
     const mask = getValid(b, cp);
     let hasMove = false;
