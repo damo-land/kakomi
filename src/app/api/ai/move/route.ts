@@ -14,8 +14,8 @@ import {
 
 const N = 7;
 const PLACE_OFFSET = 49;
-const NUM_SIMS = 1200;
-const CPUCT = 1.2;
+const NUM_SIMS = 1800;
+const CPUCT = 1.4;
 
 // In-memory per-user rate limiter: 10 requests per 60 s (resets on server restart)
 const userRequestTimes = new Map<string, number[]>();
