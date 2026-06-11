@@ -1,11 +1,20 @@
 'use client';
 
-import Link from 'next/link';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { NavShell } from '@/components/NavShell';
 
 export default function LobbyPage() {
   const { user, loading, needsOnboarding } = useAuth();
+  const router = useRouter();
+
+  // Authenticated + onboarded users go straight to the new-match dialog
+  useEffect(() => {
+    if (!loading && user && !needsOnboarding) {
+      router.replace('/?new');
+    }
+  }, [loading, user, needsOnboarding, router]);
 
   // Not signed in
   if (!loading && !user) {
@@ -37,21 +46,6 @@ export default function LobbyPage() {
     );
   }
 
-  return (
-    <NavShell>
-      <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-6 items-center text-center">
-        <span className="font-serif text-accent text-5xl leading-none">囲</span>
-        <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">Play online</h1>
-        <p className="text-[15px] leading-[23px] text-ink-2">
-          Use the new match dialog to find an opponent or invite a friend.
-        </p>
-        <Link
-          href="/?new"
-          className="px-5 py-2.5 rounded-lg bg-accent text-surface-void font-bold text-[15px] hover:brightness-110 shadow-md shadow-accent/20 transition-all"
-        >
-          New match
-        </Link>
-      </div>
-    </NavShell>
-  );
+  // Loading or mid-redirect — render nothing
+  return null;
 }

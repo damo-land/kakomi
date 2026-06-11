@@ -13,7 +13,7 @@ interface InfoPanelProps {
 function phaseText(state: GameState, profile?: { display_name?: string | null } | null, soloHumanColor?: PlayerColor | null): string {
   switch (state.phase) {
     case 'placing': return 'Placement phase';
-    case 'selecting':
+    case 'selecting': return 'Select a piece';
     case 'moving': return 'Move & build';
     case 'walling': return 'Place wall';
     case 'finished': {
@@ -56,15 +56,15 @@ function placementHint(state: GameState, profile?: { display_name?: string | nul
 export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
   const { profile } = useAuth();
   const isActionPhase = state.phase !== 'placing' && state.phase !== 'finished';
+  // Highlight the active player row during all non-finished phases (including placement)
+  const showActivePlayer = state.phase !== 'finished';
   const turnConfig = PLAYER_CONFIG[state.currentPlayer];
 
   // In local mode, show the signed-in user's name for the sole human player
   const humanPlayers = state.players.filter(p => state.aiConfig[p] === undefined);
   const soloHumanColor = humanPlayers.length === 1 ? humanPlayers[0] : null;
 
-  const timerDisplay = isActionPhase && state.turnTimeLimit > 0
-    ? `${state.turnTimeRemaining}s`
-    : null;
+  const timerDisplay = isActionPhase && state.turnTimeLimit > 0;
 
   // Compute hint content so we can conditionally render the divider + hint section
   const hint = (() => {
@@ -79,8 +79,11 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
     if (state.phase === 'placing' && placingHint) {
       return <span>{placingHint}</span>;
     }
-    if (state.phase === 'selecting' || state.phase === 'moving') {
-      return <span>Click your selected stone to stay in place</span>;
+    if (state.phase === 'selecting') {
+      return <span>Select one of your pieces to move</span>;
+    }
+    if (state.phase === 'moving') {
+      return <span>Click your piece again to stay in place</span>;
     }
     // Only show handicap summary outside the active move phases (not during walling,
     // where it would conflict with the "place wall" instruction).
@@ -114,21 +117,36 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
     <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5 flex flex-col">
       {/* Turn info: phase + timer + hint */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-center justify-between">
           <div className={`text-xl font-serif font-medium tracking-tight ${isActionPhase ? turnConfig.text : 'text-ink-3'}`}>
             {phaseText(state, profile, soloHumanColor)}
           </div>
-          {timerDisplay && (
-            <div className={`font-mono text-base font-bold tabular-nums ${
-              state.turnTimeRemaining <= 10
-                ? turnConfig.textBright
-                : state.turnTimeRemaining <= 20
-                ? turnConfig.text
-                : 'text-ink-4'
-            }`}>
-              {timerDisplay}
-            </div>
-          )}
+          {timerDisplay && (() => {
+            const pct = Math.max(0, state.turnTimeRemaining / state.turnTimeLimit);
+            const r = 13;
+            const circ = 2 * Math.PI * r;
+            const offset = circ * (1 - pct);
+            const colorClass = state.turnTimeRemaining <= 10
+              ? turnConfig.textBright
+              : state.turnTimeRemaining <= 20
+              ? turnConfig.text
+              : 'text-ink-4';
+            return (
+              <div className={`relative flex items-center justify-center w-9 h-9 shrink-0 ${colorClass}`}>
+                <svg className="absolute inset-0 -rotate-90" width="36" height="36" viewBox="0 0 36 36" aria-hidden>
+                  <circle cx="18" cy="18" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" opacity="0.15" />
+                  <circle cx="18" cy="18" r={r} fill="none" stroke="currentColor" strokeWidth="2.5"
+                    strokeDasharray={circ} strokeDashoffset={offset}
+                    strokeLinecap="round"
+                    style={{ transition: 'stroke-dashoffset 1s linear' }}
+                  />
+                </svg>
+                <span className="relative font-mono text-[11px] font-bold tabular-nums leading-none">
+                  {state.turnTimeRemaining}
+                </span>
+              </div>
+            );
+          })()}
         </div>
         {hint && (
           <div className="text-sm text-ink-3">
@@ -142,7 +160,7 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
         {state.players.map(player => {
           const config = PLAYER_CONFIG[player];
           const identity = state.userIdentities[player];
-          const isActive = state.currentPlayer === player && isActionPhase;
+          const isActive = state.currentPlayer === player && showActivePlayer;
           const score = state.scores[player] ?? 0;
 
           return (
@@ -170,8 +188,8 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
               <span className={`font-mono font-bold text-xl tabular-nums ${config.text}`}>
                 {(state.handicaps[player] ?? 0) > 0 ? (
                   <>
-                    {score - state.handicaps[player]!}
-                    <span className="text-ink-4 text-base">+{state.handicaps[player]}</span>
+                    {score}
+                    <span className="text-ink-4 text-sm font-normal ml-1">+{state.handicaps[player]}</span>
                   </>
                 ) : (
                   score

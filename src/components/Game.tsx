@@ -51,7 +51,7 @@ interface GameProps {
 }
 
 export function Game({ online }: GameProps) {
-  const { state, placeStone, selectPiece, moveTo, buildWall, deselect, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace, resign } = useGameStore();
+  const { state, placeStone, selectPiece, moveTo, buildWall, reselectPiece, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace, resign } = useGameStore();
   const { user, profile, signOut } = useAuth();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
@@ -138,15 +138,14 @@ export function Game({ online }: GameProps) {
       case 'moving': {
         const clickedStone = state.board[pos.y][pos.x].stone;
         if (clickedStone === state.currentPlayer && !(state.selectedPiece && state.selectedPiece.x === pos.x && state.selectedPiece.y === pos.y)) {
-          deselect();
-          setTimeout(() => selectPiece(pos), 0);
+          reselectPiece(pos);
           return;
         }
         moveTo(pos);
         break;
       }
     }
-  }, [state.phase, state.board, state.currentPlayer, state.selectedPiece, isAITurn, isOnline, online, placeStone, selectPiece, moveTo, deselect]);
+  }, [state.phase, state.board, state.currentPlayer, state.selectedPiece, isAITurn, isOnline, online, placeStone, selectPiece, moveTo, reselectPiece]);
 
   const handleWallClick = useCallback((wall: WallAction) => {
     if (isOnline && !online.isMyTurn) return;
@@ -262,6 +261,13 @@ export function Game({ online }: GameProps) {
         dimmed={isOnline && !online!.isMyTurn}
       />
 
+      {/* Disconnection banner — shown when online and connection is lost */}
+      {isOnline && online!.connectionStatus === 'disconnected' && (
+        <div className="fixed top-1.5 left-0 right-0 z-40 flex justify-center py-1.5 bg-sem-error/90 backdrop-blur-sm animate-fade-in">
+          <span className="text-[12px] font-medium text-white tracking-wide">Connection lost — reconnecting…</span>
+        </div>
+      )}
+
       {isWide ? (
         /* ── Desktop: full-screen flex row ── */
         <div className={`flex-1 flex min-h-0 relative z-10 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
@@ -370,6 +376,9 @@ export function Game({ online }: GameProps) {
 
           <div className="w-full max-w-md flex flex-col gap-4">
             <InfoPanel state={state} isAIThinking={isAIThinking} />
+            {!isFinished && (
+              <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
+            )}
             {isFinished && (
               <>
                 <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
@@ -379,7 +388,7 @@ export function Game({ online }: GameProps) {
           </div>
         </div>
 
-        <MobileNav onNewGame={handleNewGame} />
+        <MobileNav onNewGame={handleNewGame} onRules={() => setRulesOpen(true)} />
         </>
       )}
 

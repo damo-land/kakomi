@@ -20,7 +20,7 @@ export function TimerBar({ turnTimeRemaining, turnTimeLimit, currentPlayer, phas
   if (dimmed) {
     return (
       <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-surface-sunken">
-        <div className="h-full w-full bg-ink-rule/40" />
+        <div className="h-full w-full bg-ink-rule/40 animate-pulse" />
       </div>
     );
   }

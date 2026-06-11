@@ -6,6 +6,7 @@ import { Award, User, Heart, Plus } from 'react-feather';
 
 interface MobileNavProps {
   onNewGame?: () => void;
+  onRules?: () => void;
 }
 
 const tabClass = (active: boolean) =>
@@ -13,7 +14,7 @@ const tabClass = (active: boolean) =>
     active ? 'text-ink-1' : 'text-ink-3'
   }`;
 
-export function MobileNav({ onNewGame }: MobileNavProps) {
+export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
   const pathname = usePathname();
 
   const newGameEl = onNewGame ? (
@@ -40,11 +41,21 @@ export function MobileNav({ onNewGame }: MobileNavProps) {
         <span className="text-[10px] font-medium">Ranks</span>
       </Link>
 
-      {/* About */}
-      <Link href="/about" className={tabClass(pathname === '/about')}>
-        <Heart size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">About</span>
-      </Link>
+      {/* Rules (when in game) or About (elsewhere) */}
+      {onRules ? (
+        <button onClick={onRules} className={tabClass(false)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4M12 8h.01" />
+          </svg>
+          <span className="text-[10px] font-medium">Rules</span>
+        </button>
+      ) : (
+        <Link href="/about" className={tabClass(pathname === '/about')}>
+          <Heart size={20} strokeWidth={1.8} />
+          <span className="text-[10px] font-medium">About</span>
+        </Link>
+      )}
 
       {/* New — elevated center button */}
       {newGameEl}
@@ -57,7 +68,7 @@ export function MobileNav({ onNewGame }: MobileNavProps) {
 
       {/* Home / Play */}
       <Link href="/" className={tabClass(pathname === '/')}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="3" y="3" width="18" height="18" rx="2" />
           <circle cx="9" cy="9" r="2" />
           <circle cx="15" cy="15" r="2" />

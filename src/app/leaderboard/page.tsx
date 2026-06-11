@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
+import { Spinner } from '@/components/Spinner';
 
 interface LeaderboardEntry {
   user_id: string;
@@ -47,7 +48,7 @@ export default function LeaderboardPage() {
         </div>
 
         {loading ? (
-          <p className="text-ink-4 text-center py-8">Loading...</p>
+          <div className="flex justify-center py-12"><Spinner /></div>
         ) : entries.length === 0 ? (
           <div className="bg-surface-raised rounded-2xl border border-ink-rule p-8 text-center">
             <p className="text-[15px] leading-[23px] text-ink-2">No rated matches at this board size yet.</p>

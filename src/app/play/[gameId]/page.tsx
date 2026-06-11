@@ -10,6 +10,7 @@ import { useGameStore, GameStoreProvider } from '@/store/GameStoreProvider';
 import { useMultiplayerSync } from '@/hooks/useMultiplayerSync';
 import { useGameRecorder } from '@/hooks/useGameRecorder';
 import { Game } from '@/components/Game';
+import { Spinner } from '@/components/Spinner';
 import type { GameRecord } from '@/lib/supabase/types';
 import type { Pos, PlayerColor, Handicaps, PlayerAction } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
@@ -410,7 +411,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
   if (loading) {
     return (
       <div className="min-h-dvh bg-surface-void flex items-center justify-center">
-        <p className="text-ink-3">Loading game...</p>
+        <Spinner />
       </div>
     );
   }

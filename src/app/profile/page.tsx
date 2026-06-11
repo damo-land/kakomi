@@ -10,6 +10,7 @@ import { StatsCard } from '@/components/profile/StatsCard';
 import { GameHistory } from '@/components/profile/GameHistory';
 import { RatingChart } from '@/components/profile/RatingChart';
 import type { Rating, GameRecord } from '@/lib/supabase/types';
+import { Spinner } from '@/components/Spinner';
 
 export default function ProfilePage() {
   const { user, profile, loading, needsOnboarding, refreshProfile, signOut } = useAuth();
@@ -106,7 +107,7 @@ export default function ProfilePage() {
     return (
       <NavShell>
         <div className="flex items-center justify-center min-h-[60vh]">
-          <p className="text-ink-4">Loading...</p>
+          <Spinner />
         </div>
       </NavShell>
     );

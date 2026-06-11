@@ -113,8 +113,8 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
                 <span className={`font-mono font-bold text-sm tabular-nums ${config.text}`}>
                   {(state.handicaps[player] ?? 0) > 0 ? (
                     <>
-                      {score - state.handicaps[player]!}
-                      <span className="text-ink-4 text-xs">+{state.handicaps[player]}</span>
+                      {score}
+                      <span className="text-ink-4 text-xs ml-0.5">+{state.handicaps[player]}</span>
                     </>
                   ) : (
                     score
@@ -131,6 +131,9 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
         players={state.players}
         playerNames={Object.fromEntries(state.players.map(p => [p, getPlayerName(p)])) as Record<PlayerColor, string>}
       />
+      {!analysis && state.players.length > 2 && state.mode === 'local' && (
+        <p className="text-[11px] text-ink-4 text-center">Move analysis is available for 2-player games.</p>
+      )}
 
       {/* Rating change indicator */}
       {ratingChange && (

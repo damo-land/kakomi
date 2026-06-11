@@ -18,10 +18,10 @@ function posToLabel(x: number, y: number, boardSize: number): string {
 
 function wallLabel(side: string): string {
   switch (side) {
-    case 'top': return '⊤';
-    case 'bottom': return '⊥';
-    case 'left': return '⊣';
-    case 'right': return '⊢';
+    case 'top': return '↑';
+    case 'bottom': return '↓';
+    case 'left': return '←';
+    case 'right': return '→';
     default: return side;
   }
 }

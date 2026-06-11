@@ -29,6 +29,7 @@ type Action =
   | { type: 'MOVE_TO'; pos: Pos }
   | { type: 'BUILD_WALL'; wall: WallAction }
   | { type: 'DESELECT' }
+  | { type: 'RESELECT_PIECE'; pos: Pos }
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'RESET' }
@@ -465,6 +466,35 @@ function reducer(state: GameState, action: Action): GameState {
       };
     }
 
+    case 'RESELECT_PIECE': {
+      const { pos } = action;
+      if (state.phase !== 'moving') return state;
+      if (state.board[pos.y][pos.x].stone !== state.currentPlayer) return state;
+
+      const moves = getLegalMoves(state.board, pos);
+      const validMoves = moves.filter(m => {
+        if (m.x === pos.x && m.y === pos.y) {
+          return getLegalWallActions(state.board, pos).length > 0;
+        }
+        const tempBoard = cloneBoard(state.board);
+        tempBoard[pos.y][pos.x].stone = null;
+        tempBoard[m.y][m.x].stone = state.currentPlayer;
+        return getLegalWallActions(tempBoard, m).length > 0;
+      });
+
+      if (validMoves.length === 0) return state;
+
+      return {
+        ...state,
+        phase: 'moving',
+        selectedPiece: pos,
+        movedTo: null,
+        stepsRemaining: 2,
+        legalMoves: validMoves,
+        legalWalls: [],
+      };
+    }
+
     case 'UNDO': {
       if (state.history.length === 0) return state;
 
@@ -762,6 +792,7 @@ export function useGameStoreLocal() {
   const moveTo = useCallback((pos: Pos) => dispatch({ type: 'MOVE_TO', pos }), []);
   const buildWall = useCallback((wall: WallAction) => dispatch({ type: 'BUILD_WALL', wall }), []);
   const deselect = useCallback(() => dispatch({ type: 'DESELECT' }), []);
+  const reselectPiece = useCallback((pos: Pos) => dispatch({ type: 'RESELECT_PIECE', pos }), []);
   const undo = useCallback(() => dispatch({ type: 'UNDO' }), []);
   const redo = useCallback(() => dispatch({ type: 'REDO' }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET' }), []);
@@ -792,6 +823,7 @@ export function useGameStoreLocal() {
     moveTo,
     buildWall,
     deselect,
+    reselectPiece,
     undo,
     redo,
     reset,
