@@ -9,13 +9,17 @@ export function Callback() {
   useEffect(() => {
     (async () => {
       const supabase = createClient();
-      try {
-        await supabase.auth.exchangeCodeForSession(window.location.href);
-      } catch {
-        // Ignore — fall through to redirect either way
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        try {
+          // exchangeCodeForSession expects the `code` value, not the full URL.
+          await supabase.auth.exchangeCodeForSession(code);
+        } catch {
+          // Ignore — fall through to redirect either way
+        }
       }
 
-      const params = new URLSearchParams(window.location.search);
       let dest = params.get('redirect') || '/';
 
       // New OAuth users have no profile yet — send them to onboarding (matches the

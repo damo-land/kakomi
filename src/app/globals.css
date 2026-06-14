@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Scan the shared component tree (src/) for class names. Needed by the Vite SPA build,
+   whose auto-detection only covers spa/. Harmless for the Next build (src/ already covered). */
+@source "../";
+
 :root {
   /* Surfaces — dark-first, warm ink undertone */
   --surface-void:    oklch(0.08 0.008 160);

@@ -12,11 +12,15 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
-      alias: {
-        'next/link': resolve(__dirname, 'src/shims/next-link.tsx'),
-        'next/navigation': resolve(__dirname, 'src/shims/next-navigation.tsx'),
-        '@': resolve(__dirname, '../src'),
-      },
+      // Array form so the specific supabase override is matched before the general '@'.
+      alias: [
+        { find: 'next/link', replacement: resolve(__dirname, 'src/shims/next-link.tsx') },
+        { find: 'next/navigation', replacement: resolve(__dirname, 'src/shims/next-navigation.tsx') },
+        // Native app uses a localStorage-backed client (not the cookie ssr client) so the
+        // PKCE code verifier survives the OAuth browser round-trip.
+        { find: '@/lib/supabase/client', replacement: resolve(__dirname, 'src/lib/supabase-client.ts') },
+        { find: '@', replacement: resolve(__dirname, '../src') },
+      ],
     },
     define: {
       'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL),

@@ -4,6 +4,10 @@ import { createClient } from '@/lib/supabase/client';
 
 export type OAuthProvider = 'google' | 'apple';
 
+// Flip to true once the Apple provider is enabled in Supabase (needs a paid Apple
+// Developer account). Required for App Store submission (Guideline 4.8).
+export const APPLE_SIGNIN_ENABLED = false;
+
 // Custom URL scheme registered natively (see spa/NATIVE_SETUP.md). On device the
 // OAuth provider redirects here; the App appUrlOpen listener (native.ts) routes it
 // to the in-app /callback, which exchanges the code for a session (PKCE).
