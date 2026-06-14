@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 
-export async function GET() {
+export async function GET(request: Request) {
   const admin = createAdminClient();
 
   // Get current user (if signed in) to exclude from count
   let currentUserId: string | null = null;
   try {
-    const supabase = await createClient();
+    const supabase = await getAuthedClient(request);
     const { data: { user } } = await supabase.auth.getUser();
     currentUserId = user?.id ?? null;
   } catch {

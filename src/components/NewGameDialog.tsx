@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
+import { apiFetch } from '@/lib/api';
 
 type Mode = 'local' | 'online';
 
@@ -104,7 +105,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   useEffect(() => {
     if (!open || mode !== 'online') return;
     setOnlineError(null);
-    fetch('/api/games/open')
+    apiFetch('/api/games/open')
       .then(r => r.json())
       .then(d => setOpenGames(d.games ?? []))
       .catch(() => setOpenGames([]));
@@ -114,9 +115,8 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     setCreatingMatch(true);
     setOnlineError(null);
     try {
-      const res = await fetch('/api/games/invite', {
+      const res = await apiFetch('/api/games/invite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ board_size: boardSize, player_count: onlinePlayerCount }),
       });
       const data = await res.json();
@@ -142,9 +142,8 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
     setJoiningGame(code);
     setOnlineError(null);
     try {
-      const res = await fetch('/api/games/invite/join', {
+      const res = await apiFetch('/api/games/invite/join', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
       });
       const data = await res.json();
@@ -155,7 +154,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       } else {
         setOnlineError(data.error || 'Failed to join match');
         // Refresh list so stale / full games disappear
-        fetch('/api/games/open')
+        apiFetch('/api/games/open')
           .then(r => r.json())
           .then(d => setOpenGames(d.games ?? []))
           .catch(() => {});

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthedClient } from '@/lib/supabase/server';
 import { Cell, PlayerColor, PlayerAction } from '@/lib/types';
 import { cloneBoard, getPlayerStones } from '@/utils/board';
 import { getLegalMoves } from '@/utils/move';
@@ -14,7 +14,7 @@ import {
 
 const N = 7;
 const PLACE_OFFSET = 49;
-const NUM_SIMS = 1800;
+const NUM_SIMS = 2400;
 const CPUCT = 1.4;
 
 // In-memory per-user rate limiter: 10 requests per 60 s (resets on server restart)
@@ -235,7 +235,7 @@ function isValidBoard(board: unknown): board is Cell[][] {
 export async function POST(req: NextRequest) {
   // Require authentication to prevent unauthenticated resource exhaustion
   // (each call runs 400 MCTS simulations). Expert AI falls back gracefully in useAI.ts.
-  const supabase = await createClient();
+  const supabase = await getAuthedClient(req);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 import { TURN_TIME_SECONDS } from '@/lib/types';
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const supabase = await getAuthedClient(request);
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {

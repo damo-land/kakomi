@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 
-export async function GET() {
+export async function GET(request: Request) {
   // Get current user to exclude their own games
   let currentUserId: string | null = null;
   try {
-    const supabase = await createClient();
+    const supabase = await getAuthedClient(request);
     const { data: { user } } = await supabase.auth.getUser();
     currentUserId = user?.id ?? null;
   } catch {

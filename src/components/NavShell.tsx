@@ -70,6 +70,9 @@ export function NavShell({ children }: NavShellProps) {
             <User size={16} className="opacity-60" /> Sign in
           </Link>
         )}
+        <Link href="/privacy" className="px-3 pt-3 text-[11px] text-ink-4 hover:text-ink-2 transition-colors">
+          Privacy
+        </Link>
       </nav>
 
       {/* Content area — extra bottom padding on mobile for nav */}

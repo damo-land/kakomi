@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 
 // Slot order for filling players beyond the creator (R)
 const SLOT_ORDER = ['player_b', 'player_g', 'player_y'] as const;
 const SLOT_COLORS: Record<string, string> = { player_b: 'B', player_g: 'G', player_y: 'Y' };
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const supabase = await getAuthedClient(request);
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {

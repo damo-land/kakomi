@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 import { glicko2Update, defaultRating, type GlickoPlayer, type GlickoResult } from '@/lib/rating/glicko2';
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const supabase = await getAuthedClient(request);
   const admin = createAdminClient(); // Use admin client for rating writes (bypasses RLS)
   const { data: { user } } = await supabase.auth.getUser();
 

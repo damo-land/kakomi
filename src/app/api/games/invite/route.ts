@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getAuthedClient } from '@/lib/supabase/server';
 import { TURN_TIME_SECONDS } from '@/lib/types';
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -11,7 +11,7 @@ function generateInviteCode(): string {
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const supabase = await getAuthedClient(request);
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {

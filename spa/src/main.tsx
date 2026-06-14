@@ -1,0 +1,64 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, RouterProvider, Navigate, Outlet } from 'react-router-dom';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { useNativeShell } from './lib/native';
+import { Home } from './routes/Home';
+import { Lobby } from './routes/Lobby';
+import { PlayGame } from './routes/PlayGame';
+import { JoinGame } from './routes/JoinGame';
+import { AuthLayout } from './routes/AuthLayout';
+import { Login } from './routes/Login';
+import { Signup } from './routes/Signup';
+import { Onboarding } from './routes/Onboarding';
+import { Callback } from './routes/Callback';
+import { About } from './routes/About';
+import { Leaderboard } from './routes/Leaderboard';
+import { Profile } from './routes/Profile';
+import { ProfileUser } from './routes/ProfileUser';
+import { Privacy } from './routes/Privacy';
+import './styles/fonts.css';
+import './styles/native.css';
+import '@/app/globals.css';
+
+// Root layout: runs the native shell bootstrap (status bar, splash, deep links)
+// inside router context. No-ops on web.
+function RootLayout() {
+  useNativeShell();
+  return <Outlet />;
+}
+
+const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { path: '/', element: <Home /> },
+      { path: '/play', element: <Lobby /> },
+      { path: '/play/:gameId', element: <PlayGame /> },
+      { path: '/play/join/:code', element: <JoinGame /> },
+      {
+        element: <AuthLayout />,
+        children: [
+          { path: '/login', element: <Login /> },
+          { path: '/signup', element: <Signup /> },
+          { path: '/onboarding', element: <Onboarding /> },
+        ],
+      },
+      { path: '/callback', element: <Callback /> },
+      { path: '/about', element: <About /> },
+      { path: '/leaderboard', element: <Leaderboard /> },
+      { path: '/profile', element: <Profile /> },
+      { path: '/profile/:username', element: <ProfileUser /> },
+      { path: '/privacy', element: <Privacy /> },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  </StrictMode>,
+);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { apiFetch } from '@/lib/api';
 import { gameChannelName, type GameMessage } from '@/lib/multiplayer/channel';
 import { deserializeAction, serializeAction, serializePlacement, serializeResign } from '@/lib/multiplayer/serialization';
 import type { GameState, PlayerAction, PlayerColor, Pos } from '@/lib/types';
@@ -356,7 +357,12 @@ export function useMultiplayerSync({
       payload: { type: 'action', move, player: localPlayer, seq } satisfies GameMessage,
     });
     onRecordMove(move);
-  }, [localPlayer, onRecordMove]);
+    // Push "your turn" to the opponent (their app may be backgrounded). Fire-and-forget.
+    apiFetch('/api/games/notify-turn', {
+      method: 'POST',
+      body: JSON.stringify({ gameId }),
+    }).catch(() => {});
+  }, [localPlayer, onRecordMove, gameId]);
 
   const broadcastPlacement = useCallback((pos: Pos) => {
     const seq = sendSeq.current++;

@@ -1,0 +1,16 @@
+node_modules
+dist
+*.local
+.env.local
+
+# Capacitor native build artifacts (the synced web bundle + native build output)
+ios/App/Pods
+ios/App/App/public
+ios/DerivedData
+android/.gradle
+android/build
+android/app/build
+android/app/src/main/assets/public
+
+# Playwright smoke artifacts
+smoke.png

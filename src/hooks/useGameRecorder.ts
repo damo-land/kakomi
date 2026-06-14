@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { apiFetch } from '@/lib/api';
 import type { GameState } from '@/lib/types';
 import type { SerializedMove } from '@/lib/supabase/types';
 
@@ -55,9 +56,8 @@ export function useGameRecorder(state: GameState) {
       .eq('status', 'active') // only the first client to finish writes the authoritative winner
       .then(() => {
         // Trigger rating update
-        fetch('/api/games/complete', {
+        apiFetch('/api/games/complete', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ gameId: state.gameId }),
         });
       });

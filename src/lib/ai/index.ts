@@ -1,5 +1,6 @@
 import { Cell, PlayerAction, PlayerColor, Pos } from '@/lib/types';
 import { getPlayerStones } from '@/utils/board';
+import { apiFetch } from '@/lib/api';
 import { AIDifficulty, DIFFICULTY_CONFIGS } from './types';
 import { findBestAction, findBestPlacement } from './search';
 
@@ -33,9 +34,8 @@ export async function computeExpertMove(
     return computeAIMove(board, aiPlayer, players, 'advanced');
   }
 
-  const res = await fetch('/api/ai/move', {
+  const res = await apiFetch('/api/ai/move', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ board, player: aiPlayer, players }),
   });
 

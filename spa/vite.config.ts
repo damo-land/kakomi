@@ -1,0 +1,31 @@
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { resolve } from 'path';
+
+// Monorepo: this Vite SPA reuses the framework-agnostic code in ../src via the `@` alias.
+// `next/link` and `next/navigation` are shimmed to react-router so shared components
+// compile unedited. `process.env.NEXT_PUBLIC_*` is injected via `define` so the existing
+// Supabase browser client (../src/lib/supabase/client.ts) works without modification.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, resolve(__dirname), '');
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        'next/link': resolve(__dirname, 'src/shims/next-link.tsx'),
+        'next/navigation': resolve(__dirname, 'src/shims/next-navigation.tsx'),
+        '@': resolve(__dirname, '../src'),
+      },
+    },
+    define: {
+      'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL),
+      'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(env.VITE_SUPABASE_PUBLISHABLE_KEY),
+      'process.env.NEXT_PUBLIC_API_BASE_URL': JSON.stringify(env.VITE_API_BASE_URL || ''),
+    },
+    server: {
+      // Allow importing files from the repo root (../src)
+      fs: { allow: [resolve(__dirname, '..')] },
+    },
+  };
+});

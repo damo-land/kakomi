@@ -34,7 +34,10 @@ export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
   );
 
   return (
-    <nav className="fixed bottom-4 left-4 right-4 z-50 flex items-end justify-around px-4 pt-2 pb-2 rounded-2xl bg-surface-void/95 backdrop-blur-md border border-ink-rule shadow-xl shadow-black/40">
+    <nav
+      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+      className="fixed left-4 right-4 z-50 flex items-end justify-around px-4 pt-2 pb-2 rounded-2xl bg-surface-void/95 backdrop-blur-md border border-ink-rule shadow-xl shadow-black/40"
+    >
       {/* Ranks */}
       <Link href="/leaderboard" className={tabClass(pathname === '/leaderboard')}>
         <Award size={20} strokeWidth={1.8} />
