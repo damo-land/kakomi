@@ -361,7 +361,7 @@ export function Game({ online }: GameProps) {
       ) : (
         /* ── Mobile: stacked with shared bottom nav ── */
         <>
-        <div className={`flex-1 flex flex-col items-center gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-24 overflow-y-auto relative z-10 ${
+        <div className={`flex-1 flex flex-col items-center gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 ${
           overlayOpen ? 'blur-sm pointer-events-none' : ''
         }`}>
           {/* Connection indicator for mobile online */}

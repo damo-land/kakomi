@@ -76,7 +76,7 @@ export function NavShell({ children }: NavShellProps) {
       </nav>
 
       {/* Content area — extra bottom padding on mobile for nav */}
-      <div className="flex-1 min-w-0 overflow-y-auto pb-20 md:pb-0">
+      <div className="flex-1 min-w-0 overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
       </div>
 
