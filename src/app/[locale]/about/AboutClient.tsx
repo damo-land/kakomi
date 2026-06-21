@@ -104,7 +104,7 @@ export function AboutClient() {
 
               {/* Footer */}
               <p className="text-ink-3 text-[13px] leading-[20px] text-center">
-                Built with Next.js, Supabase, and too many late nights.
+                © vibed by Damo
               </p>
             </div>
           ) : (

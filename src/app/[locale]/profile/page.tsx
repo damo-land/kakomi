@@ -160,8 +160,6 @@ export default function ProfilePage() {
                 <RatingChart history={filteredHistory} />
               </div>
             )}
-
-            <GameHistory games={games.filter(g => g.board_size === selectedBoardSize).slice(0, 10)} userId={user.id} />
           </>
         )}
 
