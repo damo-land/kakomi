@@ -2,7 +2,8 @@
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { Plus, X, Link as LinkIcon } from 'react-feather';
-import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
@@ -16,12 +17,13 @@ interface NewGameDialogProps {
   onStart: (timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => void;
 }
 
+// `value` and the preset set are the source of truth (timer logic). Only the
+// display label is i18n'd, keyed by `labelKey` into the newGame.timePreset namespace.
 const TIME_PRESETS = [
-  { label: '60s', value: 60 },
-  { label: '90s', value: 90 },
-  { label: '120s', value: 120 },
-  { label: '\u221E', value: 0 },
-];
+  { labelKey: 'rapid', value: 15 },
+  { labelKey: 'relaxed', value: 40 },
+  { labelKey: 'unlimited', value: 0 },
+] as const;
 
 const HANDICAP_OPTIONS = [0, 2, 4, 6, 8];
 
@@ -81,10 +83,12 @@ const chevron = (
 export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const t = useTranslations('newGame');
+  const tc = useTranslations('common');
   const { user } = useAuth();
   const [mode, setMode] = useState<Mode>('local');
   const boardSize = 7;
-  const [timeLimit, setTimeLimit] = useState(90);
+  const [timeLimit, setTimeLimit] = useState(40);
   const [players, setPlayers] = useState<PlayerColor[]>(['R', 'B']);
   const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'advanced' });
   const [handicaps, setHandicaps] = useState<Handicaps>({});
@@ -129,14 +133,14 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
         onClose();
         router.push(`/play/${data.gameId}`);
       } else {
-        setOnlineError(data.error || 'Failed to create match');
+        setOnlineError(data.error || t('failedCreate'));
       }
     } catch {
-      setOnlineError('Network error — please try again');
+      setOnlineError(t('networkError'));
     } finally {
       setCreatingMatch(false);
     }
-  }, [boardSize, onlinePlayerCount, onClose, router]);
+  }, [boardSize, onlinePlayerCount, onClose, router, t]);
 
   const handleJoinOpen = useCallback(async (code: string) => {
     setJoiningGame(code);
@@ -152,7 +156,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
         onClose();
         router.push(`/play/${data.gameId}`);
       } else {
-        setOnlineError(data.error || 'Failed to join match');
+        setOnlineError(data.error || t('failedJoin'));
         // Refresh list so stale / full games disappear
         apiFetch('/api/games/open')
           .then(r => r.json())
@@ -160,11 +164,11 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           .catch(() => {});
       }
     } catch {
-      setOnlineError('Network error — please try again');
+      setOnlineError(t('networkError'));
     } finally {
       setJoiningGame(null);
     }
-  }, [onClose, router]);
+  }, [onClose, router, t]);
 
   const canAddPlayer = players.length < 4;
   const canRemovePlayer = players.length > 2;
@@ -202,13 +206,13 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       className="m-auto rounded-2xl p-0 shadow-2xl bg-surface-raised text-ink-1 max-w-lg w-full animate-dialog-in border-none outline-none"
     >
       <div className="p-7 flex flex-col gap-7">
-        <h2 className="text-xl font-serif font-medium tracking-tight">New match</h2>
+        <h2 className="text-xl font-serif font-medium tracking-tight">{t('title')}</h2>
 
         {/* Mode toggle */}
         <SegmentedControl
           options={[
-            { value: 'local' as Mode, label: 'Local' },
-            { value: 'online' as Mode, label: 'Online' },
+            { value: 'local' as Mode, label: t('modeLocal') },
+            { value: 'online' as Mode, label: t('modeOnline') },
           ]}
           value={mode}
           onChange={setMode}
@@ -218,9 +222,9 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           <>
             {/* Time per turn */}
             <div className="flex flex-col gap-2">
-              <span className="text-sm text-ink-2">Time per turn</span>
+              <span className="text-sm text-ink-2">{t('timePerTurn')}</span>
               <SegmentedControl
-                options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
+                options={TIME_PRESETS.map(p => ({ value: p.value, label: t(`timePreset.${p.labelKey}`) }))}
                 value={timeLimit}
                 onChange={setTimeLimit}
               />
@@ -231,9 +235,9 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
               <table className="w-full border-separate border-spacing-y-1">
                 <thead>
                   <tr>
-                    <th className="text-sm font-normal text-ink-2 text-left pl-1 pb-1">Players</th>
-                    <th className="text-xs font-normal text-ink-3 text-left pl-2 pb-1">Type</th>
-                    <th className="text-xs font-normal text-ink-3 text-center pb-1 w-20">Handicap</th>
+                    <th className="text-sm font-normal text-ink-2 text-left pl-1 pb-1">{t('players')}</th>
+                    <th className="text-xs font-normal text-ink-3 text-left pl-2 pb-1">{t('type')}</th>
+                    <th className="text-xs font-normal text-ink-3 text-center pb-1 w-20">{t('handicap')}</th>
                     <th className="w-[30px]" />
                   </tr>
                 </thead>
@@ -258,10 +262,10 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                               onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
                               className={typeSelectClass(type)}
                             >
-                              <option value="human">Human</option>
-                              <option value="beginner">Bot — beginner</option>
-                              <option value="advanced">Bot — advanced</option>
-                              <option value="expert">Bot — expert</option>
+                              <option value="human">{t('typeHuman')}</option>
+                              <option value="beginner">{t('typeBeginner')}</option>
+                              <option value="advanced">{t('typeAdvanced')}</option>
+                              <option value="expert">{t('typeExpert')}</option>
                             </select>
                             {chevron}
                           </div>
@@ -308,7 +312,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                   onClick={addPlayer}
                   className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-ink-rule text-sm text-ink-4 hover:text-ink-2 hover:border-ink-rule-strong transition-colors cursor-pointer"
                 >
-                  <Plus size={14} /> Add player
+                  <Plus size={14} /> {t('addPlayer')}
                 </button>
               )}
             </div>
@@ -318,7 +322,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           <>
             {/* Player count */}
             <div className="flex flex-col gap-2">
-              <span className="text-sm text-ink-2">Players</span>
+              <span className="text-sm text-ink-2">{t('players')}</span>
               <SegmentedControl
                 options={[
                   { value: 2, label: '2' },
@@ -333,7 +337,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
             {/* Open games list */}
             {openGames.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <span className="text-sm text-ink-2">{openGames.length} open match{openGames.length === 1 ? '' : 'es'}</span>
+                <span className="text-sm text-ink-2">{t('openMatches', { count: openGames.length })}</span>
                 {openGames.map(game => (
                   <div key={game.id} className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-base border border-ink-rule">
                     <div className="flex flex-col">
@@ -341,7 +345,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                         {game.creator.display_name || game.creator.username}
                       </span>
                       <span className="text-xs text-ink-3">
-                        7×7 · {game.player_count}p · {game.players_joined}/{game.player_count} joined
+                        {t('matchSummary', { count: game.player_count, joined: game.players_joined })}
                       </span>
                     </div>
                     <button
@@ -349,7 +353,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                       disabled={joiningGame === game.invite_code}
                       className="px-4 py-1.5 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-sm shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
                     >
-                      {joiningGame === game.invite_code ? 'Joining...' : 'Join'}
+                      {joiningGame === game.invite_code ? t('joining') : t('join')}
                     </button>
                   </div>
                 ))}
@@ -357,17 +361,17 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
             ) : (
               <div className="flex flex-col gap-2 p-4 rounded-xl bg-surface-base border border-ink-rule">
                 <p className="text-[13px] leading-[20px] text-ink-1">
-                  No open matches right now.
+                  {t('noOpenMatchesTitle')}
                 </p>
                 <p className="text-[13px] leading-[20px] text-ink-3">
-                  Create one and wait for someone to join, or invite a friend directly.
+                  {t('noOpenMatchesBody')}
                 </p>
               </div>
             )}
 
             {!user && (
               <p className="text-[13px] leading-[20px] text-ink-3 text-center">
-                Sign in required to play online.
+                {t('signInRequired')}
               </p>
             )}
           </>
@@ -383,15 +387,15 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
             onClick={onClose}
             className="px-4 py-2 rounded-lg text-sm font-medium text-ink-3 hover:bg-surface-base hover:text-ink-1 transition-colors cursor-pointer"
           >
-            Cancel
+            {tc('cancel')}
           </button>
           {mode === 'online' && !user ? (
-            <a
+            <Link
               href="/login?redirect=/"
               className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all"
             >
-              Sign in
-            </a>
+              {tc('signIn')}
+            </Link>
           ) : mode === 'online' ? (
             <>
               <button
@@ -399,14 +403,14 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                 disabled={creatingMatch}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-surface-raised border border-ink-rule text-ink-1 hover:bg-surface-overlay transition-colors cursor-pointer disabled:opacity-50"
               >
-                <LinkIcon size={14} /> Invite friend
+                <LinkIcon size={14} /> {t('inviteFriend')}
               </button>
               <button
                 onClick={() => handleCreateMatch(false)}
                 disabled={creatingMatch}
                 className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
               >
-                {creatingMatch ? 'Creating...' : 'Create match'}
+                {creatingMatch ? t('creating') : t('createMatch')}
               </button>
             </>
           ) : (
@@ -414,7 +418,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
               onClick={handleStart}
               className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
             >
-              Start game
+              {t('startGame')}
             </button>
           )}
         </div>

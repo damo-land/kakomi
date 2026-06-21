@@ -110,6 +110,18 @@ body {
   font-family: var(--font-noto-sans), sans-serif;
 }
 
+/* Per-locale font stacks. The Latin font is kept first (it carries latin-ext for
+   Polish); the CJK family is appended so JP/KR glyphs fall through to a font that
+   actually contains them. `keep-all` avoids awkward mid-word breaks in Korean. */
+body[data-locale="ja"] {
+  font-family: var(--font-noto-sans), var(--font-noto-sans-jp), sans-serif;
+}
+
+body[data-locale="ko"] {
+  font-family: var(--font-noto-sans), var(--font-noto-sans-kr), sans-serif;
+  word-break: keep-all;
+}
+
 dialog::backdrop {
   background: oklch(0.05 0.008 160 / 0.7);
   backdrop-filter: blur(4px);

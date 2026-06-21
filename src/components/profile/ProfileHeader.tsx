@@ -1,7 +1,10 @@
 'use client';
 
 import { Edit2, Check, X } from 'react-feather';
+import { useLocale } from 'next-intl';
 import { PLAYER_CONFIG } from '@/lib/types';
+import { LOCALE_META } from '@/i18n/locales';
+import type { Locale } from '@/i18n/routing';
 import type { Profile } from '@/lib/supabase/types';
 
 interface ProfileHeaderProps {
@@ -25,6 +28,7 @@ export function ProfileHeader({
   onSave,
   onCancel,
 }: ProfileHeaderProps) {
+  const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
   // Assign a stone based on avatar_seed for visual identity
   const stoneKey = (['R', 'B', 'G', 'Y'] as const)[profile.avatar_seed % 4];
   const stone = PLAYER_CONFIG[stoneKey];
@@ -87,7 +91,8 @@ export function ProfileHeader({
         <div className="flex items-center gap-4 mt-2">
           <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4">@{profile.username}</span>
           <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4">
-            Joined {new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+            {/* TODO i18n(phase2): move "Joined" into catalog with interpolated {date} for word order */}
+            Joined {new Date(profile.created_at).toLocaleDateString(dateLocale, { month: 'short', year: 'numeric' })}
           </span>
         </div>
       </div>

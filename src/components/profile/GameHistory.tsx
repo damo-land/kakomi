@@ -1,6 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { LOCALE_META } from '@/i18n/locales';
+import type { Locale } from '@/i18n/routing';
 import type { GameRecord } from '@/lib/supabase/types';
 
 interface GameHistoryProps {
@@ -9,6 +12,7 @@ interface GameHistoryProps {
 }
 
 export function GameHistory({ games, userId }: GameHistoryProps) {
+  const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
   if (games.length === 0) {
     return (
       <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
@@ -69,7 +73,7 @@ export function GameHistory({ games, userId }: GameHistoryProps) {
               </span>
               <span className="text-xs text-ink-4">
                 {game.completed_at
-                  ? new Date(game.completed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+                  ? new Date(game.completed_at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
                   : ''}
               </span>
             </>

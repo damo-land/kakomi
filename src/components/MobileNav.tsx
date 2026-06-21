@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Link, usePathname } from '@/i18n/navigation';
 import { Award, User, Heart, Plus } from 'react-feather';
 
 interface MobileNavProps {
@@ -16,6 +16,7 @@ const tabClass = (active: boolean) =>
 
 export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
   const pathname = usePathname();
+  const t = useTranslations('nav.mobile');
 
   const newGameEl = onNewGame ? (
     <button
@@ -41,7 +42,7 @@ export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
       {/* Ranks */}
       <Link href="/leaderboard" className={tabClass(pathname === '/leaderboard')}>
         <Award size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">Ranks</span>
+        <span className="text-[10px] font-medium">{t('ranks')}</span>
       </Link>
 
       {/* Rules (when in game) or About (elsewhere) */}
@@ -51,12 +52,12 @@ export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
             <circle cx="12" cy="12" r="10" />
             <path d="M12 16v-4M12 8h.01" />
           </svg>
-          <span className="text-[10px] font-medium">Rules</span>
+          <span className="text-[10px] font-medium">{t('rules')}</span>
         </button>
       ) : (
         <Link href="/about" className={tabClass(pathname === '/about')}>
           <Heart size={20} strokeWidth={1.8} />
-          <span className="text-[10px] font-medium">About</span>
+          <span className="text-[10px] font-medium">{t('about')}</span>
         </Link>
       )}
 
@@ -66,7 +67,7 @@ export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
       {/* Profile */}
       <Link href="/profile" className={tabClass(pathname === '/profile' || pathname.startsWith('/profile/'))}>
         <User size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">Profile</span>
+        <span className="text-[10px] font-medium">{t('profile')}</span>
       </Link>
 
       {/* Home / Play */}
@@ -76,7 +77,7 @@ export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
           <circle cx="9" cy="9" r="2" />
           <circle cx="15" cy="15" r="2" />
         </svg>
-        <span className="text-[10px] font-medium">Play</span>
+        <span className="text-[10px] font-medium">{t('play')}</span>
       </Link>
     </nav>
   );

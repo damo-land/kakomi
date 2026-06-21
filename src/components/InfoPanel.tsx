@@ -126,9 +126,9 @@ export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
             const r = 13;
             const circ = 2 * Math.PI * r;
             const offset = circ * (1 - pct);
-            const colorClass = state.turnTimeRemaining <= 10
+            const colorClass = state.turnTimeRemaining <= 6
               ? turnConfig.textBright
-              : state.turnTimeRemaining <= 20
+              : state.turnTimeRemaining <= 12
               ? turnConfig.text
               : 'text-ink-4';
             return (

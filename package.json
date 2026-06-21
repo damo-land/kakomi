@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.103.3",
     "google-auth-library": "^10.7.0",
     "next": "16.1.6",
+    "next-intl": "^4.13.0",
     "onnxruntime-node": "^1.25.1",
     "onnxruntime-web": "^1.24.3",
     "react": "19.2.3",

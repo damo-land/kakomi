@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
 import { Spinner } from '@/components/Spinner';
+import { LOCALE_META } from '@/i18n/locales';
+import type { Locale } from '@/i18n/routing';
 
 interface LeaderboardEntry {
   user_id: string;
@@ -21,6 +24,7 @@ export default function LeaderboardPage() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const boardSize = 7;
   const [loading, setLoading] = useState(true);
+  const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
 
   useEffect(() => {
     const supabase = createClient();
@@ -43,7 +47,7 @@ export default function LeaderboardPage() {
     <NavShell>
       <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
         <div>
-          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Current season · {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
+          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Current season · {new Date().toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })}</span>
           <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1 mt-1">Leaderboard</h1>
         </div>
 

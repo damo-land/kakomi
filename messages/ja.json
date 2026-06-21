@@ -1,0 +1,56 @@
+{
+  "common": {
+    "cancel": "[TODO ja] Cancel",
+    "signIn": "[TODO ja] Sign in"
+  },
+  "nav": {
+    "tagline": "[TODO ja] Wall Go, online.",
+    "newMatch": "[TODO ja] New match",
+    "leaderboard": "[TODO ja] Leaderboard",
+    "about": "[TODO ja] About",
+    "profile": "[TODO ja] Profile",
+    "signOut": "[TODO ja] Sign out",
+    "signIn": "[TODO ja] Sign in",
+    "privacy": "[TODO ja] Privacy",
+    "mobile": {
+      "ranks": "[TODO ja] Ranks",
+      "rules": "[TODO ja] Rules",
+      "about": "[TODO ja] About",
+      "profile": "[TODO ja] Profile",
+      "play": "[TODO ja] Play"
+    }
+  },
+  "newGame": {
+    "title": "[TODO ja] New match",
+    "modeLocal": "[TODO ja] Local",
+    "modeOnline": "[TODO ja] Online",
+    "timePerTurn": "[TODO ja] Time per turn",
+    "timePreset": {
+      "rapid": "[TODO ja] Rapid · 15s",
+      "relaxed": "[TODO ja] Relaxed · 40s",
+      "unlimited": "[TODO ja] ∞"
+    },
+    "players": "[TODO ja] Players",
+    "type": "[TODO ja] Type",
+    "handicap": "[TODO ja] Handicap",
+    "typeHuman": "[TODO ja] Human",
+    "typeBeginner": "[TODO ja] Bot — beginner",
+    "typeAdvanced": "[TODO ja] Bot — advanced",
+    "typeExpert": "[TODO ja] Bot — expert",
+    "addPlayer": "[TODO ja] Add player",
+    "openMatches": "{count, plural, one {# open match} other {# open matches}}",
+    "matchSummary": "7×7 · {count}p · {joined}/{count} joined",
+    "joining": "[TODO ja] Joining...",
+    "join": "[TODO ja] Join",
+    "noOpenMatchesTitle": "[TODO ja] No open matches right now.",
+    "noOpenMatchesBody": "[TODO ja] Create one and wait for someone to join, or invite a friend directly.",
+    "signInRequired": "[TODO ja] Sign in required to play online.",
+    "failedCreate": "[TODO ja] Failed to create match",
+    "failedJoin": "[TODO ja] Failed to join match",
+    "networkError": "[TODO ja] Network error — please try again",
+    "inviteFriend": "[TODO ja] Invite friend",
+    "creating": "[TODO ja] Creating...",
+    "createMatch": "[TODO ja] Create match",
+    "startGame": "[TODO ja] Start game"
+  }
+}

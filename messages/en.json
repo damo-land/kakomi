@@ -1,0 +1,56 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "signIn": "Sign in"
+  },
+  "nav": {
+    "tagline": "Wall Go, online.",
+    "newMatch": "New match",
+    "leaderboard": "Leaderboard",
+    "about": "About",
+    "profile": "Profile",
+    "signOut": "Sign out",
+    "signIn": "Sign in",
+    "privacy": "Privacy",
+    "mobile": {
+      "ranks": "Ranks",
+      "rules": "Rules",
+      "about": "About",
+      "profile": "Profile",
+      "play": "Play"
+    }
+  },
+  "newGame": {
+    "title": "New match",
+    "modeLocal": "Local",
+    "modeOnline": "Online",
+    "timePerTurn": "Time per turn",
+    "timePreset": {
+      "rapid": "Rapid · 15s",
+      "relaxed": "Relaxed · 40s",
+      "unlimited": "∞"
+    },
+    "players": "Players",
+    "type": "Type",
+    "handicap": "Handicap",
+    "typeHuman": "Human",
+    "typeBeginner": "Bot — beginner",
+    "typeAdvanced": "Bot — advanced",
+    "typeExpert": "Bot — expert",
+    "addPlayer": "Add player",
+    "openMatches": "{count, plural, one {# open match} other {# open matches}}",
+    "matchSummary": "7×7 · {count}p · {joined}/{count} joined",
+    "joining": "Joining...",
+    "join": "Join",
+    "noOpenMatchesTitle": "No open matches right now.",
+    "noOpenMatchesBody": "Create one and wait for someone to join, or invite a friend directly.",
+    "signInRequired": "Sign in required to play online.",
+    "failedCreate": "Failed to create match",
+    "failedJoin": "Failed to join match",
+    "networkError": "Network error — please try again",
+    "inviteFriend": "Invite friend",
+    "creating": "Creating...",
+    "createMatch": "Create match",
+    "startGame": "Start game"
+  }
+}

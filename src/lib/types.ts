@@ -1,6 +1,6 @@
 export const STONES_PER_PLAYER = 4;
 export const MAX_STEPS = 2;
-export const TURN_TIME_SECONDS = 90;
+export const TURN_TIME_SECONDS = 40;
 
 export const VALID_BOARD_SIZES = [7] as const;
 export const VALID_PLAYER_COUNTS = [2, 3, 4] as const;

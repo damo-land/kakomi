@@ -2,6 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { LOCALE_META } from '@/i18n/locales';
+import type { Locale } from '@/i18n/routing';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
 import { StatsCard } from '@/components/profile/StatsCard';
@@ -18,6 +21,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
   const selectedBoardSize = 7;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
 
   useEffect(() => {
     const supabase = createClient();
@@ -101,7 +105,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
             <h2 className="text-lg font-bold text-ink-1">{profile.display_name || profile.username}</h2>
             <p className="text-sm text-ink-3">@{profile.username}</p>
             <p className="text-xs text-ink-4 mt-1">
-              Joined {new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+              Joined {new Date(profile.created_at).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })}
             </p>
           </div>
         </div>

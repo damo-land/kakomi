@@ -12,15 +12,15 @@ interface LowTimeGlowProps {
 export function LowTimeGlow({ turnTimeRemaining, turnTimeLimit, currentPlayer, phase }: LowTimeGlowProps) {
   const hidden = phase === 'placing' || phase === 'finished' || turnTimeLimit === 0;
   if (hidden) return null;
-  if (turnTimeRemaining > 20) return null;
+  if (turnTimeRemaining > 12) return null;
 
   let animationClass: string;
   let spread: number;
 
-  if (turnTimeRemaining <= 5) {
+  if (turnTimeRemaining <= 3) {
     animationClass = '';
     spread = 120;
-  } else if (turnTimeRemaining <= 10) {
+  } else if (turnTimeRemaining <= 6) {
     animationClass = 'animate-pulse-fast';
     spread = 80;
   } else {
