@@ -109,6 +109,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx)$).*)',
+    // Exclude framework internals, static assets, and the SEO metadata routes
+    // (sitemap/robots/llms.txt/opengraph-image) so next-intl doesn't rewrite
+    // them to a locale prefix and 404 them.
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|opengraph-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx)$).*)',
   ],
 };

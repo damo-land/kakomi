@@ -1,0 +1,30 @@
+# Kakomi — Wall Go online
+
+> Kakomi (https://kakomi.club) is a free website for playing Wall Go online.
+> Wall Go (Korean: 벽바둑) is a 2–4 player abstract strategy board game played
+> on a 7×7 grid: each turn a player moves one stone up to two steps and builds
+> a permanent wall, racing to enclose the most territory. The game featured in
+> The Devil's Plan, the Netflix strategy competition show. Kakomi lets you play
+> locally, online against other people, or against a self-play-trained AI, with
+> no ads and no paywalls.
+
+## Key facts
+
+- Name: Kakomi (the site) — plays the game Wall Go (벽바둑)
+- Source: featured in The Devil's Plan (Netflix)
+- Players: 2 to 4
+- Board: 7×7
+- Goal: claim the most territory (enclosed areas of only your own stones)
+- Price: free to play in any web browser
+
+## Pages
+
+- Home / play: https://kakomi.club/
+- Rules + FAQ: https://kakomi.club/rules
+- About (story + AI): https://kakomi.club/about
+- Leaderboard: https://kakomi.club/leaderboard
+
+## Languages
+
+Available in English (default), Polish (/pl), Japanese (/ja), and Korean (/ko).
+Example localized rules: https://kakomi.club/ko/rules

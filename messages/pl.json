@@ -1,4 +1,23 @@
 {
+  "seo": {
+    "siteName": "Kakomi",
+    "home": {
+      "title": "Kakomi · Wall Go online",
+      "description": "[TODO pl] Play Wall Go online — move stones, build walls, claim territory. The board game from The Devil's Plan."
+    },
+    "about": {
+      "title": "[TODO pl] About",
+      "description": "[TODO pl] The story behind Kakomi and its self-play AI — a free place to play Wall Go, the territory game from The Devil's Plan."
+    },
+    "rules": {
+      "title": "[TODO pl] Wall Go rules",
+      "description": "[TODO pl] The full rules of Wall Go: move stones, build walls, and claim territory on a 7×7 board for 2 to 4 players."
+    },
+    "leaderboard": {
+      "title": "[TODO pl] Leaderboard",
+      "description": "[TODO pl] Top-rated Wall Go players on Kakomi, ranked by rating across rated online matches."
+    }
+  },
   "common": {
     "cancel": "[TODO pl] Cancel",
     "signIn": "[TODO pl] Sign in"

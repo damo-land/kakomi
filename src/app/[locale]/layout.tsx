@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { Noto_Sans, Noto_Sans_Mono, Noto_Serif_JP, Noto_Sans_JP, Noto_Sans_KR } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClarityScript } from "@/components/ClarityScript";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { routing } from "@/i18n/routing";
+import type { Locale } from "@/i18n/routing";
+import { SITE_URL } from "@/lib/seo";
 import "../globals.css";
 
 // Latin sans/mono — add `latin-ext` so Polish diacritics (ł ż ś ć ń ą ę ó ź) render.
@@ -43,10 +45,50 @@ const notoSansKr = Noto_Sans_KR({
   preload: false,
 });
 
-export const metadata: Metadata = {
-  title: "Kakomi · Wall Go online",
-  description: "Kakomi — play Wall Go online. Move stones, build walls, claim territory.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({
+    locale: hasLocale(routing.locales, locale)
+      ? (locale as Locale)
+      : routing.defaultLocale,
+    namespace: "seo",
+  });
+
+  // Canonical / hreflang are intentionally NOT set here: this layout knows the
+  // locale but not the sub-path, so they are set per-page instead.
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: t("home.title"),
+      template: `%s · ${t("siteName")}`,
+    },
+    description: t("home.description"),
+    applicationName: t("siteName"),
+    openGraph: {
+      type: "website",
+      siteName: t("siteName"),
+      title: t("home.title"),
+      description: t("home.description"),
+      locale,
+      images: ["/opengraph-image"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: t("home.title"),
+      description: t("home.description"),
+      images: ["/opengraph-image"],
+    },
+    // Meta-tag fallback for Google Search Console (DNS TXT domain property is
+    // the primary method; this only renders when the env var is set).
+    verification: process.env.GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+      : undefined,
+  };
+}
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

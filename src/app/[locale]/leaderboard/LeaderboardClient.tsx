@@ -20,7 +20,7 @@ interface LeaderboardEntry {
   profiles: { username: string; display_name: string | null };
 }
 
-export default function LeaderboardPage() {
+export function LeaderboardClient() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const boardSize = 7;
   const [loading, setLoading] = useState(true);

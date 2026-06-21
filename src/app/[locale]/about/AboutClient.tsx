@@ -8,7 +8,7 @@ const KOFI_URL = 'https://ko-fi.com/kakomi_wall_go';
 
 type Tab = 'story' | 'rules';
 
-export default function AboutPage() {
+export function AboutClient() {
   const [tab, setTab] = useState<Tab>('story');
 
   return (
