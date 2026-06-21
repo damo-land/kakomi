@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, Navigate, Outlet } from 'react-router-dom';
+import { NextIntlClientProvider } from 'next-intl';
+import enMessages from '../../messages/en.json';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { useNativeShell } from './lib/native';
 import { Home } from './routes/Home';
@@ -55,10 +57,19 @@ const router = createBrowserRouter([
   },
 ]);
 
+// The SPA is English-only for v1: shared components call next-intl's
+// `useTranslations`/`useLocale`, so a static English catalog is provided here.
+// `timeZone` is set explicitly to silence next-intl's environment-fallback warning.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>
+    <NextIntlClientProvider
+      locale="en"
+      messages={enMessages}
+      timeZone="UTC"
+    >
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </NextIntlClientProvider>
   </StrictMode>,
 );

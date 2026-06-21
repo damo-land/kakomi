@@ -16,6 +16,11 @@ export default defineConfig(({ mode }) => {
       alias: [
         { find: 'next/link', replacement: resolve(__dirname, 'src/shims/next-link.tsx') },
         { find: 'next/navigation', replacement: resolve(__dirname, 'src/shims/next-navigation.tsx') },
+        // The SPA is English-only (no locale prefixes), so the next-intl locale-aware
+        // navigation APIs are shimmed to plain react-router. This also keeps
+        // `next-intl/navigation` (which imports unsupported `redirect`/`permanentRedirect`
+        // from `next/navigation`) out of the bundle. Matched before the general '@'.
+        { find: '@/i18n/navigation', replacement: resolve(__dirname, 'src/shims/i18n-navigation.tsx') },
         // Native app uses a localStorage-backed client (not the cookie ssr client) so the
         // PKCE code verifier survives the OAuth browser round-trip.
         { find: '@/lib/supabase/client', replacement: resolve(__dirname, 'src/lib/supabase-client.ts') },
