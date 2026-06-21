@@ -1,9 +1,8 @@
 // Shared privacy policy content. Rendered by the Next page (public store URL) and the
 // SPA /privacy route. Plain JSX (no client hooks) so it works as a server component too.
-// TODO before submission: confirm the legal entity name and support email below.
-
 const ENTITY = 'Kakomi';
-const CONTACT = 'support@kakomi.club';
+const OPERATOR = 'Damian Kosinski';
+const CONTACT = 'xyz@damo.land';
 const EFFECTIVE = '14 June 2026';
 
 export function PrivacyPolicy() {
@@ -67,6 +66,7 @@ export function PrivacyPolicy() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-medium text-ink-1">Contact</h2>
+        <p>{ENTITY} is operated by {OPERATOR}.</p>
         <p>Questions? Email <a className="text-accent hover:text-accent-dim" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
       </section>
     </div>
