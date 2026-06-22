@@ -166,6 +166,11 @@ function SignupForm() {
         >
           {loading ? 'Creating account...' : 'Create account'}
         </button>
+
+        <p className="text-[12px] leading-[18px] text-ink-3 text-center">
+          By creating an account, you agree to our{' '}
+          <Link href="/privacy" className="text-accent hover:text-accent-dim transition-colors">privacy policy</Link>.
+        </p>
       </form>
 
       <p className="text-[13px] leading-[20px] text-ink-2 text-center">
