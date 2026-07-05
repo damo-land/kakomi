@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { hasLocale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { JsonLd } from '@/components/JsonLd';
-import { RulesClient, RULES_FAQ } from '@/components/RulesClient';
+import { RulesClient } from '@/components/RulesClient';
 import { routing } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { SITE_URL, alternatesFor, localePath } from '@/lib/seo';
@@ -45,19 +45,9 @@ export default async function RulesPage({
     ],
   };
 
-  const faqLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: RULES_FAQ.map(({ q, a }) => ({
-      '@type': 'Question',
-      name: q,
-      acceptedAnswer: { '@type': 'Answer', text: a },
-    })),
-  };
-
   return (
     <>
-      <JsonLd data={[breadcrumbLd, faqLd]} />
+      <JsonLd data={[breadcrumbLd]} />
       <RulesClient />
     </>
   );

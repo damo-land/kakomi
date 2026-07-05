@@ -6,39 +6,10 @@ import { ScreenHead } from '@/components/brand/ScreenHead';
 const DEVILS_PLAN_URL =
   'https://www.netflix.com/title/81653386?utm_source=kakomi&utm_medium=web&utm_campaign=rules';
 
-// Frequently-asked questions — surfaced as real HTML here, and (on the Next
-// route) also emitted as FAQPage JSON-LD from the exported array.
-export const RULES_FAQ: { q: string; a: string }[] = [
-  {
-    q: 'What is Wall Go?',
-    a: 'Wall Go (Korean: 벽바둑) is an abstract strategy board game for 2 to 4 players, played on a 7×7 grid. Each turn you move one of your stones up to two steps and build a wall, racing to enclose the most territory.',
-  },
-  {
-    q: 'Is Wall Go from The Devil’s Plan?',
-    a: 'Yes. Wall Go featured as one of the games in The Devil’s Plan, the Netflix strategy competition show. Kakomi is a free online version of that game.',
-  },
-  {
-    q: 'How many players can play Wall Go?',
-    a: 'Wall Go supports 2 to 4 players. You can play locally on one device, online against other people, or against the AI bot.',
-  },
-  {
-    q: 'How do you win at Wall Go?',
-    a: 'You win by claiming the most territory: enclosed areas of the board containing only your own stones. Each territory cell is worth one point, and the highest total score wins.',
-  },
-  {
-    q: 'Is Kakomi free to play?',
-    a: 'Yes. Kakomi is free to play in any web browser, with no ads and no paywalls.',
-  },
-  {
-    q: 'How is Wall Go different from Go?',
-    a: 'Both are territory games, but in Wall Go you move stones around the board and build permanent walls between cells, rather than placing fixed stones to surround empty points as in Go.',
-  },
-];
-
 /**
- * The full-page ruleset (A5.8): eyebrow, headline, the eight rule sections, and
- * the FAQ. Shared by the Next `/rules` route (which adds SEO metadata and
- * JSON-LD around it) and the SPA `/rules` route.
+ * The full-page ruleset (A5.8): eyebrow, headline, the eight rule sections.
+ * Shared by the Next `/rules` route (which adds SEO metadata and JSON-LD around
+ * it) and the SPA `/rules` route.
  */
 export function RulesClient() {
   return (
@@ -54,7 +25,7 @@ export function RulesClient() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-6 type-body text-faded">
+          <div className="flex flex-col gap-6 type-body text-ink">
             <section>
               <h2 className="type-title text-ink mb-2">Objective</h2>
               <p>Move your stones and build walls to enclose <strong>territory</strong>: areas containing only your stones. The player with the most territory wins.</p>
@@ -133,19 +104,6 @@ export function RulesClient() {
               <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
             </section>
           </div>
-
-          {/* FAQ — also emitted as FAQPage JSON-LD on the Next route */}
-          <section className="flex flex-col gap-5 border-t border-hair pt-8">
-            <h2 className="type-headline text-ink">Asked often?</h2>
-            <div className="flex flex-col gap-5">
-              {RULES_FAQ.map(({ q, a }) => (
-                <div key={q} className="flex flex-col gap-1">
-                  <h3 className="type-title text-ink">{q}</h3>
-                  <p className="type-body text-faded">{a}</p>
-                </div>
-              ))}
-            </div>
-          </section>
 
         </div>
       </div>

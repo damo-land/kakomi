@@ -7,7 +7,7 @@ const EFFECTIVE = '14 June 2026';
 
 export function PrivacyPolicy() {
   return (
-    <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-6 type-body text-faded">
+    <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-6 type-body text-ink">
       <div>
         <p className="type-micro text-faded mb-2.5">Effective {EFFECTIVE}</p>
         <h1 className="type-display text-ink">
