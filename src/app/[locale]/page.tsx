@@ -37,11 +37,11 @@ export default async function Home({
   const videoGameLd = {
     '@context': 'https://schema.org',
     '@type': 'VideoGame',
-    name: 'Kakomi — Wall Go online',
+    name: 'kakomi · wall go online',
     alternateName: ['Wall Go', '벽바둑'],
     url: homeUrl,
     description:
-      'Play Wall Go online — move stones, build walls, and claim territory. The board game from The Devil’s Plan.',
+      'Play wall go online. Move stones, build walls, and claim territory: the board game from The Devil’s Plan.',
     applicationCategory: 'GameApplication',
     operatingSystem: 'Web Browser',
     genre: 'Abstract strategy board game',

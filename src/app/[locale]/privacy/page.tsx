@@ -23,7 +23,7 @@ export async function generateMetadata({
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-dvh bg-surface-base">
+    <div className="min-h-dvh bg-paper">
       <PrivacyPolicy />
     </div>
   );

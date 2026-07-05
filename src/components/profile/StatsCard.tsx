@@ -6,57 +6,44 @@ interface StatsCardProps {
   rating: Rating | undefined;
 }
 
+/** Open stat band (A5.9): big tabular numbers, micro labels, cells divided
+ *  by one vertical hairline. No card, no rule above. */
 export function StatsCard({ rating }: StatsCardProps) {
   if (!rating) {
-    return (
-      <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-        <p className="text-sm text-ink-3">No rated games played at this board size yet.</p>
-      </div>
-    );
+    return <p className="type-body text-faded">No rated games yet. Play online to start a rating.</p>;
   }
 
   const totalGames = rating.games_played;
-  const winRate = totalGames > 0 ? ((rating.wins / totalGames) * 100).toFixed(1) : '0';
+  const winRate = totalGames > 0 ? Math.round((rating.wins / totalGames) * 100) : 0;
 
   return (
-    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <StatItem
-          label="Rating"
-          value={Math.round(rating.rating).toString()}
-          subtext={`±${Math.round(rating.rd)}`}
-          highlight
-        />
-        <StatItem
-          label="Games"
-          value={totalGames.toString()}
-        />
-        <StatItem
-          label="Record"
-          value={`${rating.wins}W ${rating.losses}L ${rating.draws}D`}
-        />
-        <StatItem
-          label="Win rate"
-          value={`${winRate}%`}
-        />
-      </div>
+    <div className="flex flex-wrap">
+      <StatItem
+        label="rating"
+        value={Math.round(rating.rating).toString()}
+        subtext={`±${Math.round(rating.rd)}`}
+        first
+      />
+      <StatItem label="games" value={totalGames.toString()} />
+      <StatItem label="record" value={`${rating.wins}-${rating.losses}-${rating.draws}`} />
+      <StatItem label="win rate" value={`${winRate}%`} />
     </div>
   );
 }
 
-function StatItem({ label, value, subtext, highlight }: {
+function StatItem({ label, value, subtext, first }: {
   label: string;
   value: string;
   subtext?: string;
-  highlight?: boolean;
+  first?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">{label}</span>
-      <span className={`text-lg font-bold font-mono tabular-nums ${highlight ? 'text-accent' : 'text-ink-1'}`}>
+    <div className={`flex flex-col gap-1 pr-5 ${first ? '' : 'border-l border-hair pl-5'}`}>
+      <span className="type-num text-[28px] leading-8 text-ink">
         {value}
-        {subtext && <span className="text-xs font-normal text-ink-4 ml-1">{subtext}</span>}
+        {subtext && <span className="type-label text-faded font-normal ml-1">{subtext}</span>}
       </span>
+      <span className="type-micro text-faded">{label}</span>
     </div>
   );
 }

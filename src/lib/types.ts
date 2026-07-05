@@ -10,89 +10,63 @@ export type PlayerColor = 'R' | 'B' | 'G' | 'Y';
 export const PLAYER_COLORS: PlayerColor[] = ['R', 'B', 'G', 'Y'];
 
 export const PLAYER_CONFIG: Record<PlayerColor, {
+  /** Seat word used in copy, lowercase: "blue plays first" */
   name: string;
   displayName: string;
-  kanji: string;
+  /** Swatch / picker dot */
   bg: string;
+  /** Stone fill (flat, no gloss) */
   stoneClass: string;
+  /** Placed wall fill */
   wallClass: string;
-  shadow: string;
-  text: string;
-  textBright: string;
-  borderActive: string;
-  wallBg: string;
+  /** Wall placement affordance */
   wallBtn: string;
-  dotBg: string;
-  rgba: string;
-  ringRgba: string;
+  /** Seat-coloured text */
+  text: string;
+  /** Raw CSS colour for inline styles / SVG (theme-aware var) */
+  cssVar: string;
 }> = {
+  // Seat order is R, B, G, Y. Seat 1 is Prime Blue: against the bot you are
+  // always seat 1, so blue = you in the common case. Seat 2 is ink.
   R: {
-    name: 'Vermilion',
-    displayName: 'Vermilion',
-    kanji: '朱',
-    bg: 'bg-rose-400',
-    stoneClass: 'bg-p-vermilion',
-    wallClass: 'bg-p-vermilion',
-    shadow: 'shadow-rose-500/30',
-    text: 'text-p-vermilion',
-    textBright: 'text-rose-300',
-    borderActive: 'border-p-vermilion/50 ring-1 ring-p-vermilion/30',
-    wallBg: 'bg-p-vermilion',
-    wallBtn: 'bg-p-vermilion/80 hover:bg-p-vermilion border-p-vermilion/60',
-    dotBg: 'bg-p-vermilion/50',
-    rgba: 'oklch(0.64 0.175 25 /',
-    ringRgba: 'oklch(0.78 0.100 78 / 0.35)',
+    name: 'blue',
+    displayName: 'blue',
+    bg: 'bg-prime',
+    stoneClass: 'bg-prime',
+    wallClass: 'bg-prime',
+    wallBtn: 'bg-prime/70',
+    text: 'text-prime',
+    cssVar: 'var(--blue)',
   },
   B: {
-    name: 'Indigo',
-    displayName: 'Indigo',
-    kanji: '藍',
-    bg: 'bg-indigo-400',
-    stoneClass: 'bg-p-indigo',
-    wallClass: 'bg-p-indigo',
-    shadow: 'shadow-indigo-500/30',
-    text: 'text-p-indigo',
-    textBright: 'text-indigo-300',
-    borderActive: 'border-p-indigo/50 ring-1 ring-p-indigo/30',
-    wallBg: 'bg-p-indigo',
-    wallBtn: 'bg-p-indigo/80 hover:bg-p-indigo border-p-indigo/60',
-    dotBg: 'bg-p-indigo/50',
-    rgba: 'oklch(0.58 0.160 265 /',
-    ringRgba: 'oklch(0.78 0.100 78 / 0.35)',
+    name: 'ink',
+    displayName: 'ink',
+    bg: 'bg-ink',
+    stoneClass: 'bg-ink',
+    wallClass: 'bg-ink',
+    wallBtn: 'bg-ink/70',
+    text: 'text-ink',
+    cssVar: 'var(--ink)',
   },
   G: {
-    name: 'Moss',
-    displayName: 'Moss',
-    kanji: '苔',
-    bg: 'bg-emerald-400',
-    stoneClass: 'bg-p-moss',
-    wallClass: 'bg-p-moss',
-    shadow: 'shadow-emerald-500/30',
-    text: 'text-p-moss',
-    textBright: 'text-emerald-300',
-    borderActive: 'border-p-moss/50 ring-1 ring-p-moss/30',
-    wallBg: 'bg-p-moss',
-    wallBtn: 'bg-p-moss/80 hover:bg-p-moss border-p-moss/60',
-    dotBg: 'bg-p-moss/50',
-    rgba: 'oklch(0.62 0.120 155 /',
-    ringRgba: 'oklch(0.78 0.100 78 / 0.35)',
+    name: 'salmon',
+    displayName: 'salmon',
+    bg: 'bg-seat-salmon',
+    stoneClass: 'bg-seat-salmon',
+    wallClass: 'bg-seat-salmon',
+    wallBtn: 'bg-seat-salmon/70',
+    text: 'text-seat-salmon',
+    cssVar: 'var(--seat-salmon)',
   },
   Y: {
-    name: 'Amber',
-    displayName: 'Amber',
-    kanji: '琥',
-    bg: 'bg-amber-400',
-    stoneClass: 'bg-p-amber',
-    wallClass: 'bg-p-amber',
-    shadow: 'shadow-amber-500/30',
-    text: 'text-p-amber',
-    textBright: 'text-amber-300',
-    borderActive: 'border-p-amber/50 ring-1 ring-p-amber/30',
-    wallBg: 'bg-p-amber',
-    wallBtn: 'bg-p-amber/80 hover:bg-p-amber border-p-amber/60',
-    dotBg: 'bg-p-amber/50',
-    rgba: 'oklch(0.72 0.140 75 /',
-    ringRgba: 'oklch(0.78 0.100 78 / 0.35)',
+    name: 'forest',
+    displayName: 'forest',
+    bg: 'bg-seat-forest',
+    stoneClass: 'bg-seat-forest',
+    wallClass: 'bg-seat-forest',
+    wallBtn: 'bg-seat-forest/70',
+    text: 'text-seat-forest',
+    cssVar: 'var(--seat-forest)',
   },
 };
 

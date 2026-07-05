@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useRef, use, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Copy, Check } from 'react-feather';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore, GameStoreProvider } from '@/store/GameStoreProvider';
@@ -11,6 +10,10 @@ import { useMultiplayerSync } from '@/hooks/useMultiplayerSync';
 import { useGameRecorder } from '@/hooks/useGameRecorder';
 import { Game } from '@/components/Game';
 import { Spinner } from '@/components/Spinner';
+import { ScreenHead } from '@/components/brand/ScreenHead';
+import { PillButton } from '@/components/brand/PillButton';
+import { TextButton } from '@/components/brand/TextLink';
+import { DotLoader } from '@/components/brand/DotLoader';
 import type { GameRecord } from '@/lib/supabase/types';
 import type { Pos, PlayerColor, Handicaps, PlayerAction } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
@@ -410,7 +413,7 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-dvh bg-surface-void flex items-center justify-center">
+      <div className="min-h-dvh bg-paper flex items-center justify-center">
         <Spinner />
       </div>
     );
@@ -418,9 +421,9 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
 
   if (error) {
     return (
-      <div className="min-h-dvh bg-surface-void flex flex-col items-center justify-center gap-4">
-        <p className="text-sem-error">{error}</p>
-        <Link href="/" className="text-sm text-ink-3 hover:text-ink-1 transition-colors">Back to lobby</Link>
+      <div className="min-h-dvh bg-paper flex flex-col items-center justify-center gap-4 px-6">
+        <p className="type-body text-ink">{error}</p>
+        <Link href="/" className="text-link type-label text-faded hover:text-ink transition-colors">back to the lobby</Link>
       </div>
     );
   }
@@ -432,43 +435,43 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
     const isMultiplayer = gameRecord.player_count > 2;
 
     return (
-      <div className="min-h-dvh bg-surface-void flex items-center justify-center">
-        <div className="max-w-sm w-full mx-auto px-6 flex flex-col gap-6 items-center text-center">
-          <span className="font-serif text-accent text-5xl leading-none">囲</span>
-          <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">
-            {isMultiplayer ? `Waiting for ${needed} more player${needed === 1 ? '' : 's'}` : 'Waiting for opponent'}
-          </h1>
+      <div className="min-h-dvh bg-paper flex items-center justify-center">
+        <div className="max-w-sm w-full mx-auto px-6 flex flex-col gap-5">
+          <ScreenHead eyebrow="Online match">
+            {isMultiplayer ? `Waiting for ${needed} more` : 'Waiting for your opponent'}
+          </ScreenHead>
 
-          {isMultiplayer && (
-            <div className="flex gap-2">
-              {Array.from({ length: gameRecord.player_count }).map((_, i) => (
-                <div key={i} className={`w-3 h-3 rounded-full transition-colors ${i < filled.length ? 'bg-accent' : 'bg-ink-rule'}`} />
-              ))}
-            </div>
-          )}
+          {/* One seat, one dot: filled seats in blue, empty seats hollow */}
+          <div className="flex gap-2" aria-label={`${filled.length} of ${gameRecord.player_count} players joined`}>
+            {Array.from({ length: gameRecord.player_count }).map((_, i) => (
+              i < filled.length
+                ? <span key={i} className="w-[9px] h-[9px] rounded-full bg-prime animate-dot-pop" />
+                : <span key={i} className="w-2 h-2 rounded-full border-[1.5px] border-faint" />
+            ))}
+          </div>
 
-          <p className="text-[15px] leading-[23px] text-ink-2">
+          <p className="type-body text-faded">
             Share the invite link. {isMultiplayer ? 'Players join' : 'Your opponent joins'} in one click.
           </p>
 
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center justify-center gap-2 w-full px-5 py-3 rounded-xl bg-accent text-surface-void font-bold text-[15px] hover:brightness-110 shadow-lg shadow-accent/20 transition-all cursor-pointer active:scale-95"
-          >
-            {copied ? <Check size={18} /> : <Copy size={18} />}
-            {copied ? 'Link copied' : 'Copy invite link'}
-          </button>
+          <div>
+            <PillButton small onClick={handleCopyLink}>
+              {copied ? 'Link copied' : 'Copy the invite link'}
+            </PillButton>
+          </div>
 
-          <div className="flex items-center gap-2 text-ink-3 animate-pulse">
-            <div className="w-2 h-2 rounded-full bg-accent-dim" />
-            <span className="text-[13px] leading-[20px]">
-              {isMultiplayer ? `${filled.length}/${gameRecord.player_count} players joined...` : 'Listening for opponent...'}
+          <div className="flex items-center gap-3">
+            <DotLoader label="Waiting" />
+            <span className="type-label text-faded">
+              {isMultiplayer ? `${filled.length} of ${gameRecord.player_count} joined.` : 'Listening for your opponent.'}
             </span>
           </div>
 
-          <button onClick={handleCancelInvite} className="text-[13px] leading-[20px] text-ink-4 hover:text-ink-2 transition-colors cursor-pointer">
-            Cancel and go back
-          </button>
+          <div>
+            <TextButton onClick={handleCancelInvite} className="text-faded hover:text-ink" arrow="back">
+              cancel and go back
+            </TextButton>
+          </div>
         </div>
       </div>
     );
@@ -479,32 +482,27 @@ function OnlineGameInner({ gameId }: { gameId: string }) {
   const rematchBlock = (
     <>
       {rematchState === 'requesting' && (
-        <div className="px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center animate-pulse">
-          <span className="text-[13px] leading-[20px] text-ink-2">
+        <div className="flex items-center gap-3 pt-4 border-t border-hair">
+          <DotLoader label="Waiting" />
+          <span className="type-label text-faded">
             {state.players.length > 2
-              ? `Waiting for players... (${rematchAccepted.size}/${state.players.length - 1})`
-              : 'Waiting for opponent...'}
+              ? `Waiting for the others, ${rematchAccepted.size} of ${state.players.length - 1}.`
+              : 'Waiting for your opponent.'}
           </span>
         </div>
       )}
       {rematchState === 'declined' && (
-        <div className="flex flex-col gap-2 px-4 py-3 rounded-xl bg-surface-base border border-ink-rule text-center">
-          <span className="text-[13px] leading-[20px] text-ink-2">Rematch declined.</span>
-          <button onClick={() => router.push('/')} className="text-[13px] text-accent hover:text-accent-dim transition-colors cursor-pointer">
-            Back to lobby
-          </button>
+        <div className="flex flex-col items-start gap-2.5 pt-4 border-t border-hair">
+          <span className="type-label text-faded">No rematch this time.</span>
+          <TextButton onClick={() => router.push('/')} arrow="back">back to the lobby</TextButton>
         </div>
       )}
       {rematchState === 'received' && (
-        <div className="flex flex-col gap-3 px-4 py-4 rounded-xl bg-surface-base border border-accent-dim/40 text-center">
-          <span className="text-[15px] leading-[23px] text-ink-1 font-medium">Rematch requested</span>
-          <div className="flex gap-2">
-            <button onClick={handleAcceptRematch} className="flex-1 px-4 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 transition-all cursor-pointer">
-              Accept
-            </button>
-            <button onClick={handleDeclineRematch} className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-ink-3 bg-surface-raised border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer">
-              Decline
-            </button>
+        <div className="flex flex-col items-start gap-3 pt-4 border-t border-hair">
+          <span className="type-title text-ink">A rematch?</span>
+          <div className="flex items-center gap-5">
+            <TextButton onClick={handleAcceptRematch} arrow="forward">accept</TextButton>
+            <TextButton onClick={handleDeclineRematch} className="text-faded hover:text-ink">decline</TextButton>
           </div>
         </div>
       )}

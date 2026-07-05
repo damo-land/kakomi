@@ -4,6 +4,10 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { NavShell } from '@/components/NavShell';
+import { ScreenHead } from '@/components/brand/ScreenHead';
+import { PillLink } from '@/components/brand/PillButton';
+import { TextButton } from '@/components/brand/TextLink';
+import { Spinner } from '@/components/Spinner';
 
 /**
  * Thin redirect page for invite links.
@@ -32,22 +36,22 @@ export default function JoinPage() {
       .then(async res => {
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error || 'Failed to join');
+          setError(data.error || 'That invite did not work');
           setJoining(false);
           return;
         }
         router.replace(`/play/${data.gameId}`);
       })
       .catch(() => {
-        setError('Failed to join match');
+        setError('That invite did not work');
         setJoining(false);
       });
   }, [user, authLoading, code, joining, router]);
 
   if (authLoading || joining) {
     return (
-      <div className="min-h-dvh bg-surface-void flex items-center justify-center">
-        <p className="text-ink-3">{joining ? 'Joining match...' : 'Loading...'}</p>
+      <div className="min-h-dvh bg-paper flex items-center justify-center">
+        <Spinner />
       </div>
     );
   }
@@ -56,20 +60,12 @@ export default function JoinPage() {
   if (!user) {
     return (
       <NavShell>
-        <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-6 items-center text-center">
-          <span className="font-serif text-accent text-5xl leading-none">囲</span>
-          <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">
-            Join a match
-          </h1>
-          <p className="text-[15px] leading-[23px] text-ink-1">
-            Sign in to join this match.
-          </p>
-          <a
-            href={`/login?redirect=/play/join/${code}`}
-            className="px-5 py-2.5 rounded-lg bg-accent text-surface-void font-bold text-[15px] hover:brightness-110 shadow-md shadow-accent/20 transition-all"
-          >
-            Sign in
-          </a>
+        <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-6">
+          <ScreenHead eyebrow="Invite">You&apos;re invited</ScreenHead>
+          <p className="type-body text-faded">Sign in and the seat is yours.</p>
+          <div>
+            <PillLink href={`/login?redirect=/play/join/${code}`} small>Sign in</PillLink>
+          </div>
         </div>
       </NavShell>
     );
@@ -79,17 +75,16 @@ export default function JoinPage() {
   if (error) {
     return (
       <NavShell>
-        <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-6 items-center text-center">
-          <h1 className="text-[28px] leading-[36px] font-serif font-medium text-ink-1">{error}</h1>
-          <p className="text-[15px] leading-[23px] text-ink-2">
-            The invite may have expired or the match already started.
+        <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-6">
+          <ScreenHead eyebrow="Invite">{error}</ScreenHead>
+          <p className="type-body text-faded">
+            The invite may have expired, or the match already started.
           </p>
-          <button
-            onClick={() => router.push('/')}
-            className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-[15px] border border-ink-rule hover:bg-surface-raised transition-colors cursor-pointer"
-          >
-            Back to game
-          </button>
+          <div>
+            <TextButton onClick={() => router.push('/')} arrow="back">
+              back to the board
+            </TextButton>
+          </div>
         </div>
       </NavShell>
     );

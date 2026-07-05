@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Content scaled into the Android adaptive safe zone (~70%, centred). -->
+  <g transform="translate(512 512) scale(0.7) translate(-512 -512)">
+    <g stroke="#e3e2dc" stroke-width="6" stroke-linecap="round">
+      <line x1="304" y1="120" x2="304" y2="904"/>
+      <line x1="720" y1="120" x2="720" y2="904"/>
+      <line x1="120" y1="304" x2="904" y2="304"/>
+      <line x1="120" y1="720" x2="904" y2="720"/>
+    </g>
+    <rect x="304" y="304" width="416" height="416" rx="4" fill="none" stroke="#131311" stroke-width="20"/>
+    <circle cx="512" cy="512" r="142" fill="#2337ff"/>
+  </g>
+</svg>

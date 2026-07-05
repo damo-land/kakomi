@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { routing } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { SITE_URL, alternatesFor, localePath } from '@/lib/seo';
+import { ScreenHead } from '@/components/brand/ScreenHead';
 
 export async function generateMetadata({
   params,
@@ -40,7 +41,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'How do you win at Wall Go?',
-    a: 'You win by claiming the most territory — enclosed areas of the board containing only your own stones. Each territory cell is worth one point, and the highest total score wins.',
+    a: 'You win by claiming the most territory: enclosed areas of the board containing only your own stones. Each territory cell is worth one point, and the highest total score wins.',
   },
   {
     q: 'Is Kakomi free to play?',
@@ -90,24 +91,21 @@ export default async function RulesPage({
         <div className="max-w-xl w-full flex flex-col gap-8">
 
           {/* Header */}
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <span className="font-serif text-accent text-[56px] leading-none">囲</span>
-              <h1 className="font-serif text-ink-1 text-[40px] leading-[52px] font-medium tracking-tight">Wall Go rules</h1>
-            </div>
-            <p className="text-ink-1 text-[15px] leading-[23px]">
-              Wall Go (벽바둑) is a 2–4 player territory game played on a 7×7 board — the game from <a href="https://www.netflix.com/title/81653386?utm_source=kakomi&utm_medium=web&utm_campaign=rules" target="_blank" rel="noopener noreferrer" className="text-accent hover:text-accent-dim transition-colors">The Devil&apos;s Plan</a>. Here is the full ruleset.
+          <div className="flex flex-col gap-5">
+            <ScreenHead eyebrow="The rules">How wall go works</ScreenHead>
+            <p className="type-body text-ink">
+              Wall Go (벽바둑) is a 2 to 4 player territory game on a 7×7 board, the game from <a href="https://www.netflix.com/title/81653386?utm_source=kakomi&utm_medium=web&utm_campaign=rules" target="_blank" rel="noopener noreferrer" className="text-link text-ink">The Devil&apos;s Plan</a>. Here is the full ruleset.
             </p>
           </div>
 
-          <div className="flex flex-col gap-6 text-[15px] leading-[23px] text-ink-1">
+          <div className="flex flex-col gap-6 type-body text-faded">
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Objective</h2>
-              <p>Move your stones and build walls to carve out <strong>territory</strong> — enclosed areas containing only your stones. The player with the most territory wins.</p>
+              <h2 className="type-title text-ink mb-2">Objective</h2>
+              <p>Move your stones and build walls to enclose <strong>territory</strong>: areas containing only your stones. The player with the most territory wins.</p>
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Setup</h2>
+              <h2 className="type-title text-ink mb-2">Setup</h2>
               <ul className="list-disc ml-5 space-y-1.5">
                 <li>The board is 7x7 with 2 to 4 players</li>
                 <li>Each player starts with stones in fixed corner positions</li>
@@ -117,14 +115,14 @@ export default async function RulesPage({
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Each turn</h2>
+              <h2 className="type-title text-ink mb-2">Each turn</h2>
               <ol className="list-decimal ml-5 space-y-2">
                 <li>
                   <strong>Select</strong> one of your stones
                 </li>
                 <li>
                   <strong>Move</strong> 0, 1, or 2 steps
-                  <ul className="list-disc ml-5 mt-1 space-y-0.5 text-ink-2">
+                  <ul className="list-disc ml-5 mt-1 space-y-0.5">
                     <li>Each step: up, down, left, or right</li>
                     <li>Cannot cross walls or pass through other stones</li>
                   </ul>
@@ -136,22 +134,22 @@ export default async function RulesPage({
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Walls</h2>
+              <h2 className="type-title text-ink mb-2">Walls</h2>
               <ul className="list-disc ml-5 space-y-1.5">
                 <li>Walls are <strong>permanent</strong> once placed</li>
-                <li>Walls cannot be placed on the board&apos;s outer edge — the edge already acts as a natural wall</li>
-                <li>You may wall in an opponent&apos;s stone — trapping is legal</li>
+                <li>Walls cannot be placed on the board&apos;s outer edge : the edge already acts as a natural wall</li>
+                <li>You may wall in an opponent&apos;s stone; trapping is legal</li>
                 <li>Walls appear as coloured borders matching the player who placed them</li>
               </ul>
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Match end</h2>
-              <p>The match ends when every empty cell on the board belongs to a player&apos;s territory — all space is claimed.</p>
+              <h2 className="type-title text-ink mb-2">Match end</h2>
+              <p>The match ends when every empty cell on the board belongs to a player&apos;s territory: all space is claimed.</p>
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Scoring</h2>
+              <h2 className="type-title text-ink mb-2">Scoring</h2>
               <ul className="list-disc ml-5 space-y-1.5">
                 <li>Each territory cell = <strong>1 point</strong></li>
                 <li>Highest total score wins</li>
@@ -161,7 +159,7 @@ export default async function RulesPage({
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Handicap</h2>
+              <h2 className="type-title text-ink mb-2">Handicap</h2>
               <ul className="list-disc ml-5 space-y-1.5">
                 <li>A <strong>territory bonus</strong> can be given to any player to balance skill differences</li>
                 <li>The bonus points are added to that player&apos;s final score</li>
@@ -170,24 +168,24 @@ export default async function RulesPage({
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Time limit</h2>
+              <h2 className="type-title text-ink mb-2">Time limit</h2>
               <p>Configurable per match. If time runs out, a random move and wall placement are made automatically.</p>
             </section>
 
             <section>
-              <h2 className="font-semibold text-[20px] leading-[26px] text-ink-1 mb-2">Bot opponent</h2>
+              <h2 className="type-title text-ink mb-2">Bot opponent</h2>
               <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
             </section>
           </div>
 
           {/* FAQ — also emitted as FAQPage JSON-LD above */}
-          <section className="flex flex-col gap-4">
-            <h2 className="font-serif text-ink-1 text-[28px] leading-[36px] font-medium tracking-tight">Frequently asked questions</h2>
-            <div className="flex flex-col gap-5 text-[15px] leading-[23px] text-ink-1">
+          <section className="flex flex-col gap-5 border-t border-hair pt-8">
+            <h2 className="type-headline text-ink">Asked often?</h2>
+            <div className="flex flex-col gap-5">
               {FAQ.map(({ q, a }) => (
                 <div key={q} className="flex flex-col gap-1">
-                  <h3 className="font-semibold text-ink-1">{q}</h3>
-                  <p className="text-ink-2">{a}</p>
+                  <h3 className="type-title text-ink">{q}</h3>
+                  <p className="type-body text-faded">{a}</p>
                 </div>
               ))}
             </div>

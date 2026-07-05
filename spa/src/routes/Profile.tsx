@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, LogOut, Trash2 } from 'react-feather';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '../lib/api';
 import { NavShell } from '@/components/NavShell';
+import { ScreenHead } from '@/components/brand/ScreenHead';
+import { PillLink } from '@/components/brand/PillButton';
+import { TextButton } from '@/components/brand/TextLink';
 import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import { StatsCard } from '@/components/profile/StatsCard';
 import { GameHistory } from '@/components/profile/GameHistory';
@@ -33,7 +35,7 @@ export function Profile() {
       await signOut();
       navigate('/', { replace: true });
     } catch {
-      setDeleteError('Network error — please try again');
+      setDeleteError('The network dropped. Try again.');
       setDeleting(false);
     }
   };
@@ -99,13 +101,12 @@ export function Profile() {
   if (!loading && !user) {
     return (
       <NavShell>
-        <div className="max-w-lg mx-auto px-6 py-8 flex flex-col gap-6 items-center justify-center min-h-[60vh]">
-          <User size={32} className="text-ink-4" />
-          <h1 className="text-xl font-serif font-medium text-ink-1">Sign in to view your profile</h1>
-          <p className="text-sm text-ink-3 text-center">Track your games, rating, and progress.</p>
-          <a href="/login?redirect=/profile" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-sm border border-ink-rule hover:bg-surface-raised transition-colors">
-            Sign in
-          </a>
+        <div className="max-w-lg mx-auto px-6 py-10 flex flex-col gap-6">
+          <ScreenHead eyebrow="Profile">Sign in to see your record</ScreenHead>
+          <p className="type-body text-faded">An account tracks your games, rating and progress.</p>
+          <div>
+            <PillLink href="/login?redirect=/profile" small>Sign in</PillLink>
+          </div>
         </div>
       </NavShell>
     );
@@ -114,13 +115,12 @@ export function Profile() {
   if (!loading && user && needsOnboarding) {
     return (
       <NavShell>
-        <div className="max-w-lg mx-auto px-6 py-8 flex flex-col gap-6 items-center justify-center min-h-[60vh]">
-          <User size={32} className="text-ink-4" />
-          <h1 className="text-xl font-serif font-medium text-ink-1">Complete your profile</h1>
-          <p className="text-sm text-ink-3 text-center">Set up your username before viewing your profile.</p>
-          <a href="/onboarding" className="px-5 py-2.5 rounded-lg bg-surface-overlay text-ink-1 font-semibold text-sm border border-ink-rule hover:bg-surface-raised transition-colors">
-            Set up profile
-          </a>
+        <div className="max-w-lg mx-auto px-6 py-10 flex flex-col gap-6">
+          <ScreenHead eyebrow="Profile">One step left</ScreenHead>
+          <p className="type-body text-faded">Pick a username before viewing your profile.</p>
+          <div>
+            <PillLink href="/onboarding" small>Set up your profile</PillLink>
+          </div>
         </div>
       </NavShell>
     );
@@ -141,8 +141,8 @@ export function Profile() {
 
   return (
     <NavShell>
-      <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
-        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">Profile</h1>
+      <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-7">
+        <ScreenHead eyebrow="Profile">Your record</ScreenHead>
 
         <ProfileHeader
           profile={profile}
@@ -155,19 +155,20 @@ export function Profile() {
           onCancel={() => { setEditing(false); setDisplayName(profile.display_name || ''); setSaveError(null); }}
         />
 
-        {/* Tabs */}
-        <div className="flex gap-6 border-b border-ink-rule">
+        {/* Tabs: lowercase words, the travelling dot */}
+        <div className="flex gap-6">
           {(['overview', 'games'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`pb-2 text-sm font-medium transition-colors cursor-pointer capitalize ${
-                activeTab === tab
-                  ? 'text-ink-1 border-b border-accent'
-                  : 'text-ink-3 hover:text-ink-1'
+              className={`relative pb-2 text-[15px] font-medium transition-colors cursor-pointer ${
+                activeTab === tab ? 'text-ink' : 'text-faded hover:text-ink'
               }`}
             >
               {tab}
+              {activeTab === tab && (
+                <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-0 w-1.5 h-1.5 rounded-full bg-prime" />
+              )}
             </button>
           ))}
         </div>
@@ -177,12 +178,7 @@ export function Profile() {
           <>
             <StatsCard rating={currentRating} />
 
-            {filteredHistory.length > 1 && (
-              <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-                <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-4">Rating over time</h3>
-                <RatingChart history={filteredHistory} />
-              </div>
-            )}
+            {filteredHistory.length > 1 && <RatingChart history={filteredHistory} />}
           </>
         )}
 
@@ -191,45 +187,44 @@ export function Profile() {
         )}
 
         {/* Sign out — always visible, especially important on mobile */}
-        <button
-          onClick={() => signOut()}
-          className="flex items-center gap-2.5 text-left px-3 py-2.5 text-[13px] leading-[20px] text-ink-3 hover:text-ink-1 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised mt-4"
-        >
-          <LogOut size={16} className="opacity-60" /> Sign out
-        </button>
+        <div className="pt-2">
+          <TextButton onClick={() => signOut()} className="text-faded hover:text-ink">
+            sign out
+          </TextButton>
+        </div>
 
         {/* Danger zone — in-app account deletion (Apple Guideline 5.1.1(v)) */}
-        <div className="mt-6 pt-6 border-t border-ink-rule flex flex-col gap-3">
-          <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Danger zone</h3>
+        <div className="mt-6 pt-6 border-t border-hair flex flex-col gap-3">
+          <h3 className="type-micro text-faded">Danger zone</h3>
           {!confirmDelete ? (
-            <button
+            <TextButton
               onClick={() => setConfirmDelete(true)}
-              className="flex items-center gap-2.5 self-start px-3 py-2.5 text-[13px] leading-[20px] text-sem-error/80 hover:text-sem-error transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
+              className="self-start text-coral-deep"
             >
-              <Trash2 size={16} className="opacity-70" /> Delete account
-            </button>
+              delete my account
+            </TextButton>
           ) : (
-            <div className="flex flex-col gap-3 p-4 rounded-xl bg-surface-raised border border-sem-error/30">
-              <p className="text-[13px] leading-[20px] text-ink-2">
-                This permanently deletes your account, profile, and rating history. Your past
+            <div className="flex flex-col gap-3">
+              <p className="type-label text-faded">
+                This permanently deletes your account, profile and rating history. Your past
                 games stay but are no longer linked to you. This cannot be undone.
               </p>
-              {deleteError && <p className="text-[13px] text-sem-error">{deleteError}</p>}
-              <div className="flex gap-2">
-                <button
+              {deleteError && <p className="type-label text-coral-deep">{deleteError}</p>}
+              <div className="flex items-center gap-5">
+                <TextButton
                   disabled={deleting}
                   onClick={handleDeleteAccount}
-                  className="px-4 py-2 rounded-lg text-[13px] font-bold bg-sem-error text-surface-void hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="text-coral-deep disabled:opacity-40"
                 >
-                  {deleting ? 'Deleting...' : 'Delete my account'}
-                </button>
-                <button
+                  {deleting ? 'deleting' : 'yes, delete my account'}
+                </TextButton>
+                <TextButton
                   disabled={deleting}
                   onClick={() => { setConfirmDelete(false); setDeleteError(null); }}
-                  className="px-4 py-2 rounded-lg text-[13px] font-medium text-ink-3 bg-surface-base border border-ink-rule hover:text-ink-1 transition-colors cursor-pointer"
+                  className="text-faded hover:text-ink"
                 >
-                  Cancel
-                </button>
+                  cancel
+                </TextButton>
               </div>
             </div>
           )}

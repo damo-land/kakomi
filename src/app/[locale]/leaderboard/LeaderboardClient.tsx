@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
 import { Spinner } from '@/components/Spinner';
+import { ScreenHead } from '@/components/brand/ScreenHead';
 import { LOCALE_META } from '@/i18n/locales';
 import type { Locale } from '@/i18n/routing';
 
@@ -45,63 +46,54 @@ export function LeaderboardClient() {
 
   return (
     <NavShell>
-      <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
-        <div>
-          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Current season · {new Date().toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })}</span>
-          <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1 mt-1">Leaderboard</h1>
-        </div>
+      <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-7">
+        <ScreenHead
+          eyebrow={`Current season · ${new Date().toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })}`}
+          punctuation="none"
+        >
+          Who&apos;s ahead?
+        </ScreenHead>
 
         {loading ? (
           <div className="flex justify-center py-12"><Spinner /></div>
         ) : entries.length === 0 ? (
-          <div className="bg-surface-raised rounded-2xl border border-ink-rule p-8 text-center">
-            <p className="text-[15px] leading-[23px] text-ink-2">No rated matches at this board size yet.</p>
-          </div>
+          <p className="type-body text-faded">No rated matches yet. The first game starts the table.</p>
         ) : (
-          <div className="bg-surface-raised rounded-2xl border border-ink-rule overflow-hidden">
+          <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-ink-rule">
-                  <th className="text-left font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4 font-normal px-4 py-4 w-12">#</th>
-                  <th className="text-left font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4 font-normal px-4 py-4">Player</th>
-                  <th className="text-right font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4 font-normal px-4 py-4">Rating</th>
-                  <th className="text-right font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4 font-normal px-4 py-4 hidden sm:table-cell">Games</th>
-                  <th className="text-right font-mono text-[11px] tracking-[0.14em] uppercase text-ink-4 font-normal px-4 py-4 hidden sm:table-cell">W/L/D</th>
+                <tr>
+                  <th className="text-left type-micro text-faded font-semibold pr-3 pb-2.5 w-10">#</th>
+                  <th className="text-left type-micro text-faded font-semibold px-3 pb-2.5">Player</th>
+                  <th className="text-right type-micro text-faded font-semibold px-3 pb-2.5">Rating</th>
+                  <th className="text-right type-micro text-faded font-semibold px-3 pb-2.5 hidden sm:table-cell">Games</th>
+                  <th className="text-right type-micro text-faded font-semibold pl-3 pb-2.5 hidden sm:table-cell">W/L/D</th>
                 </tr>
               </thead>
               <tbody>
                 {entries.map((entry, index) => (
-                  <tr
-                    key={entry.user_id}
-                    className={`border-b border-ink-rule/30 last:border-0 hover:bg-surface-raised transition-colors ${
-                      index < 3 ? `border-l-2 ${index === 0 ? 'border-l-accent' : 'border-l-accent-dim'}` : ''
-                    }`}
-                  >
-                    <td className="px-4 py-4 text-sm font-mono tabular-nums">
-                      {index < 3 ? (
-                        <span className={`${index === 0 ? 'text-accent' : 'text-accent-dim'} font-serif text-2xl font-medium`}>
-                          {index + 1}
-                        </span>
-                      ) : (
-                        <span className="text-ink-4">{index + 1}</span>
-                      )}
+                  <tr key={entry.user_id} className="border-t border-hair">
+                    <td className="pr-3 py-3.5">
+                      <span className={`type-num text-sm ${index === 0 ? 'text-prime' : index < 3 ? 'text-ink' : 'text-faded'}`}>
+                        {index + 1}
+                      </span>
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-3 py-3.5">
                       <Link
                         href={`/profile/${entry.profiles.username}`}
-                        className="text-[15px] leading-[23px] font-medium text-ink-1 hover:text-accent transition-colors"
+                        className="text-[15px] font-medium text-ink underline decoration-1 underline-offset-4 decoration-transparent hover:decoration-current transition-colors"
                       >
                         {entry.profiles.display_name || entry.profiles.username}
                       </Link>
                     </td>
-                    <td className="px-4 py-4 text-right">
-                      <span className="text-[15px] leading-[23px] font-bold font-mono tabular-nums text-ink-1">{Math.round(entry.rating)}</span>
-                      <span className="text-xs text-ink-4 ml-1">±{Math.round(entry.rd)}</span>
+                    <td className="px-3 py-3.5 text-right whitespace-nowrap">
+                      <span className="type-num text-[17px] text-ink">{Math.round(entry.rating)}</span>
+                      <span className="type-label text-faded ml-1">±{Math.round(entry.rd)}</span>
                     </td>
-                    <td className="px-4 py-4 text-right text-sm font-mono tabular-nums text-ink-3 hidden sm:table-cell">
+                    <td className="px-3 py-3.5 text-right type-num text-sm text-faded hidden sm:table-cell">
                       {entry.games_played}
                     </td>
-                    <td className="px-4 py-4 text-right text-sm font-mono tabular-nums text-ink-3 hidden sm:table-cell">
+                    <td className="pl-3 py-3.5 text-right type-num text-sm text-faded hidden sm:table-cell">
                       {entry.wins}/{entry.losses}/{entry.draws}
                     </td>
                   </tr>

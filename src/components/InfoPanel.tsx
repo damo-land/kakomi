@@ -4,202 +4,191 @@ import { GameState, PlayerColor, PLAYER_CONFIG } from '@/lib/types';
 import { placingOrder, getPlacementConfig } from '@/utils/board';
 import { useAuth } from '@/contexts/AuthContext';
 import { Identicon } from './Identicon';
+import { withStop } from './brand/Stop';
+import { Rule } from './brand/Rule';
 
 interface InfoPanelProps {
   state: GameState;
   isAIThinking?: boolean;
 }
 
-function phaseText(state: GameState, profile?: { display_name?: string | null } | null, soloHumanColor?: PlayerColor | null): string {
-  switch (state.phase) {
-    case 'placing': return 'Placement phase';
-    case 'selecting': return 'Select a piece';
-    case 'moving': return 'Move & build';
-    case 'walling': return 'Place wall';
-    case 'finished': {
-      if (state.winner === 'draw') return 'Draw!';
-      const winner = state.winner as PlayerColor;
-      const identity = state.userIdentities[winner];
-      let winnerName: string;
-      if (state.mode === 'online' && identity?.name) {
-        winnerName = identity.name;
-      } else if (state.mode === 'local' && winner === soloHumanColor && profile?.display_name) {
-        winnerName = profile.display_name;
-      } else {
-        winnerName = PLAYER_CONFIG[winner].displayName;
-      }
-      return `${winnerName} wins!`;
-    }
+/** Resolve a seat's display name: online identity, the signed-in user's own
+ *  name for the sole local human, otherwise the seat word (blue/ink/...). */
+function seatName(
+  state: GameState,
+  player: PlayerColor,
+  profile?: { display_name?: string | null } | null,
+  soloHumanColor?: PlayerColor | null
+): string {
+  const identity = state.userIdentities[player];
+  if (state.mode === 'online' && identity?.name) return identity.name;
+  if (state.mode === 'local' && player === soloHumanColor && profile?.display_name) {
+    return profile.display_name;
   }
+  return PLAYER_CONFIG[player].displayName;
 }
 
-function placementHint(state: GameState, profile?: { display_name?: string | null } | null, soloHumanColor?: PlayerColor | null): string | null {
+function currentPlacer(state: GameState): PlayerColor | null {
   if (state.phase !== 'placing') return null;
   const order = placingOrder(state.players, state.boardSize);
   const { fixedPerPlayer } = getPlacementConfig(state.boardSize, state.players.length);
   const fixedStones = state.players.length * fixedPerPlayer;
   const placeIndex = state.stonesPlaced - fixedStones;
-  if (placeIndex >= order.length) return null;
-  const placer = order[placeIndex];
-  const identity = state.userIdentities[placer];
-  let placerName: string;
-  if (state.mode === 'online' && identity?.name) {
-    placerName = identity.name;
-  } else if (state.mode === 'local' && placer === soloHumanColor && profile?.display_name) {
-    placerName = profile.display_name;
-  } else {
-    placerName = PLAYER_CONFIG[placer].displayName;
-  }
-  return `${placerName}: place a stone`;
+  return placeIndex >= 0 && placeIndex < order.length ? order[placeIndex] : null;
 }
 
-export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
-  const { profile } = useAuth();
-  const isActionPhase = state.phase !== 'placing' && state.phase !== 'finished';
-  // Highlight the active player row during all non-finished phases (including placement)
-  const showActivePlayer = state.phase !== 'finished';
-  const turnConfig = PLAYER_CONFIG[state.currentPlayer];
+/** The screen's answer, as a sentence (A1): who acts, or who won. */
+function headline(
+  state: GameState,
+  youColor: PlayerColor | null,
+  isAIThinking: boolean,
+  profile?: { display_name?: string | null } | null,
+  soloHumanColor?: PlayerColor | null
+): { text: string; punctuation: 'stop' | 'none' } {
+  if (state.phase === 'finished') {
+    if (state.winner === 'draw') return { text: 'A draw', punctuation: 'stop' };
+    return { text: 'Surrounded', punctuation: 'stop' };
+  }
+  if (state.phase === 'placing') {
+    const placer = currentPlacer(state);
+    if (placer && placer === youColor) return { text: 'Place a stone', punctuation: 'stop' };
+    if (placer) return { text: `${seatName(state, placer, profile, soloHumanColor)} places a stone`, punctuation: 'stop' };
+    return { text: 'Placing stones', punctuation: 'stop' };
+  }
+  const active = state.currentPlayer;
+  if (youColor && active === youColor) return { text: 'Your move', punctuation: 'stop' };
+  if (isAIThinking || state.aiConfig[active] !== undefined) {
+    return { text: 'The bot is thinking', punctuation: 'stop' };
+  }
+  return { text: `${seatName(state, active, profile, soloHumanColor)} to move`, punctuation: 'stop' };
+}
 
-  // In local mode, show the signed-in user's name for the sole human player
+/** One quiet line of guidance under the rule; never repeats the headline. */
+function hintText(state: GameState, youColor: PlayerColor | null): string | null {
+  if (!youColor || state.currentPlayer !== youColor) return null;
+  switch (state.phase) {
+    case 'selecting': return 'Select one of your stones.';
+    case 'moving': return 'Move up to two cells, or tap the stone to stay.';
+    case 'walling': return 'Place a wall to finish the move.';
+    default: return null;
+  }
+}
+
+function useYouColor(state: GameState) {
   const humanPlayers = state.players.filter(p => state.aiConfig[p] === undefined);
   const soloHumanColor = humanPlayers.length === 1 ? humanPlayers[0] : null;
+  return {
+    soloHumanColor,
+    youColor: state.mode === 'online' ? state.localPlayer : soloHumanColor,
+  };
+}
 
-  const timerDisplay = isActionPhase && state.turnTimeLimit > 0;
+/** Eyebrow, headline sentence with the stop, rule, one hint line (A5.8).
+ *  The headline IS the game state; nothing repeats it below.
+ *  `paused` mutes the clock (online, opponent's turn): the number stays visible
+ *  so the player sees their banked time, but reads faded and never blinks so it
+ *  can't be mistaken for a running countdown. */
+export function GameHead({ state, isAIThinking, paused = false }: InfoPanelProps & { paused?: boolean }) {
+  const { profile } = useAuth();
+  const isActionPhase = state.phase !== 'placing' && state.phase !== 'finished';
+  const { soloHumanColor, youColor } = useYouColor(state);
 
-  // Compute hint content so we can conditionally render the divider + hint section
-  const hint = (() => {
-    if (isAIThinking) {
-      return (
-        <span className="animate-pulse">
-          <span className={turnConfig.text}>{turnConfig.displayName}</span> is thinking...
-        </span>
-      );
-    }
-    const placingHint = placementHint(state, profile, soloHumanColor);
-    if (state.phase === 'placing' && placingHint) {
-      return <span>{placingHint}</span>;
-    }
-    if (state.phase === 'selecting') {
-      return <span>Select one of your pieces to move</span>;
-    }
-    if (state.phase === 'moving') {
-      return <span>Click your piece again to stay in place</span>;
-    }
-    // Only show handicap summary outside the active move phases (not during walling,
-    // where it would conflict with the "place wall" instruction).
-    if (state.phase !== 'walling' && !placingHint) {
-      const handicappedPlayers = state.players.filter(p => (state.handicaps[p] ?? 0) > 0);
-      if (handicappedPlayers.length > 0) {
-        return (
-          <span>
-            {handicappedPlayers.map((p, i) => {
-              const identity = state.userIdentities[p];
-              const name = (state.mode === 'online' && identity?.name)
-                ? identity.name
-                : (state.mode === 'local' && p === soloHumanColor && profile?.display_name)
-                  ? profile.display_name
-                  : PLAYER_CONFIG[p].displayName;
-              return (
-                <span key={p}>
-                  {i > 0 && ', '}
-                  <span className={PLAYER_CONFIG[p].text}>{name}</span> +{state.handicaps[p]}
-                </span>
-              );
-            })}
-          </span>
-        );
-      }
-    }
-    return null;
-  })();
+  const showTimer = isActionPhase && state.turnTimeLimit > 0;
+  const lowTime = !paused && state.turnTimeRemaining <= 10;
+  const head = headline(state, youColor, !!isAIThinking, profile, soloHumanColor);
+  const hint = hintText(state, youColor);
+
+  const moveCount = state.moveLog.length + 1;
+  const eyebrow = state.phase === 'placing'
+    ? `${state.mode === 'online' ? 'Online match' : 'Local match'} · placing`
+    : `${state.mode === 'online' ? 'Online match' : 'Local match'} · move ${moveCount}`;
 
   return (
-    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5 flex flex-col">
-      {/* Turn info: phase + timer + hint */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <div className={`text-xl font-serif font-medium tracking-tight ${isActionPhase ? turnConfig.text : 'text-ink-3'}`}>
-            {phaseText(state, profile, soloHumanColor)}
-          </div>
-          {timerDisplay && (() => {
-            const pct = Math.max(0, state.turnTimeRemaining / state.turnTimeLimit);
-            const r = 13;
-            const circ = 2 * Math.PI * r;
-            const offset = circ * (1 - pct);
-            const colorClass = state.turnTimeRemaining <= 6
-              ? turnConfig.textBright
-              : state.turnTimeRemaining <= 12
-              ? turnConfig.text
-              : 'text-ink-4';
-            return (
-              <div className={`relative flex items-center justify-center w-9 h-9 shrink-0 ${colorClass}`}>
-                <svg className="absolute inset-0 -rotate-90" width="36" height="36" viewBox="0 0 36 36" aria-hidden>
-                  <circle cx="18" cy="18" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" opacity="0.15" />
-                  <circle cx="18" cy="18" r={r} fill="none" stroke="currentColor" strokeWidth="2.5"
-                    strokeDasharray={circ} strokeDashoffset={offset}
-                    strokeLinecap="round"
-                    style={{ transition: 'stroke-dashoffset 1s linear' }}
-                  />
-                </svg>
-                <span className="relative font-mono text-[11px] font-bold tabular-nums leading-none">
-                  {state.turnTimeRemaining}
-                </span>
-              </div>
-            );
-          })()}
+    <div className="flex flex-col w-full">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="type-micro text-faded mb-2">{eyebrow}</p>
+          <h2 className="type-headline text-ink">
+            {head.punctuation === 'stop' ? withStop(head.text) : head.text}
+          </h2>
         </div>
-        {hint && (
-          <div className="text-sm text-ink-3">
-            {hint}
-          </div>
+        {showTimer && (
+          <span
+            className={`type-num text-[22px] leading-7 shrink-0 ${
+              lowTime ? 'text-coral' : 'text-faded'
+            } ${!paused && state.turnTimeRemaining === 6 ? 'animate-blink-twice' : ''}`}
+          >
+            0:{String(Math.max(0, state.turnTimeRemaining)).padStart(2, '0')}
+          </span>
         )}
       </div>
+      <div className="mt-3">
+        <Rule draw={false} />
+      </div>
+      {hint && <p className="type-label text-faded mt-2.5">{hint}</p>}
+    </div>
+  );
+}
 
-      {/* Player scores */}
-      <div className="flex flex-col gap-2.5 mt-5">
-        {state.players.map(player => {
+/** Player rows: hairline dividers, big tabular scores, and the travelling
+ *  blue dot under whoever holds the turn (A5.7). */
+export function PlayerRows({ state }: { state: GameState }) {
+  const { profile } = useAuth();
+  const showActivePlayer = state.phase !== 'finished';
+  const { soloHumanColor, youColor } = useYouColor(state);
+
+  return (
+    <div className="flex flex-col w-full">
+      {state.players.map(player => {
           const config = PLAYER_CONFIG[player];
           const identity = state.userIdentities[player];
           const isActive = state.currentPlayer === player && showActivePlayer;
           const score = state.scores[player] ?? 0;
+          const isBot = state.aiConfig[player] !== undefined;
+          const isYou = youColor === player;
 
           return (
             <div
               key={player}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-[240ms] ${
-                isActive
-                  ? 'bg-accent/8 border-accent-dim'
-                  : 'bg-surface-base border-ink-rule'
-              }`}
+              className="flex items-center gap-3 py-3 border-b border-hair last:border-b-0"
             >
-              {identity && (
-                <Identicon seed={identity.seed} color={config.rgba} size={28} />
+              {identity ? (
+                <Identicon seed={identity.seed} color={config.cssVar} size={24} />
+              ) : (
+                <span aria-hidden className={`w-6 h-6 rounded-full shrink-0 ${config.stoneClass}`} />
               )}
-              <span className={`text-base flex-1 ${isActive ? config.textBright : 'text-ink-3'}`}>
-                {state.mode === 'online' && identity?.name
-                  ? identity.name
-                  : (state.mode === 'local' && player === soloHumanColor && profile?.display_name)
-                    ? profile.display_name
-                    : config.displayName}
-                {state.aiConfig[player] !== undefined && (
-                  <span className="text-xs text-ink-4 ml-1.5">Bot</span>
+              <span className="relative min-w-0 pb-2">
+                <span className={`type-body truncate block ${isActive ? 'text-ink font-medium' : 'text-faded'}`}>
+                  {seatName(state, player, profile, soloHumanColor)}
+                  {isYou && <span className="text-faded font-normal"> · you</span>}
+                  {isBot && <span className="text-faded font-normal"> · bot</span>}
+                </span>
+                {isActive && (
+                  <span
+                    aria-hidden
+                    className="absolute left-0.5 bottom-0 w-1.5 h-1.5 rounded-full bg-prime"
+                  />
                 )}
               </span>
-              <span className={`font-mono font-bold text-xl tabular-nums ${config.text}`}>
-                {(state.handicaps[player] ?? 0) > 0 ? (
-                  <>
-                    {score}
-                    <span className="text-ink-4 text-sm font-normal ml-1">+{state.handicaps[player]}</span>
-                  </>
-                ) : (
-                  score
+              <span className="ml-auto type-num text-2xl text-ink">
+                {score}
+                {(state.handicaps[player] ?? 0) > 0 && (
+                  <span className="text-faded text-sm font-normal ml-1">+{state.handicaps[player]}</span>
                 )}
               </span>
             </div>
           );
         })}
-      </div>
+    </div>
+  );
+}
 
+/** Desktop composition: head over rows. Mobile places the board between them. */
+export function InfoPanel({ state, isAIThinking }: InfoPanelProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <GameHead state={state} isAIThinking={isAIThinking} />
+      <PlayerRows state={state} />
     </div>
   );
 }

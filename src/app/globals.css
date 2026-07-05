@@ -4,172 +4,318 @@
    whose auto-detection only covers spa/. Harmless for the Next build (src/ already covered). */
 @source "../";
 
+/* ---------------------------------------------------------------------------
+   Full Stop — the damo.land design language (docs/DESIGN.md).
+   Two surfaces (Paper/Ink) swapped wholesale for dark mode, one Prime Blue,
+   seat colours for stones, state hues only where something moves.
+--------------------------------------------------------------------------- */
+
+/* Funnel Display + Funnel Sans, self-hosted variable woff2 (latin subset).
+   Files exist in public/fonts (Next) and spa/public/fonts (Vite). */
+@font-face {
+  font-family: "Funnel Display";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/FunnelDisplay-var.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Funnel Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/FunnelSans-var.woff2") format("woff2");
+}
+
 :root {
-  /* Surfaces — dark-first, warm ink undertone */
-  --surface-void:    oklch(0.08 0.008 160);
-  --surface-base:    oklch(0.14 0.010 160);
-  --surface-raised:  oklch(0.18 0.012 160);
-  --surface-sunken:  oklch(0.11 0.010 160);
-  --surface-overlay: oklch(0.22 0.014 160);
-  --surface-board:   oklch(0.28 0.015 155);
+  /* Surfaces — warm bone, soft black */
+  --paper: #f6f5f1;
+  --ink: #131311;
+  --faded: #6f6e67;
+  --faint: #c9c7c0;
+  --hair: rgba(19, 19, 17, 0.16);
+  --wash: #ebeae4; /* mix(paper, ink, 0.045) — the neutral steady-state block */
 
-  /* Ink — text + borders */
-  --ink-1: oklch(0.96 0.008 85);
-  --ink-2: oklch(0.78 0.010 85);
-  --ink-3: oklch(0.58 0.010 85);
-  --ink-4: oklch(0.42 0.010 85);
-  --ink-rule: oklch(0.28 0.008 160);
-  --ink-rule-strong: oklch(0.35 0.010 160);
+  /* Prime Blue — one hex, both modes (user-locked) */
+  --blue: #2337ff;
 
-  /* Players — refined OKLCH, all ~0.62 L / 0.15 C for equal weight */
-  --p-vermilion: oklch(0.64 0.175 25);
-  --p-indigo:    oklch(0.58 0.160 265);
-  --p-moss:      oklch(0.62 0.120 155);
-  --p-amber:     oklch(0.72 0.140 75);
+  /* Seats: 1 = blue (you, vs the bot), 2 = ink, 3 = salmon, 4 = forest */
+  --seat-salmon: #fa8072;
+  --seat-forest: #228b22;
 
-  --p-vermilion-dim: oklch(0.35 0.100 25);
-  --p-indigo-dim:    oklch(0.32 0.090 265);
-  --p-moss-dim:      oklch(0.34 0.070 155);
-  --p-amber-dim:     oklch(0.40 0.080 75);
+  /* State hues — only where something moves, tone on tone */
+  --coral: #e06450;
+  --coral-deep: #b44430;
+  --coral-faint: #f0c4ba;
+  --mint: #46c08a;
+  --mint-deep: #1e6b47;
+  --sun: #efbf3c;
+  --sun-deep: #8a6414;
+  --lilac: #9c8cf2;
+  --lilac-deep: #5a4ab8;
 
-  /* Ritual gold — sparse, turn indicator + wins only */
-  --accent: oklch(0.78 0.100 78);
-  --accent-dim: oklch(0.55 0.070 78);
+  /* Overlay backdrop — one sheet language */
+  --backdrop: rgba(10, 10, 9, 0.45);
 
-  /* Semantic — restrained */
-  --sem-win:   oklch(0.72 0.130 135);
-  --sem-warn:  oklch(0.75 0.140 70);
-  --sem-error: oklch(0.62 0.170 25);
-  --sem-info:  oklch(0.68 0.100 230);
-
-  /* Shadows — ink-tinted, matte */
-  --sh-stone: 0 1px 0 rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.5);
-  --sh-stone-inset: inset 0 -2px 3px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
-  --sh-glow-turn: 0 0 0 2px oklch(0.78 0.100 78 / 0.35), 0 0 18px oklch(0.78 0.100 78 / 0.22);
-
-  /* Motion — named easing curves + durations */
-  --ease-ink: cubic-bezier(0.2, 0.6, 0.2, 1);
-  --ease-stone: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Motion — springs approximated for CSS */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-settle: cubic-bezier(0.34, 1.8, 0.64, 1);
+  --ease-glide: cubic-bezier(0.2, 0.6, 0.2, 1);
   --dur-fast: 120ms;
   --dur-med: 240ms;
   --dur-slow: 420ms;
 
-  /* Legacy — keep for compat */
-  --background: var(--surface-void);
-  --foreground: var(--ink-1);
+  /* Legacy aliases */
+  --background: var(--paper);
+  --foreground: var(--ink);
+}
+
+/* Dark mode = the SAME pair inverted; nothing else changes (user-locked). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f0f0d;
+    --ink: #f2f1ec;
+    --faded: #8e8d85;
+    --faint: #3a3a36;
+    --hair: rgba(242, 241, 236, 0.16);
+    --wash: #1b1b18;
+
+    --coral: #ef8975;
+    --coral-deep: #ffb4a4;
+    --coral-faint: #4e332e;
+    --mint: #3fa377;
+    --mint-deep: #9fe0be;
+    --sun-deep: #efcf7a;
+    --lilac-deep: #c2b8fa;
+  }
 }
 
 @theme inline {
-  /* Expose tokens as Tailwind utilities */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
-  --color-surface-void:    var(--surface-void);
-  --color-surface-base:    var(--surface-base);
-  --color-surface-raised:  var(--surface-raised);
-  --color-surface-sunken:  var(--surface-sunken);
-  --color-surface-overlay: var(--surface-overlay);
-  --color-surface-board:   var(--surface-board);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-faded: var(--faded);
+  --color-faint: var(--faint);
+  --color-hair: var(--hair);
+  --color-wash: var(--wash);
 
-  --color-ink-1: var(--ink-1);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
-  --color-ink-4: var(--ink-4);
-  --color-ink-rule: var(--ink-rule);
-  --color-ink-rule-strong: var(--ink-rule-strong);
+  --color-prime: var(--blue);
+  --color-seat-salmon: var(--seat-salmon);
+  --color-seat-forest: var(--seat-forest);
 
-  --color-p-vermilion: var(--p-vermilion);
-  --color-p-indigo:    var(--p-indigo);
-  --color-p-moss:      var(--p-moss);
-  --color-p-amber:     var(--p-amber);
+  --color-coral: var(--coral);
+  --color-coral-deep: var(--coral-deep);
+  --color-coral-faint: var(--coral-faint);
+  --color-mint: var(--mint);
+  --color-mint-deep: var(--mint-deep);
+  --color-sun: var(--sun);
+  --color-sun-deep: var(--sun-deep);
+  --color-lilac: var(--lilac);
+  --color-lilac-deep: var(--lilac-deep);
 
-  --color-accent:     var(--accent);
-  --color-accent-dim: var(--accent-dim);
+  --font-sans: "Funnel Sans", system-ui, sans-serif;
+  --font-display: "Funnel Display", system-ui, sans-serif;
 
-  --color-sem-win:   var(--sem-win);
-  --color-sem-warn:  var(--sem-warn);
-  --color-sem-error: var(--sem-error);
-  --color-sem-info:  var(--sem-info);
-
-  --font-sans:  var(--font-noto-sans);
-  --font-mono:  var(--font-noto-mono);
-  --font-serif: var(--font-noto-serif-jp);
-
-  --animate-pulse-slow: pulse-slow 2s ease-in-out infinite;
-  --animate-pulse-fast: pulse-fast 1s ease-in-out infinite;
-  --animate-stone-pop: stone-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-wall-set: wall-set 180ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  --animate-fade-in: fade-in 420ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  --animate-dialog-in: dialog-in 420ms cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  --animate-ring-pulse: ring-pulse 1.4s ease-in-out infinite;
+  --animate-stone-pop: stone-pop 240ms var(--ease-spring) both;
+  --animate-wall-draw: wall-draw 200ms var(--ease-glide) both;
+  --animate-wall-draw-y: wall-draw-y 200ms var(--ease-glide) both;
+  --animate-stop-settle: stop-settle 500ms var(--ease-settle) both;
+  --animate-dot-pop: dot-pop 240ms var(--ease-spring) both;
+  --animate-fade-in: fade-in 150ms var(--ease-glide) both;
+  --animate-blink-twice: blink-twice 450ms steps(2, jump-none) 2;
 }
 
 body {
-  background: var(--surface-void);
-  color: var(--ink-1);
-  font-family: var(--font-noto-sans), sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Funnel Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-/* Per-locale font stacks. The Latin font is kept first (it carries latin-ext for
-   Polish); the CJK family is appended so JP/KR glyphs fall through to a font that
-   actually contains them. `keep-all` avoids awkward mid-word breaks in Korean. */
-body[data-locale="ja"] {
-  font-family: var(--font-noto-sans), var(--font-noto-sans-jp), sans-serif;
+/* ---------------------------------------------------------------------------
+   The six type tokens (A3). Nothing in between.
+--------------------------------------------------------------------------- */
+@utility type-display {
+  font-family: "Funnel Display", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 40px;
+  letter-spacing: -0.54px;
+}
+@utility type-headline {
+  font-family: "Funnel Display", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 32px;
+  letter-spacing: -0.28px;
+}
+@utility type-title {
+  font-family: "Funnel Display", system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 26px;
+}
+@utility type-body {
+  font-family: "Funnel Sans", system-ui, sans-serif;
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 24px;
+}
+@utility type-label {
+  font-family: "Funnel Sans", system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+}
+@utility type-micro {
+  font-family: "Funnel Sans", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* Numbers: Funnel Display 600 + tabular figures, big */
+@utility type-num {
+  font-family: "Funnel Display", system-ui, sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-body[data-locale="ko"] {
-  font-family: var(--font-noto-sans), var(--font-noto-sans-kr), sans-serif;
-  word-break: keep-all;
+/* Underlined lowercase text link */
+@utility text-link {
+  font-family: "Funnel Sans", system-ui, sans-serif;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 
-dialog::backdrop {
-  background: oklch(0.05 0.008 160 / 0.7);
-  backdrop-filter: blur(4px);
-}
-
-/* Keyframes — keep existing + add wall-set */
+/* ---------------------------------------------------------------------------
+   Keyframes — the six verbs, applied (A6)
+--------------------------------------------------------------------------- */
 @keyframes stone-pop {
-  0%   { transform: scale(0.6); opacity: 0; }
-  100% { transform: scale(1);   opacity: 1; }
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
-
-@keyframes wall-set {
-  from { transform: scaleX(0); opacity: 0; }
-  to   { transform: scaleX(1); opacity: 1; }
+@keyframes dot-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
 }
-
+@keyframes wall-draw {
+  from { transform: scaleX(0); }
+  55% { transform: scaleX(1.06); }
+  to { transform: scaleX(1); }
+}
+@keyframes wall-draw-y {
+  from { transform: scaleY(0); }
+  55% { transform: scaleY(1.06); }
+  to { transform: scaleY(1); }
+}
+/* Travel: the moved stone slides from its origin cell (per-cell offset vars). */
+@keyframes stone-travel {
+  from { transform: translate(var(--tx, 0), var(--ty, 0)); }
+  to { transform: translate(0, 0); }
+}
+@keyframes stop-settle {
+  from { opacity: 0; transform: rotate(-90deg); }
+  40% { opacity: 1; }
+  to { opacity: 1; transform: rotate(0deg); }
+}
+@keyframes rule-draw {
+  from { width: 0; }
+  to { width: 100%; }
+}
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes blink-twice {
+  50% { opacity: 0; }
+}
+@keyframes loader-fill {
+  0%, 10% { background: var(--faint); }
+  30%, 70% { background: var(--ink); }
+  90%, 100% { background: var(--faint); }
 }
 
-@keyframes dialog-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to   { opacity: 1; transform: scale(1); }
+/* Score-fill loader: five dots filling 1..5 in sequence and emptying. */
+@media (prefers-reduced-motion: no-preference) {
+  .dot-loader-dot {
+    animation: loader-fill 1.8s ease-in-out infinite;
+  }
 }
 
-@keyframes pulse-slow {
-  0%, 100% { opacity: 0.2; }
-  50%      { opacity: 0.4; }
+/* The head-rule draws left to right on screen enter (Draw), <600ms total. */
+.rule-draw {
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.85;
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rule-draw {
+    animation: rule-draw 420ms var(--ease-glide) both;
+  }
 }
 
-@keyframes pulse-fast {
-  0%, 100% { opacity: 0.3; }
-  50%      { opacity: 0.6; }
+/* Reduce Motion: every verb collapses to a <=150ms fade (A6). */
+@media (prefers-reduced-motion: reduce) {
+  .animate-stone-pop,
+  .animate-wall-draw,
+  .animate-wall-draw-y,
+  .animate-stop-settle,
+  .animate-dot-pop,
+  .animate-blink-twice,
+  .stone-travel-anim {
+    animation: fade-in 150ms var(--ease-glide) both !important;
+  }
+  * {
+    transition-duration: 1ms !important;
+  }
 }
 
-@keyframes ring-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 var(--ring-color, oklch(0.78 0.100 78 / 0.2)); }
-  50%      { box-shadow: 0 0 16px 4px var(--ring-color, oklch(0.78 0.100 78 / 0.5)); }
+/* One overlay language: sheet on <dialog> (A8) */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 480px;
+  border: none;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 28px 28px 0 0;
+  max-height: 92dvh;
+}
+@media (min-width: 640px) {
+  dialog.sheet {
+    margin-bottom: 24px;
+    border-radius: 28px;
+  }
+}
+dialog.sheet::backdrop {
+  background: var(--backdrop);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] {
+    animation: sheet-up 420ms var(--ease-spring) both;
+  }
+}
+@keyframes sheet-up {
+  from { transform: translateY(48px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .scrollbar-subtle {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.35 0.010 160 / 0.5) transparent;
+  scrollbar-color: var(--faint) transparent;
 }
 .scrollbar-subtle::-webkit-scrollbar { width: 4px; }
 .scrollbar-subtle::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-subtle::-webkit-scrollbar-thumb {
-  background: oklch(0.35 0.010 160 / 0.5);
+  background: var(--faint);
   border-radius: 2px;
 }

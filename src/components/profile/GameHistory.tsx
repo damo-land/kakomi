@@ -11,92 +11,65 @@ interface GameHistoryProps {
   userId: string;
 }
 
+/** Match record: hairline rows. Results are words; only the score is big. */
 export function GameHistory({ games, userId }: GameHistoryProps) {
   const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
   if (games.length === 0) {
-    return (
-      <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-        <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-3">Game history</h3>
-        <p className="text-sm text-ink-3">No games played yet.</p>
-      </div>
-    );
+    return <p className="type-body text-faded">No games yet.</p>;
   }
 
   return (
-    <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-      <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-3">Game history</h3>
-      <div className="flex flex-col gap-1">
-        {games.map(game => {
-          const isPlayerR = game.player_r === userId;
-          const myColor = isPlayerR ? 'R' : 'B';
-          const myScore = game.final_scores?.[myColor] ?? 0;
-          const opponentColor = isPlayerR ? 'B' : 'R';
-          const opponentScore = game.final_scores?.[opponentColor] ?? 0;
+    <div className="flex flex-col">
+      <h3 className="type-micro text-faded pb-2">Games</h3>
+      {games.map(game => {
+        const isPlayerR = game.player_r === userId;
+        const myColor = isPlayerR ? 'R' : 'B';
+        const myScore = game.final_scores?.[myColor] ?? 0;
+        const opponentColor = isPlayerR ? 'B' : 'R';
+        const opponentScore = game.final_scores?.[opponentColor] ?? 0;
 
-          let result: 'win' | 'loss' | 'draw';
-          if (game.winner === 'draw') {
-            result = 'draw';
-          } else if (game.winner === myColor) {
-            result = 'win';
-          } else {
-            result = 'loss';
-          }
+        const result: 'won' | 'lost' | 'draw' =
+          game.winner === 'draw' ? 'draw' : game.winner === myColor ? 'won' : 'lost';
 
-          const resultColors = {
-            win: 'text-sem-win',
-            loss: 'text-sem-error',
-            draw: 'text-ink-3',
-          };
+        // Tone on tone, only because a result moved something: mint up, coral down.
+        const resultClass = {
+          won: 'text-mint-deep',
+          lost: 'text-coral-deep',
+          draw: 'text-faded',
+        }[result];
 
-          const resultLabels = {
-            win: 'W',
-            loss: 'L',
-            draw: 'D',
-          };
+        // Local games (vs the bot) have one player slot as null
+        const isLocalGame = !game.player_r || !game.player_b;
 
-          // Local games (vs AI) have one player slot as null
-          const isLocalGame = !game.player_r || !game.player_b;
+        const inner = (
+          <>
+            <span className={`type-label w-10 ${resultClass}`}>{result}</span>
+            <span className="type-num text-[15px] text-ink tabular-nums flex-1">
+              {myScore} → {opponentScore}
+            </span>
+            {isLocalGame && <span className="type-label text-faded">vs the bot</span>}
+            <span className="type-label text-faded tabular-nums">
+              {game.completed_at
+                ? new Date(game.completed_at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
+                : ''}
+            </span>
+          </>
+        );
 
-          const inner = (
-            <>
-              <span className={`text-sm font-bold font-mono w-6 text-center ${resultColors[result]}`}>
-                {resultLabels[result]}
-              </span>
-              <span className="text-sm text-ink-2 font-mono tabular-nums flex-1">
-                {myScore} – {opponentScore}
-              </span>
-              {isLocalGame && (
-                <span className="text-xs text-ink-4">vs AI</span>
-              )}
-              <span className="text-xs text-ink-3 font-mono tabular-nums">
-                {game.board_size}×{game.board_size}
-              </span>
-              <span className="text-xs text-ink-4">
-                {game.completed_at
-                  ? new Date(game.completed_at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })
-                  : ''}
-              </span>
-            </>
-          );
-
-          return isLocalGame ? (
-            <div
-              key={game.id}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg"
-            >
-              {inner}
-            </div>
-          ) : (
-            <Link
-              key={game.id}
-              href={`/play/${game.id}`}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-overlay transition-colors group"
-            >
-              {inner}
-            </Link>
-          );
-        })}
-      </div>
+        return isLocalGame ? (
+          <div key={game.id} className="flex items-center gap-3 py-3 border-t border-hair">
+            {inner}
+          </div>
+        ) : (
+          <Link
+            key={game.id}
+            href={`/play/${game.id}`}
+            className="flex items-center gap-3 py-3 border-t border-hair hover:bg-wash transition-colors"
+          >
+            {inner}
+          </Link>
+        );
+      })}
     </div>
   );
 }

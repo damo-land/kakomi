@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
+import { ScreenHead } from '@/components/brand/ScreenHead';
+import { TextLink } from '@/components/brand/TextLink';
+import { Spinner } from '@/components/Spinner';
 import { StatsCard } from '@/components/profile/StatsCard';
 import { GameHistory } from '@/components/profile/GameHistory';
 import { RatingChart } from '@/components/profile/RatingChart';
@@ -62,7 +64,7 @@ export function ProfileUser() {
     return (
       <NavShell>
         <div className="flex items-center justify-center h-full">
-          <p className="text-ink-4">Loading...</p>
+          <Spinner />
         </div>
       </NavShell>
     );
@@ -71,11 +73,11 @@ export function ProfileUser() {
   if (error || !profile) {
     return (
       <NavShell>
-        <div className="flex flex-col items-center justify-center h-full gap-4">
-          <p className="text-sem-error">{error || 'Player not found'}</p>
-          <Link href="/" className="text-sm text-ink-3 hover:text-ink-1 transition-colors">
-            Back home
-          </Link>
+        <div className="max-w-lg mx-auto px-6 py-10 flex flex-col gap-5">
+          <ScreenHead eyebrow="Profile">{error || 'No player by that name'}</ScreenHead>
+          <div>
+            <TextLink href="/" arrow="back">back to the board</TextLink>
+          </div>
         </div>
       </NavShell>
     );
@@ -86,34 +88,16 @@ export function ProfileUser() {
 
   return (
     <NavShell>
-      <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-6">
-        <h1 className="text-2xl font-serif font-medium tracking-tight text-ink-1">
+      <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-7">
+        <ScreenHead
+          eyebrow={`@${profile.username} · joined ${new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`}
+        >
           {profile.display_name || profile.username}
-        </h1>
-
-        {/* Profile info */}
-        <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5 flex items-center gap-5">
-          <div className="w-14 h-14 rounded-full bg-surface-overlay flex items-center justify-center text-xl font-bold text-ink-2 shrink-0">
-            {(profile.display_name || profile.username).charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-ink-1">{profile.display_name || profile.username}</h2>
-            <p className="text-sm text-ink-3">@{profile.username}</p>
-            <p className="text-xs text-ink-4 mt-1">
-              Joined {new Date(profile.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-
+        </ScreenHead>
 
         <StatsCard rating={currentRating} />
 
-        {filteredHistory.length > 1 && (
-          <div className="bg-surface-raised rounded-2xl border border-ink-rule p-5">
-            <h3 className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-4">Rating over time</h3>
-            <RatingChart history={filteredHistory} />
-          </div>
-        )}
+        {filteredHistory.length > 1 && <RatingChart history={filteredHistory} />}
 
         <GameHistory games={games} userId={profile.id} />
       </div>

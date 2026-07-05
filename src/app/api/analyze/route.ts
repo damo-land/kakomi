@@ -66,7 +66,7 @@ Give a brief, insightful analysis of how the game played out.`;
     return NextResponse.json({ analysis });
   } catch {
     return NextResponse.json(
-      { error: 'Analysis unavailable — is Ollama running?' },
+      { error: 'Analysis unavailable. Is Ollama running?' },
       { status: 502 }
     );
   }

@@ -7,10 +7,14 @@ const EFFECTIVE = '14 June 2026';
 
 export function PrivacyPolicy() {
   return (
-    <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-6 text-ink-2 text-[15px] leading-[24px]">
+    <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-6 type-body text-faded">
       <div>
-        <h1 className="text-2xl font-serif font-medium text-ink-1">Privacy policy</h1>
-        <p className="text-[13px] text-ink-3 mt-1">Effective {EFFECTIVE}</p>
+        <p className="type-micro text-faded mb-2.5">Effective {EFFECTIVE}</p>
+        <h1 className="type-display text-ink">
+          What we keep
+          <span aria-hidden className="inline-block bg-prime align-baseline" style={{ width: '0.14em', height: '0.14em', marginLeft: '0.09em' }} />
+        </h1>
+        <div className="h-px w-full bg-ink opacity-85 mt-3.5" />
       </div>
 
       <p>
@@ -19,18 +23,18 @@ export function PrivacyPolicy() {
       </p>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">What we collect</h2>
+        <h2 className="type-title text-ink">What we collect</h2>
         <ul className="list-disc ml-5 space-y-1.5">
-          <li><strong>Account</strong> — your email address (for sign-in) and, if you use a social login, the identifier returned by Google or Apple.</li>
-          <li><strong>Profile</strong> — the username and display name you choose.</li>
-          <li><strong>Gameplay</strong> — your games, moves, results, and rating, used to run matches and leaderboards.</li>
-          <li><strong>Device token</strong> — if you enable notifications, a push token so we can send &ldquo;your turn&rdquo; alerts.</li>
+          <li><strong>Account</strong>: your email address (for sign-in) and, if you use a social login, the identifier returned by Google or Apple.</li>
+          <li><strong>Profile</strong>: the username and display name you choose.</li>
+          <li><strong>Gameplay</strong>: your games, moves, results, and rating, used to run matches and leaderboards.</li>
+          <li><strong>Device token</strong>: if you enable notifications, a push token so we can send &ldquo;your turn&rdquo; alerts.</li>
         </ul>
         <p>The app does not include third-party analytics or session-recording.</p>
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">How we use it</h2>
+        <h2 className="type-title text-ink">How we use it</h2>
         <p>
           To create your account, run online matches and matchmaking, calculate ratings
           and leaderboards, and send turn notifications you opt into. We do not sell your data.
@@ -38,7 +42,7 @@ export function PrivacyPolicy() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">Service providers</h2>
+        <h2 className="type-title text-ink">Service providers</h2>
         <p>
           We use Supabase (authentication, database, realtime) and Firebase Cloud Messaging /
           Apple Push Notification service to deliver notifications. These providers process data
@@ -47,7 +51,7 @@ export function PrivacyPolicy() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">Your choices</h2>
+        <h2 className="type-title text-ink">Your choices</h2>
         <ul className="list-disc ml-5 space-y-1.5">
           <li><strong>Delete your account</strong> at any time in Profile → Danger zone. This permanently removes your account, profile, and rating history.</li>
           <li><strong>Notifications</strong> can be turned off in your device settings.</li>
@@ -55,19 +59,19 @@ export function PrivacyPolicy() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">Children</h2>
+        <h2 className="type-title text-ink">Children</h2>
         <p>{ENTITY} is not directed to children under 13, and we do not knowingly collect their data.</p>
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">Changes</h2>
+        <h2 className="type-title text-ink">Changes</h2>
         <p>We may update this policy; material changes will be reflected by a new effective date.</p>
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-ink-1">Contact</h2>
+        <h2 className="type-title text-ink">Contact</h2>
         <p>{ENTITY} is operated by {OPERATOR}.</p>
-        <p>Questions? Email <a className="text-accent hover:text-accent-dim" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+        <p>Questions? Email <a className="text-link text-ink" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
       </section>
     </div>
   );

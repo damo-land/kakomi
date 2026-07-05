@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Pos, PlayerColor, WallSide, Phase, Cell as CellType, PLAYER_CONFIG } from '@/lib/types';
 import { getWallEdges, WallEdgeInfo } from '@/utils/wall';
 
@@ -21,6 +22,82 @@ interface CellProps {
   onWallClick: (side: WallSide) => void;
   impliedWallSide?: WallSide | null;
   onNeighborWallClick?: () => void;
+  /** Cells travelled to reach this cell (Travel verb); unset = Pop entrance. */
+  travelFrom?: { dx: number; dy: number } | null;
+}
+
+/** Flat stone: a circle in the seat colour. Travel in when it moved here, Pop
+ *  when it was placed. The just-moved stone carries the move's paper full
+ *  stop, which Settles in after the wall (A6). */
+function Stone({
+  color,
+  isSelected,
+  isClickable,
+  isLastMove,
+  travelFrom,
+  onClick,
+}: {
+  color: PlayerColor;
+  isSelected: boolean;
+  isClickable: boolean;
+  isLastMove: boolean;
+  travelFrom?: { dx: number; dy: number } | null;
+  onClick?: () => void;
+}) {
+  // Travel is frozen at mount: later prop changes must not replay it. The
+  // offsets are per-cell (100% of a cell + the 0.25rem grid gap), so they must
+  // ride a FULL-CELL layer — not the 68%-sized, clamped stone button, where a
+  // percentage would resolve against the stone and start from the wrong origin.
+  const [entrance] = useState(() =>
+    travelFrom
+      ? {
+          animation: `stone-travel ${180 * (Math.abs(travelFrom.dx) + Math.abs(travelFrom.dy) || 1)}ms var(--ease-glide) both`,
+          '--tx': `calc(${travelFrom.dx} * (100% + 0.25rem))`,
+          '--ty': `calc(${travelFrom.dy} * (100% + 0.25rem))`,
+        }
+      : undefined
+  );
+
+  const stone = (
+    <button
+      onClick={isClickable ? onClick : undefined}
+      aria-label={`${PLAYER_CONFIG[color].name} stone`}
+      className={`relative rounded-full flex items-center justify-center
+        ${entrance ? '' : 'animate-stone-pop'}
+        ${PLAYER_CONFIG[color].stoneClass}
+        ${isSelected ? 'scale-110' : ''}
+        ${isClickable ? 'hover:scale-110 cursor-pointer' : 'cursor-default'}
+        transition-transform duration-[120ms]`}
+      style={{
+        width: '68%',
+        height: '68%',
+        minWidth: 20,
+        minHeight: 20,
+        maxWidth: 52,
+        maxHeight: 52,
+      }}
+    >
+      {isLastMove && (
+        <span
+          aria-hidden
+          className="animate-stop-settle bg-paper"
+          style={{ width: '22%', height: '22%' }}
+        />
+      )}
+    </button>
+  );
+
+  if (!entrance) return stone;
+
+  // Full-cell layer carrying the Travel translate; the button rides along.
+  return (
+    <span
+      className="stone-travel-anim absolute inset-0 flex items-center justify-center"
+      style={entrance as React.CSSProperties}
+    >
+      {stone}
+    </span>
+  );
 }
 
 export function Cell({
@@ -41,6 +118,7 @@ export function Cell({
   onWallClick,
   impliedWallSide,
   onNeighborWallClick,
+  travelFrom,
 }: CellProps) {
   const { x, y } = pos;
   const walls = getWallEdges(board, x, y);
@@ -49,12 +127,6 @@ export function Cell({
     (phase === 'selecting' && cell.stone === currentPlayer) ||
     (phase === 'moving' && isLegalMove) ||
     (phase === 'moving' && cell.stone === currentPlayer);
-
-  const territoryStyle = territoryOwner
-    ? { backgroundColor: `${PLAYER_CONFIG[territoryOwner].rgba} ${isFinished ? '0.25)' : '0.12)'}` }
-    : isNeutralLocked
-      ? { backgroundColor: 'rgba(63, 63, 70, 0.7)' }
-      : undefined;
 
   const showWallButtons = phase === 'walling' && isMovedTo && legalWallSides.length > 0;
 
@@ -69,82 +141,96 @@ export function Cell({
 
   return (
     <div
-      className={`relative aspect-square overflow-visible flex items-center justify-center transition-colors duration-[420ms] rounded sm:rounded-lg border border-ink-rule
-        ${isSelected ? 'bg-surface-overlay' : 'bg-surface-board'}
+      className={`relative aspect-square overflow-visible flex items-center justify-center
+        border-[0.5px] border-hair transition-colors duration-[240ms]
+        ${isSelected ? 'bg-wash' : 'bg-transparent'}
         ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
       `}
-      style={territoryStyle}
     >
-      {/* Last move indicator — subtle accent-dim border */}
-      {isLastMove && !isSelected && (
-        <div className="absolute inset-[6px] border border-accent-dim rounded-sm opacity-60 pointer-events-none z-[1]" />
+      {/* Territory: one claimed cell, one faint dot in the owner's colour.
+          Reads quiet while the game runs, fills the board at the end. */}
+      {!cell.stone && territoryOwner && (
+        <div
+          aria-hidden
+          className="absolute rounded-full animate-dot-pop pointer-events-none"
+          style={{
+            width: '18%',
+            height: '18%',
+            backgroundColor: PLAYER_CONFIG[territoryOwner].cssVar,
+            opacity: isFinished ? 0.6 : 0.3,
+            animationDelay: `${((x + y) % 7) * 20}ms`,
+          }}
+        />
+      )}
+      {!cell.stone && !territoryOwner && isNeutralLocked && (
+        <div
+          aria-hidden
+          className="absolute rounded-full bg-faint pointer-events-none"
+          style={{ width: '18%', height: '18%' }}
+        />
       )}
 
-      {/* Placed wall overlays */}
+      {/* Placed walls: square-cornered bars that Draw along their length */}
       {walls.top.owner && walls.top.owner !== 'edge' && (
-        <div className={`absolute -top-[2px] left-1.5 right-1.5 h-[5px] ${wallColorClass(walls.top)} rounded-sm z-10 pointer-events-none animate-wall-set origin-left`} />
+        <div className={`absolute -top-[2.5px] -left-px -right-px h-[5px] ${wallColorClass(walls.top)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
       )}
       {walls.bottom.owner && walls.bottom.owner !== 'edge' && (
-        <div className={`absolute -bottom-[2px] left-1.5 right-1.5 h-[5px] ${wallColorClass(walls.bottom)} rounded-sm z-10 pointer-events-none animate-wall-set origin-left`} />
+        <div className={`absolute -bottom-[2.5px] -left-px -right-px h-[5px] ${wallColorClass(walls.bottom)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
       )}
       {walls.left.owner && walls.left.owner !== 'edge' && (
-        <div className={`absolute top-1.5 -left-[2px] bottom-1.5 w-[5px] ${wallColorClass(walls.left)} rounded-sm z-10 pointer-events-none animate-wall-set origin-top`} style={{transformOrigin: 'top'}} />
+        <div className={`absolute -top-px -left-[2.5px] -bottom-px w-[5px] ${wallColorClass(walls.left)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
       )}
       {walls.right.owner && walls.right.owner !== 'edge' && (
-        <div className={`absolute top-1.5 -right-[2px] bottom-1.5 w-[5px] ${wallColorClass(walls.right)} rounded-sm z-10 pointer-events-none animate-wall-set origin-top`} style={{transformOrigin: 'top'}} />
+        <div className={`absolute -top-px -right-[2.5px] -bottom-px w-[5px] ${wallColorClass(walls.right)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
       )}
 
-      {/* Legal move indicator */}
+      {/* Legal move: a hollow faint dot (the empty mark) */}
       {isLegalMove && !cell.stone && phase === 'moving' && (
         <button
           onClick={onCellClick}
-          className="absolute inset-0 flex items-center justify-center cursor-pointer z-10 hover:bg-surface-overlay rounded-lg transition-colors"
+          aria-label={`Move to ${String.fromCharCode(65 + x)}${board.length - y}`}
+          className="absolute inset-0 flex items-center justify-center cursor-pointer z-10 hover:bg-wash transition-colors"
         >
-          <div className={`w-3 h-3 rounded-full ${PLAYER_CONFIG[currentPlayer].dotBg}`} />
+          <div className="w-[22%] h-[22%] rounded-full border-[1.5px] border-faint animate-dot-pop" />
         </button>
       )}
 
-      {/* Clickable empty cell for placing or moving */}
+      {/* Clickable empty cell for placing */}
       {isClickable && !cell.stone && phase !== 'moving' && (
         <button
           onClick={onCellClick}
-          className="absolute inset-0 hover:bg-surface-overlay cursor-pointer transition-all duration-[120ms] z-10 rounded-lg"
+          aria-label={`Place at ${String.fromCharCode(65 + x)}${board.length - y}`}
+          className="absolute inset-0 hover:bg-wash cursor-pointer transition-colors duration-[120ms] z-10"
         />
       )}
 
       {/* Stone */}
       {cell.stone && (
-        <button
-          onClick={isClickable ? onCellClick : undefined}
-          className={`rounded-full transition-all duration-[240ms] flex items-center justify-center animate-stone-pop
-            ${PLAYER_CONFIG[cell.stone].stoneClass}
-            ${isSelected ? 'scale-110 ring-2 ring-accent/70' : ''}
-            ${isClickable ? 'hover:scale-110 cursor-pointer hover:brightness-110' : 'cursor-default'}
-          `}
-          style={{
-            width: '65%',
-            height: '65%',
-            minWidth: 20, minHeight: 20, maxWidth: 52, maxHeight: 52,
-            boxShadow: '0 1px 0 rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.5), inset 0 -2px 3px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
-          }}
+        <Stone
+          key={cell.stone}
+          color={cell.stone}
+          isSelected={isSelected}
+          isClickable={isClickable}
+          isLastMove={isLastMove}
+          travelFrom={travelFrom}
+          onClick={onCellClick}
         />
       )}
 
-      {/* Wall placement: visual bars (pointer-events-none) + diamond hit zones */}
+      {/* Wall placement: affordance bars + diamond hit zones */}
       {showWallButtons && (
         <>
-          {/* Visual bars at cell edges */}
           {legalWallSides.includes('top') && (
-            <div className={`absolute -top-[2px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+            <div className={`absolute -top-[2.5px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('bottom') && (
-            <div className={`absolute -bottom-[2px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+            <div className={`absolute -bottom-[2.5px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('left') && (
-            <div className={`absolute -left-[2px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+            <div className={`absolute -left-[2.5px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('right') && (
-            <div className={`absolute -right-[2px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-full z-10 pointer-events-none animate-pulse opacity-80`} />
+            <div className={`absolute -right-[2.5px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
 
           {/* Diamond hit zones — each covers from cell center outward, 45° corner cuts prevent overlap */}
@@ -153,7 +239,7 @@ export function Cell({
               onClick={() => onWallClick('top')}
               className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
               style={{ top: '-50%', bottom: '50%', left: 0, right: 0, clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
-              title="Place wall on top"
+              title="Place a wall above"
             />
           )}
           {legalWallSides.includes('bottom') && (
@@ -161,7 +247,7 @@ export function Cell({
               onClick={() => onWallClick('bottom')}
               className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
               style={{ top: '50%', bottom: '-50%', left: 0, right: 0, clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
-              title="Place wall on bottom"
+              title="Place a wall below"
             />
           )}
           {legalWallSides.includes('left') && (
@@ -169,7 +255,7 @@ export function Cell({
               onClick={() => onWallClick('left')}
               className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
               style={{ top: 0, bottom: 0, left: '-50%', right: '50%', clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
-              title="Place wall on left"
+              title="Place a wall on the left"
             />
           )}
           {legalWallSides.includes('right') && (
@@ -177,7 +263,7 @@ export function Cell({
               onClick={() => onWallClick('right')}
               className="absolute cursor-pointer z-20 bg-transparent border-0 p-0"
               style={{ top: 0, bottom: 0, left: '50%', right: '-50%', clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' }}
-              title="Place wall on right"
+              title="Place a wall on the right"
             />
           )}
         </>
@@ -188,7 +274,7 @@ export function Cell({
         <button
           onClick={onNeighborWallClick}
           className="absolute inset-0 cursor-pointer z-10 bg-transparent border-0 p-0"
-          title={`Place wall on ${impliedWallSide}`}
+          title={`Place a wall ${impliedWallSide === 'top' ? 'above' : impliedWallSide === 'bottom' ? 'below' : `on the ${impliedWallSide}`}`}
         />
       )}
     </div>

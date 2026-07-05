@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Pos, posKey, WallAction, WallSide, PLAYER_CONFIG } from '@/lib/types';
+import { Pos, posKey, WallAction, WallSide } from '@/lib/types';
 import { Cell } from './Cell';
 import { GameState, PlayerColor } from '@/lib/types';
 
@@ -11,18 +11,32 @@ interface BoardProps {
   onWallClick: (wall: WallAction) => void;
 }
 
+/** The board is a hairline grid on paper (A4): no container card, no shadow,
+ *  no glow. The turn is announced by the headline, not a pulsing ring. */
 function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
   const { board, boardSize, players, phase, currentPlayer, selectedPiece, movedTo, legalMoves, legalWalls, territories, neutralLocked } = state;
 
   const COL_LABELS = Array.from({ length: boardSize }, (_, i) => String.fromCharCode(65 + i));
   const ROW_LABELS = Array.from({ length: boardSize }, (_, i) => String(boardSize - i));
 
-  // Last move indicator — highlight from/to cells of the most recent move
+  // The most recent committed move: its stone carries the paper full stop.
   const lastMove = state.moveLog.length > 0 ? state.moveLog[state.moveLog.length - 1] : null;
-  const lastMoveKeys = new Set<string>();
-  if (lastMove) {
-    lastMoveKeys.add(posKey(lastMove.from));
-    lastMoveKeys.add(posKey(lastMove.to));
+  const lastMoveKey = lastMove ? posKey(lastMove.to) : null;
+
+  // Travel (A6): the moved stone slides from its origin cell. Mid-turn the
+  // origin is the selected piece; once committed it comes from the move log.
+  const travelDeltas = new Map<string, { dx: number; dy: number }>();
+  if (phase === 'walling' && movedTo && selectedPiece &&
+      (movedTo.x !== selectedPiece.x || movedTo.y !== selectedPiece.y)) {
+    travelDeltas.set(posKey(movedTo), {
+      dx: selectedPiece.x - movedTo.x,
+      dy: selectedPiece.y - movedTo.y,
+    });
+  } else if (lastMove && (lastMove.from.x !== lastMove.to.x || lastMove.from.y !== lastMove.to.y)) {
+    travelDeltas.set(posKey(lastMove.to), {
+      dx: lastMove.from.x - lastMove.to.x,
+      dy: lastMove.from.y - lastMove.to.y,
+    });
   }
 
   const legalMoveKeys = new Set(legalMoves.map(posKey));
@@ -35,23 +49,12 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
 
   const isFinished = phase === 'finished';
 
-  const labelClass = 'text-xs text-ink-4 font-mono select-none flex items-center justify-center';
-
-  const ringColor = !isFinished
-    ? PLAYER_CONFIG[currentPlayer].ringRgba
-    : 'transparent';
+  const labelClass = 'type-micro text-faded select-none flex items-center justify-center';
 
   return (
     <div className="board-container flex flex-col items-center w-full max-w-[calc(100dvh-160px)]">
-      <div
-        className={`relative w-full aspect-square p-2 sm:p-5 rounded-2xl shadow-2xl transition-all duration-[420ms] bg-surface-sunken border border-ink-rule ${
-          !isFinished ? 'animate-ring-pulse' : ''
-        }`}
-        style={{
-          '--ring-color': ringColor,
-        } as React.CSSProperties}
-      >
-        <div className="grid gap-1" style={{
+      <div className="relative w-full aspect-square">
+        <div className="grid gap-1 h-full" style={{
           gridTemplateColumns: `auto repeat(${boardSize}, 1fr) auto`,
           gridTemplateRows: `auto repeat(${boardSize}, 1fr) auto`,
         }}>
@@ -120,12 +123,13 @@ function BoardInner({ state, onCellClick, onWallClick }: BoardProps) {
                     legalWallSides={wallSides}
                     territoryOwner={territoryOwner}
                     isNeutralLocked={isNeutralLocked}
-                    isLastMove={lastMoveKeys.has(key)}
+                    isLastMove={key === lastMoveKey && isMovedTo !== true}
                     isFinished={isFinished}
                     onCellClick={() => onCellClick(pos)}
                     onWallClick={(side) => onWallClick({ pos, side })}
                     impliedWallSide={impliedWallSide}
                     onNeighborWallClick={onNeighborWallClick}
+                    travelFrom={travelDeltas.get(key) ?? null}
                   />
                 );
               })}

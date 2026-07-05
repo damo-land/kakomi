@@ -1,75 +1,75 @@
 {
   "seo": {
-    "siteName": "Kakomi",
+    "siteName": "kakomi",
     "home": {
-      "title": "Kakomi · Wall Go online",
-      "description": "Play Wall Go online — move stones, build walls, claim territory. The board game from The Devil's Plan."
+      "title": "kakomi · wall go online",
+      "description": "Play wall go online. Move stones, build walls, claim territory: the board game from The Devil's Plan."
     },
     "about": {
       "title": "About",
-      "description": "The story behind Kakomi and its self-play AI — a free place to play Wall Go, the territory game from The Devil's Plan."
+      "description": "The story behind kakomi and its self-play AI: a free place to play wall go, the territory game from The Devil's Plan."
     },
     "rules": {
-      "title": "Wall Go rules",
-      "description": "The full rules of Wall Go: move stones, build walls, and claim territory on a 7×7 board for 2 to 4 players."
+      "title": "Wall go rules",
+      "description": "The full rules of wall go: move stones, build walls, and claim territory on a 7×7 board for 2 to 4 players."
     },
     "leaderboard": {
       "title": "Leaderboard",
-      "description": "Top-rated Wall Go players on Kakomi, ranked by rating across rated online matches."
+      "description": "Top-rated wall go players on kakomi, ranked by rating across rated online matches."
     }
   },
   "common": {
-    "cancel": "Cancel",
+    "cancel": "cancel",
     "signIn": "Sign in"
   },
   "nav": {
-    "tagline": "Wall Go, online.",
-    "newMatch": "New match",
-    "leaderboard": "Leaderboard",
-    "about": "About",
-    "profile": "Profile",
-    "signOut": "Sign out",
-    "signIn": "Sign in",
-    "privacy": "Privacy",
+    "tagline": "wall go, online.",
+    "newMatch": "start a new match",
+    "leaderboard": "ranks",
+    "about": "about kakomi",
+    "profile": "you",
+    "signOut": "sign out",
+    "signIn": "sign in",
+    "privacy": "privacy",
     "mobile": {
-      "ranks": "Ranks",
-      "rules": "Rules",
-      "about": "About",
-      "profile": "Profile",
-      "play": "Play"
+      "ranks": "ranks",
+      "rules": "rules",
+      "about": "about",
+      "profile": "you",
+      "play": "play"
     }
   },
   "newGame": {
-    "title": "New match",
-    "modeLocal": "Local",
-    "modeOnline": "Online",
+    "title": "A new match",
+    "modeLocal": "local",
+    "modeOnline": "online",
     "timePerTurn": "Time per turn",
     "timePreset": {
-      "rapid": "Rapid · 15s",
-      "relaxed": "Relaxed · 40s",
-      "unlimited": "∞"
+      "rapid": "rapid · 15s",
+      "relaxed": "relaxed · 40s",
+      "unlimited": "no clock"
     },
     "players": "Players",
     "type": "Type",
     "handicap": "Handicap",
-    "typeHuman": "Human",
-    "typeBeginner": "Bot — beginner",
-    "typeAdvanced": "Bot — advanced",
-    "typeExpert": "Bot — expert",
-    "addPlayer": "Add player",
+    "typeHuman": "human",
+    "typeBeginner": "bot · beginner",
+    "typeAdvanced": "bot · advanced",
+    "typeExpert": "bot · expert",
+    "addPlayer": "add a player",
     "openMatches": "{count, plural, one {# open match} other {# open matches}}",
-    "matchSummary": "7×7 · {count}p · {joined}/{count} joined",
-    "joining": "Joining...",
-    "join": "Join",
+    "matchSummary": "7×7 · {count} players · {joined} joined",
+    "joining": "joining",
+    "join": "join",
     "noOpenMatchesTitle": "No open matches right now.",
-    "noOpenMatchesBody": "Create one and wait for someone to join, or invite a friend directly.",
-    "signInRequired": "Sign in required to play online.",
-    "failedCreate": "Failed to create match",
-    "failedJoin": "Failed to join match",
-    "networkError": "Network error — please try again",
-    "inviteFriend": "Invite friend",
-    "creating": "Creating...",
-    "createMatch": "Create match",
-    "startGame": "Start game"
+    "noOpenMatchesBody": "Create one and wait, or invite a friend directly.",
+    "signInRequired": "Online needs an account.",
+    "failedCreate": "That match did not get created. Try again.",
+    "failedJoin": "That match could not be joined.",
+    "networkError": "The network dropped. Try again.",
+    "inviteFriend": "invite a friend instead",
+    "creating": "Creating the match",
+    "createMatch": "Create a match",
+    "startGame": "Start the match"
   }
 }

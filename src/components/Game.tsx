@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { PlusCircle, HelpCircle, RotateCcw, RotateCw, User, LogOut, Award, Heart, Flag, Wifi, WifiOff } from 'react-feather';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { Link } from '@/i18n/navigation';
 import { MobileNav } from './MobileNav';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGameStore } from '@/store/GameStoreProvider';
@@ -11,13 +10,16 @@ import { useTimer } from '@/hooks/useTimer';
 import { useAI } from '@/hooks/useAI';
 import { useLocalGameRecorder } from '@/hooks/useLocalGameRecorder';
 import { Board } from './Board';
-import { InfoPanel } from './InfoPanel';
+import { GameHead, PlayerRows } from './InfoPanel';
 import { RulesPanel } from './RulesPanel';
-import { TimerBar } from './TimerBar';
-import { LowTimeGlow } from './LowTimeGlow';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
 import { MoveHistory } from './MoveHistory';
+import { MenuSheet } from './MenuSheet';
+import { Sheet } from './brand/Sheet';
+import { Wordmark } from './brand/Wordmark';
+import { PillButton } from './brand/PillButton';
+import { TextButton } from './brand/TextLink';
 import { useGameAnalysis } from '@/hooks/useGameAnalysis';
 import { PLAYER_CONFIG, type Pos, type WallAction, type Handicaps, type PlayerColor, type AIDifficulty, type PlayerAction } from '@/lib/types';
 import type { ConnectionStatus } from '@/hooks/useMultiplayerSync';
@@ -30,8 +32,6 @@ const mqSubscribe = (cb: () => void) => {
 };
 const mqSnapshot = () => window.matchMedia('(min-width: 768px)').matches;
 const mqServerSnapshot = () => false;
-
-const btnClass = 'px-3 py-1.5 rounded-lg text-sm font-medium border whitespace-nowrap transition-all duration-[120ms] cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed bg-surface-raised text-ink-3 border-ink-rule hover:bg-surface-overlay hover:text-ink-1 active:scale-95';
 
 export interface OnlineProps {
   connectionStatus: ConnectionStatus;
@@ -52,9 +52,10 @@ interface GameProps {
 
 export function Game({ online }: GameProps) {
   const { state, placeStone, selectPiece, moveTo, buildWall, reselectPiece, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace, resign } = useGameStore();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile } = useAuth();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const searchParams = useSearchParams();
   const firedGameCompleteRef = useRef(false);
   const isWide = useSyncExternalStore(mqSubscribe, mqSnapshot, mqServerSnapshot);
@@ -66,7 +67,6 @@ export function Game({ online }: GameProps) {
     }
   }, [searchParams]);
 
-  const overlayOpen = rulesOpen || newGameOpen;
   const isFinished = state.phase === 'finished';
   const isOnline = !!online;
   const hasAI = Object.keys(state.aiConfig).length > 0;
@@ -84,8 +84,8 @@ export function Game({ online }: GameProps) {
 
   const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
   const timerPaused = isOnline
-    ? !online.isMyTurn || rulesOpen || newGameOpen
-    : rulesOpen || newGameOpen;
+    ? !online.isMyTurn || rulesOpen || newGameOpen || menuOpen
+    : rulesOpen || newGameOpen || menuOpen;
 
   // In online games the timer only runs on our own turn, so a timeout means we
   // ran out of time — resign rather than auto-resolve (which would never be
@@ -190,167 +190,103 @@ export function Game({ online }: GameProps) {
 
   const handlePlayAgain = isOnline ? online.onPlayAgain : handleNewGame;
 
-  // Connection indicator for online mode
+  // Connection state, as one quiet dot (words would repeat the banner)
   const connectionIndicator = isOnline ? (() => {
     const otherPlayerCount = state.players.length - 1;
     const othersOnline = online.playersOnline.size;
     const allOnline = othersOnline >= otherPlayerCount;
+    const connected = online.connectionStatus === 'connected';
     return (
-      <div className="flex items-center gap-1.5 ml-auto">
-        {online.connectionStatus === 'connected' ? (
-          <Wifi size={12} className="text-sem-win" />
-        ) : (
-          <WifiOff size={12} className="text-sem-error" />
-        )}
-        <span className={`w-2 h-2 rounded-full ${allOnline ? 'bg-sem-win' : othersOnline > 0 ? 'bg-amber-400' : 'bg-ink-4'}`} />
+      <span className="flex items-center gap-1.5" title={connected ? 'Connected' : 'Reconnecting'}>
+        <span className={`w-1.5 h-1.5 rounded-full ${
+          connected && allOnline ? 'bg-mint' : connected ? 'bg-sun' : 'bg-coral'
+        }`} />
         {state.players.length > 2 && othersOnline > 0 && (
-          <span className="text-[10px] text-ink-3">{othersOnline + 1}/{state.players.length}</span>
+          <span className="type-label text-faded">{othersOnline + 1}/{state.players.length}</span>
         )}
-      </div>
+      </span>
     );
   })() : null;
 
-  // Action buttons: undo/redo for AI games, resign for human games
-  const actionButtons = !isFinished && (
-    showUndoRedo ? (
-      <div className="flex gap-2">
-        <button onClick={undo} disabled={state.history.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
-          <RotateCcw size={18} /> Undo
-        </button>
-        <button onClick={redo} disabled={state.future.length === 0} className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-2 hover:text-ink-1 hover:bg-surface-raised transition-colors cursor-pointer disabled:text-ink-4 disabled:cursor-not-allowed disabled:hover:bg-transparent">
-          <RotateCw size={18} /> Redo
-        </button>
-      </div>
-    ) : (
-      <button
-        onClick={handleResign}
-        className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-base text-ink-3 hover:text-sem-error hover:bg-surface-raised transition-colors cursor-pointer"
-      >
-        <Flag size={18} /> Resign
-      </button>
-    )
+  // Actions: lowercase words, never icons. Undo/redo for bot games, resign otherwise.
+  const actionRow = !isFinished && (
+    <div className="flex items-center gap-5 w-full">
+      {showUndoRedo ? (
+        <>
+          <TextButton onClick={undo} disabled={state.history.length === 0} className="disabled:opacity-30 disabled:cursor-default">
+            undo
+          </TextButton>
+          <TextButton onClick={redo} disabled={state.future.length === 0} className="disabled:opacity-30 disabled:cursor-default">
+            redo
+          </TextButton>
+        </>
+      ) : (
+        <TextButton onClick={handleResign} className="text-faded hover:text-coral-deep">
+          resign
+        </TextButton>
+      )}
+    </div>
   );
 
-  // Mobile action buttons
-  const mobileActionButtons = !isFinished && (
-    showUndoRedo ? (
-      <div className="flex gap-2">
-        <button onClick={undo} disabled={state.history.length === 0} className={`${btnClass} flex items-center gap-1`}>
-          <RotateCcw size={14} /> Undo
-        </button>
-        <button onClick={redo} disabled={state.future.length === 0} className={`${btnClass} flex items-center gap-1`}>
-          <RotateCw size={14} /> Redo
-        </button>
-      </div>
-    ) : (
-      <button onClick={handleResign} className={`${btnClass} flex items-center gap-1 hover:!text-sem-error`}>
-        <Flag size={14} /> Resign
-      </button>
-    )
+  const navLinkClass = 'relative text-[15px] font-medium text-faded hover:text-ink transition-colors pb-2';
+  const activeDot = (
+    <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-0 w-1.5 h-1.5 rounded-full bg-prime" />
+  );
+
+  const gameOverColumn = (
+    <>
+      <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
+      {isOnline && online.rematchBlock}
+    </>
   );
 
   return (
-    <div className="min-h-dvh min-w-0 bg-surface-base transition-colors flex flex-col relative overflow-hidden">
-      {/* Background flourish — behind all content */}
-      <span aria-hidden className="absolute bottom-[-40px] right-[-20px] text-[240px] font-serif text-surface-raised leading-none pointer-events-none select-none opacity-60 z-0">囲</span>
-      <TimerBar
-        turnTimeRemaining={state.turnTimeRemaining}
-        turnTimeLimit={state.turnTimeLimit}
-        currentPlayer={state.currentPlayer}
-        phase={state.phase}
-        dimmed={isOnline && !online!.isMyTurn}
-      />
-
-      {/* Disconnection banner — shown when online and connection is lost */}
+    <div className="min-h-dvh min-w-0 bg-paper flex flex-col relative">
+      {/* Disconnection banner — tone on tone, no alarm */}
       {isOnline && online!.connectionStatus === 'disconnected' && (
-        <div className="fixed top-1.5 left-0 right-0 z-40 flex justify-center py-1.5 bg-sem-error/90 backdrop-blur-sm animate-fade-in">
-          <span className="text-[12px] font-medium text-white tracking-wide">Connection lost — reconnecting…</span>
+        <div className="fixed top-0 left-0 right-0 z-40 flex justify-center py-1.5 bg-coral-faint animate-fade-in">
+          <span className="type-label text-coral-deep">Connection lost, reconnecting.</span>
         </div>
       )}
 
       {isWide ? (
-        /* ── Desktop: full-screen flex row ── */
-        <div className={`flex-1 flex min-h-0 relative z-10 ${overlayOpen ? 'blur-sm pointer-events-none' : ''}`}>
-          {/* Nav panel */}
-          <nav className="w-56 shrink-0 flex flex-col bg-surface-void rounded-2xl border border-ink-rule m-4 p-5">
-            <h1 className="flex items-center gap-3 px-2 py-2">
-              <Link href="/" className="flex items-center gap-3">
-                <span className="font-serif text-accent text-4xl leading-none">囲</span>
-                <div className="flex flex-col">
-                  <span className="font-serif text-ink-1 text-xl font-medium tracking-tight leading-tight">Kakomi</span>
-                  <span className="text-[11px] text-ink-3 tracking-wide">Wall Go, online.</span>
-                </div>
+        /* ── Desktop: hairline header, board centre, editorial column right ── */
+        <div className="flex-1 flex flex-col min-h-0 relative z-10">
+          <header className="flex items-baseline gap-7 px-6 py-4 border-b border-hair">
+            <Link href="/" aria-label="kakomi home">
+              <Wordmark size={22} />
+            </Link>
+            {connectionIndicator}
+            <nav className="ml-auto flex items-baseline gap-6">
+              <Link href="/" className={`${navLinkClass} text-ink`}>
+                play
+                {activeDot}
               </Link>
-              {connectionIndicator}
-            </h1>
-            <div className="border-t border-ink-rule mx-2 my-3" />
-            <button
-              onClick={handleNewGame}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
-            >
-              <PlusCircle size={18} className="opacity-60" /> New match
-            </button>
-            <Link
-              href="/leaderboard"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
-            >
-              <Award size={18} className="opacity-60" /> Leaderboard
-            </Link>
-            <Link
-              href="/about"
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
-            >
-              <Heart size={18} className="opacity-60" /> About
-            </Link>
-            <div className="flex-1" />
-            <button
-              onClick={() => setRulesOpen(true)}
-              className="flex items-center gap-2.5 text-left px-3 py-2.5 text-base text-ink-4 hover:text-ink-2 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
-            >
-              <HelpCircle size={18} className="opacity-60" /> Rules
-            </button>
-            {user ? (
-              <div className="flex flex-col gap-1 mt-1">
-                <Link
-                  href="/profile"
-                  className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
-                >
-                  <User size={16} className="opacity-60" />
-                  <span className="truncate">{profile?.display_name || profile?.username || 'Profile'}</span>
-                </Link>
-                <button
-                  onClick={() => signOut()}
-                  className="flex items-center gap-2.5 text-left px-3 py-2 text-sm text-ink-4 hover:text-ink-2 transition-colors cursor-pointer rounded-lg hover:bg-surface-raised"
-                >
-                  <LogOut size={16} className="opacity-60" /> Sign out
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                className="flex items-center gap-2.5 text-left px-3 py-2.5 text-sm text-ink-3 hover:text-ink-1 transition-colors rounded-lg hover:bg-surface-raised"
+              <Link href="/leaderboard" className={navLinkClass}>ranks</Link>
+              <Link href={user ? '/profile' : '/login'} className={navLinkClass}>you</Link>
+              <button
+                onClick={() => setMenuOpen(true)}
+                aria-label="Menu"
+                className="type-num text-[22px] leading-none text-faded hover:text-ink transition-colors cursor-pointer tracking-wider"
               >
-                <User size={16} className="opacity-60" /> Sign in
-              </Link>
-            )}
-          </nav>
+                ···
+              </button>
+            </nav>
+          </header>
 
-          {/* Board + info panel grouped, centered as a unit */}
           <div className="flex-1 flex items-center justify-center min-w-0 p-6">
-            <div className="flex items-start gap-6 w-full max-w-[calc(100dvh-160px+312px)]">
+            <div className="flex items-start gap-10 w-full max-w-[calc(100dvh-160px+352px)]">
               <div className="flex-1 min-w-0 flex flex-col items-center">
                 <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
               </div>
-              <div className="w-72 shrink-0 flex flex-col gap-3">
+              <div className="w-80 shrink-0 flex flex-col gap-4 pt-1">
                 {isFinished ? (
-                  <>
-                    <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
-                    {isOnline && online.rematchBlock}
-                  </>
+                  gameOverColumn
                 ) : (
                   <>
-                    <InfoPanel state={state} isAIThinking={isAIThinking} />
-                    {actionButtons}
+                    <GameHead state={state} isAIThinking={isAIThinking} paused={!!(online && !online.isMyTurn)} />
+                    <PlayerRows state={state} />
+                    {actionRow}
                     <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
                   </>
                 )}
@@ -359,66 +295,55 @@ export function Game({ online }: GameProps) {
           </div>
         </div>
       ) : (
-        /* ── Mobile: stacked with shared bottom nav ── */
+        /* ── Mobile: eyebrow → headline → rule → board → rows → actions ── */
         <>
-        <div className={`flex-1 flex flex-col items-center gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 ${
-          overlayOpen ? 'blur-sm pointer-events-none' : ''
-        }`}>
-          {/* Connection indicator for mobile online */}
-          {isOnline && (
-            <div className="w-full flex justify-end">
-              {connectionIndicator}
+        <div className="flex-1 flex flex-col items-center gap-4 px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10">
+          <div className="w-full max-w-md flex items-start justify-between">
+            <div className="flex-1 min-w-0">
+              <GameHead state={state} isAIThinking={isAIThinking} paused={!!(online && !online.isMyTurn)} />
             </div>
-          )}
+            {connectionIndicator && <div className="pt-1 pl-3">{connectionIndicator}</div>}
+          </div>
 
           <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
-          {mobileActionButtons}
 
           <div className="w-full max-w-md flex flex-col gap-4">
-            <InfoPanel state={state} isAIThinking={isAIThinking} />
             {!isFinished && (
-              <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
-            )}
-            {isFinished && (
               <>
-                <GameOverPanel state={state} onPlayAgain={handlePlayAgain} ratingChange={isOnline ? undefined : ratingChange} analysis={analysis} />
-                {isOnline && online.rematchBlock}
+                <PlayerRows state={state} />
+                {actionRow}
+                <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
               </>
             )}
+            {isFinished && gameOverColumn}
           </div>
         </div>
 
-        <MobileNav onNewGame={handleNewGame} onRules={() => setRulesOpen(true)} />
+        <MobileNav onMenu={() => setMenuOpen(true)} />
         </>
       )}
 
-      {/* Overlays */}
+      {/* Overlays: one sheet language */}
       <RulesPanel open={rulesOpen} onClose={() => setRulesOpen(false)} />
       <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={handleStartGame} />
-
-      <LowTimeGlow
-        turnTimeRemaining={state.turnTimeRemaining}
-        turnTimeLimit={state.turnTimeLimit}
-        currentPlayer={state.currentPlayer}
-        phase={state.phase}
+      <MenuSheet
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onNewMatch={handleNewGame}
+        onRules={() => setRulesOpen(true)}
       />
 
-      {/* Player left modal (online only) */}
+      {/* Player left (online only) */}
       {online?.playerLeftModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-surface-raised rounded-2xl border border-ink-rule p-7 max-w-sm w-full mx-4 flex flex-col gap-4 items-center text-center animate-fade-in">
-            <h2 className="text-xl font-serif font-medium text-ink-1">Player left</h2>
-            <p className="text-[15px] leading-[23px] text-ink-2">
-              {getPlayerName(online.playerLeftModal)} has left the match.
-            </p>
-            <button
-              onClick={online.onDismissPlayerLeft}
-              className="px-5 py-2.5 rounded-lg bg-accent text-surface-void font-bold text-[15px] hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
-            >
-              Back to lobby
-            </button>
-          </div>
-        </div>
+        <Sheet open onClose={online.onDismissPlayerLeft} ariaLabel="Player left">
+          <p className="type-title text-ink mb-1.5">
+            {getPlayerName(online.playerLeftModal)} left the match.
+          </p>
+          <p className="type-body text-faded mb-5">The result stands as it is.</p>
+          <PillButton small onClick={online.onDismissPlayerLeft}>
+            Back to the lobby
+          </PillButton>
+        </Sheet>
       )}
     </div>
   );

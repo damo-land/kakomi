@@ -1,32 +1,24 @@
 import { ImageResponse } from 'next/og';
 
-// Site-wide social card (1200×630). Brand: zinc background, amber accent, the
-// 「囲」 glyph. Served at /opengraph-image and referenced from root metadata.
+// Site-wide social card (1200×630). Series identity (A10): ink surface,
+// lowercase wordmark in Funnel Display, blue square stop on the baseline.
 export const runtime = 'edge';
-export const alt = 'Kakomi — play Wall Go online';
+export const alt = 'kakomi · play wall go online';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-// Satori (next/og) ships only a Latin default font, so the CJK 「囲」 glyph would
-// render as tofu. Fetch a minimal Noto Serif JP subset for just that glyph at
-// request time and register it so the brand mark renders correctly.
-async function loadKakomiGlyphFont(): Promise<ArrayBuffer | null> {
-  try {
-    const css = await fetch(
-      'https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600&text=' +
-        encodeURIComponent('囲'),
-      { headers: { 'User-Agent': 'Mozilla/5.0' } },
-    ).then((r) => r.text());
-    const url = css.match(/src:\s*url\(([^)]+)\)/)?.[1];
-    if (!url) return null;
-    return await fetch(url).then((r) => r.arrayBuffer());
-  } catch {
-    return null;
-  }
-}
-
 export default async function OpengraphImage() {
-  const glyphFont = await loadKakomiGlyphFont();
+  // Static-weight Funnel Display subset, bundled next to this file. If the
+  // fetch fails at the edge, render with Satori's default face rather than
+  // 500-ing the whole social card.
+  let funnel: ArrayBuffer | null = null;
+  try {
+    funnel = await fetch(new URL('./FunnelDisplayOG.ttf', import.meta.url)).then(
+      (r) => r.arrayBuffer(),
+    );
+  } catch {
+    funnel = null;
+  }
 
   return new ImageResponse(
     (
@@ -38,36 +30,38 @@ export default async function OpengraphImage() {
           flexDirection: 'column',
           alignItems: 'flex-start',
           justifyContent: 'center',
-          padding: '90px',
-          backgroundColor: '#18181b',
-          color: '#fafafa',
+          padding: '96px',
+          backgroundColor: '#131311',
+          color: '#F2F1EC',
+          fontFamily: 'Funnel Display',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '28px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+          <span style={{ fontSize: 160, lineHeight: 1, letterSpacing: '-0.02em' }}>
+            kakomi
+          </span>
           <span
             style={{
-              fontSize: 150,
-              lineHeight: 1,
-              color: '#c8a455',
-              fontFamily: glyphFont ? 'Noto Serif JP' : 'sans-serif',
+              width: 24,
+              height: 24,
+              backgroundColor: '#2337FF',
+              marginLeft: 14,
+              marginBottom: 14,
             }}
-          >
-            囲
-          </span>
-          <span style={{ fontSize: 110, fontWeight: 600 }}>Kakomi</span>
+          />
         </div>
-        <span style={{ marginTop: 36, fontSize: 46, color: '#d4d4d8' }}>
-          Play Wall Go online
+        <span style={{ marginTop: 42, fontSize: 44, color: '#8E8D85' }}>
+          wall go, online.
         </span>
-        <span style={{ marginTop: 14, fontSize: 30, color: '#a1a1aa' }}>
-          The territory board game from The Devil&apos;s Plan
+        <span style={{ marginTop: 16, fontSize: 30, color: '#8E8D85' }}>
+          The territory game from The Devil&apos;s Plan.
         </span>
       </div>
     ),
     {
       ...size,
-      fonts: glyphFont
-        ? [{ name: 'Noto Serif JP', data: glyphFont, style: 'normal', weight: 600 }]
+      fonts: funnel
+        ? [{ name: 'Funnel Display', data: funnel, style: 'normal', weight: 600 }]
         : [],
     },
   );

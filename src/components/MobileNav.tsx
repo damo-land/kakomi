@@ -1,84 +1,66 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
-import { Award, User, Heart, Plus } from 'react-feather';
+import { useAuth } from '@/contexts/AuthContext';
+import { MenuSheet } from './MenuSheet';
 
 interface MobileNavProps {
-  onNewGame?: () => void;
-  onRules?: () => void;
+  /** In-game: the shell owns the menu sheet (so it can wire new-match/rules). */
+  onMenu?: () => void;
 }
 
-const tabClass = (active: boolean) =>
-  `flex flex-col items-center gap-1 min-w-[48px] py-2 transition-colors ${
-    active ? 'text-ink-1' : 'text-ink-3'
-  }`;
-
-export function MobileNav({ onNewGame, onRules }: MobileNavProps) {
+/**
+ * Bottom nav (A8): paper with a hairline top, three lowercase word tabs, the
+ * travelling blue dot under the active word, and the ··· menu. No icons.
+ */
+export function MobileNav({ onMenu }: MobileNavProps) {
   const pathname = usePathname();
-  const t = useTranslations('nav.mobile');
+  const { user } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const newGameEl = onNewGame ? (
-    <button
-      onClick={onNewGame}
-      className="relative -mt-6 flex items-center justify-center w-14 h-14 rounded-full bg-accent shadow-lg shadow-accent/25 cursor-pointer active:scale-95 transition-transform"
-    >
-      <Plus size={26} strokeWidth={2.5} className="text-surface-void" />
-    </button>
-  ) : (
-    <Link
-      href="/?new"
-      className="relative -mt-6 flex items-center justify-center w-14 h-14 rounded-full bg-accent shadow-lg shadow-accent/25 active:scale-95 transition-transform"
-    >
-      <Plus size={26} strokeWidth={2.5} className="text-surface-void" />
-    </Link>
+  const tabClass = (active: boolean) =>
+    `relative flex flex-col items-center text-[15px] font-medium pb-2 pt-3 min-w-[48px] transition-colors ${
+      active ? 'text-ink' : 'text-faded'
+    }`;
+
+  const dot = (
+    <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-0 w-1.5 h-1.5 rounded-full bg-prime" />
   );
 
+  const isPlay = pathname === '/' || pathname.startsWith('/play');
+  const isRanks = pathname === '/leaderboard';
+  const isYou = pathname.startsWith('/profile') || pathname === '/login';
+
   return (
-    <nav
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
-      className="fixed left-4 right-4 z-50 flex items-end justify-around px-4 pt-2 pb-2 rounded-2xl bg-surface-void/95 backdrop-blur-md border border-ink-rule shadow-xl shadow-black/40"
-    >
-      {/* Ranks */}
-      <Link href="/leaderboard" className={tabClass(pathname === '/leaderboard')}>
-        <Award size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">{t('ranks')}</span>
-      </Link>
-
-      {/* Rules (when in game) or About (elsewhere) */}
-      {onRules ? (
-        <button onClick={onRules} className={tabClass(false)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4M12 8h.01" />
-          </svg>
-          <span className="text-[10px] font-medium">{t('rules')}</span>
-        </button>
-      ) : (
-        <Link href="/about" className={tabClass(pathname === '/about')}>
-          <Heart size={20} strokeWidth={1.8} />
-          <span className="text-[10px] font-medium">{t('about')}</span>
-        </Link>
-      )}
-
-      {/* New — elevated center button */}
-      {newGameEl}
-
-      {/* Profile */}
-      <Link href="/profile" className={tabClass(pathname === '/profile' || pathname.startsWith('/profile/'))}>
-        <User size={20} strokeWidth={1.8} />
-        <span className="text-[10px] font-medium">{t('profile')}</span>
-      </Link>
-
-      {/* Home / Play */}
-      <Link href="/" className={tabClass(pathname === '/')}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <circle cx="9" cy="9" r="2" />
-          <circle cx="15" cy="15" r="2" />
-        </svg>
-        <span className="text-[10px] font-medium">{t('play')}</span>
-      </Link>
-    </nav>
+    <>
+      <nav
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        className="fixed bottom-0 left-0 right-0 z-50 bg-paper border-t border-hair"
+      >
+        <div className="flex items-center justify-around max-w-md mx-auto px-4">
+          <Link href="/" className={tabClass(isPlay)}>
+            play
+            {isPlay && dot}
+          </Link>
+          <Link href="/leaderboard" className={tabClass(isRanks)}>
+            ranks
+            {isRanks && dot}
+          </Link>
+          <Link href={user ? '/profile' : '/login'} className={tabClass(isYou)}>
+            you
+            {isYou && dot}
+          </Link>
+          <button
+            onClick={onMenu ?? (() => setMenuOpen(true))}
+            aria-label="Menu"
+            className="type-num text-[22px] leading-none text-faded hover:text-ink pb-2 pt-3 min-w-[48px] cursor-pointer tracking-wider"
+          >
+            ···
+          </button>
+        </div>
+      </nav>
+      {!onMenu && <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} />}
+    </>
   );
 }

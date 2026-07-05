@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { ScreenHead } from '@/components/brand/ScreenHead';
+import { PillButton } from '@/components/brand/PillButton';
+import { inputClass, labelClass } from '@/components/brand/forms';
 import { trackEvent } from '@/lib/clarity';
 
 export function Onboarding() {
@@ -102,49 +105,42 @@ export function Onboarding() {
 
   return (
     <div className="w-full max-w-sm flex flex-col gap-6">
-      <div className="text-center">
-        <h1 className="text-[28px] leading-[36px] font-serif font-medium tracking-tight text-ink-1">Welcome to Kakomi</h1>
-        <p className="text-[15px] leading-[23px] text-ink-2 mt-2">Set up your profile to get started</p>
-      </div>
+      <ScreenHead eyebrow="Welcome">Pick your name</ScreenHead>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="displayName" className="text-[13px] leading-[20px] text-ink-2">Display name</label>
+          <label htmlFor="displayName" className={labelClass}>Display name</label>
           <input
             id="displayName"
             type="text"
             value={displayName}
             onChange={e => setDisplayName(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
-            placeholder="How others will see you"
+            className={inputClass}
+            placeholder="how others will see you"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="username" className="text-[13px] leading-[20px] text-ink-2">Username</label>
+          <label htmlFor="username" className={labelClass}>Username</label>
           <input
             id="username"
             type="text"
             value={username}
             onChange={e => setUsername(e.target.value)}
             required
-            className="px-3 py-2.5 rounded-lg bg-surface-base border border-ink-rule text-ink-1 text-[15px] leading-[23px] focus:outline-none focus:border-accent transition-colors"
+            className={inputClass}
             placeholder="your-username"
           />
-          <p className="text-xs text-ink-4">Lowercase letters, numbers, hyphens, underscores. Min 3 characters.</p>
+          <p className="type-label text-faded">Lowercase letters, numbers, hyphens and underscores; at least 3 characters.</p>
         </div>
 
-        {error && (
-          <p className="text-sm text-sem-error">{error}</p>
-        )}
+        {error && <p className="type-label text-coral-deep">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-4 py-2.5 rounded-lg bg-accent text-surface-void font-semibold text-[15px] leading-[23px] hover:brightness-110 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {saving ? 'Saving...' : 'Continue'}
-        </button>
+        <div className="pt-1">
+          <PillButton small type="submit" disabled={saving} className="w-full">
+            {saving ? 'Saving' : 'Continue'}
+          </PillButton>
+        </div>
       </form>
     </div>
   );

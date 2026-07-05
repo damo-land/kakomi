@@ -109,9 +109,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Exclude framework internals, static assets, and the SEO metadata routes
-    // (sitemap/robots/llms.txt/opengraph-image) so next-intl doesn't rewrite
-    // them to a locale prefix and 404 them.
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|opengraph-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx)$).*)',
+    // Exclude framework internals, static assets, the SEO metadata routes
+    // (sitemap/robots/llms.txt/opengraph-image) and .well-known (the AASA file
+    // for iOS Universal Links) so next-intl doesn't rewrite them to a locale
+    // prefix and 404 them.
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|opengraph-image|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx)$).*)',
   ],
 };

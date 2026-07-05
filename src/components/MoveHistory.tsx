@@ -26,6 +26,7 @@ function wallLabel(side: string): string {
   }
 }
 
+/** The move record: hairline rows, tabular numbers, no container card. */
 export function MoveHistory({ moveLog, players, boardSize, playerNames }: MoveHistoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -41,31 +42,23 @@ export function MoveHistory({ moveLog, players, boardSize, playerNames }: MoveHi
   for (const entry of moveLog) {
     const lastRound = rounds[rounds.length - 1];
     if (!lastRound || lastRound[entry.player] !== undefined) {
-      // Start new round
       rounds.push({ [entry.player]: entry });
     } else {
       lastRound[entry.player] = entry;
     }
   }
 
-  if (moveLog.length === 0) {
-    return (
-      <div className="bg-surface-raised rounded-xl border border-ink-rule p-4">
-        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3">Move history</span>
-        <p className="text-sm text-ink-4 mt-2">No moves yet.</p>
-      </div>
-    );
-  }
+  if (moveLog.length === 0) return null;
 
   return (
-    <div className="bg-surface-raised rounded-xl border border-ink-rule p-4 flex flex-col">
-      <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-ink-3 mb-3">Move history</span>
+    <div className="flex flex-col w-full">
+      <span className="type-micro text-faded mb-2">Moves</span>
 
       {/* Column headers */}
       <div className="grid gap-1 mb-1" style={{ gridTemplateColumns: `24px repeat(${players.length}, 1fr)` }}>
-        <span className="font-mono text-[10px] text-ink-4">#</span>
+        <span aria-hidden />
         {players.map(p => (
-          <span key={p} className={`font-mono text-[10px] tracking-[0.1em] uppercase ${PLAYER_CONFIG[p].text}`}>
+          <span key={p} className="type-micro text-faded truncate">
             {playerNames?.[p] ?? PLAYER_CONFIG[p].displayName}
           </span>
         ))}
@@ -76,13 +69,13 @@ export function MoveHistory({ moveLog, players, boardSize, playerNames }: MoveHi
         {rounds.map((round, ri) => (
           <div
             key={ri}
-            className="grid gap-1 py-1 border-t border-ink-rule/20"
+            className="grid gap-1 py-1.5 border-t border-hair"
             style={{ gridTemplateColumns: `24px repeat(${players.length}, 1fr)` }}
           >
-            <span className="font-mono text-[11px] text-ink-4 tabular-nums">{ri + 1}</span>
+            <span className="type-label text-faded tabular-nums">{ri + 1}</span>
             {players.map(p => {
               const entry = round[p];
-              if (!entry) return <span key={p} className="text-ink-4 text-xs">—</span>;
+              if (!entry) return <span key={p} className="type-label text-faint">·</span>;
 
               const from = posToLabel(entry.from.x, entry.from.y, boardSize);
               const to = posToLabel(entry.to.x, entry.to.y, boardSize);
@@ -90,10 +83,10 @@ export function MoveHistory({ moveLog, players, boardSize, playerNames }: MoveHi
               const wall = wallLabel(entry.wall.side) + posToLabel(entry.wall.pos.x, entry.wall.pos.y, boardSize);
 
               return (
-                <span key={p} className="font-mono text-[11px] text-ink-2 tabular-nums">
-                  <span className={`inline-block w-2 h-2 rounded-full ${PLAYER_CONFIG[p].stoneClass} mr-1 align-middle`} />
-                  {moved ? `${from}→${to}` : from}
-                  <span className="text-ink-4 ml-1">{wall}</span>
+                <span key={p} className="type-label text-ink tabular-nums whitespace-nowrap">
+                  <span className={`inline-block w-2 h-2 rounded-full ${PLAYER_CONFIG[p].stoneClass} mr-1.5 align-middle`} />
+                  {moved ? `${from} → ${to}` : from}
+                  <span className="text-faded ml-1.5">{wall}</span>
                 </span>
               );
             })}

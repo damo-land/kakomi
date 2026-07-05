@@ -1,120 +1,72 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { Sheet } from './brand/Sheet';
+import { withStop } from './brand/Stop';
+import { TextButton } from './brand/TextLink';
 
 interface RulesPanelProps {
   open: boolean;
   onClose: () => void;
 }
 
-export function RulesPanel({ open, onClose }: RulesPanelProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open) dialog.showModal();
-    else dialog.close();
-  }, [open]);
-
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <dialog
-      ref={dialogRef}
+    <section className="border-t border-hair pt-4 mt-4 first:border-t-0 first:pt-0 first:mt-0">
+      <h3 className="type-title text-ink mb-1.5">{title}</h3>
+      <div className="text-sm leading-6 text-faded space-y-2">{children}</div>
+    </section>
+  );
+}
+
+export function RulesPanel({ open, onClose }: RulesPanelProps) {
+  return (
+    <Sheet
+      open={open}
       onClose={onClose}
-      className="m-auto rounded-2xl p-0 shadow-2xl bg-surface-raised text-ink-1 max-w-lg w-full animate-dialog-in border-none outline-none"
+      ariaLabel="Game rules"
+      title={withStop('How wall go works')}
     >
-      <div className="p-7 flex flex-col gap-5 max-h-[80dvh]">
-        <h2 className="text-xl font-serif font-medium tracking-tight">Game rules</h2>
+      <div className="max-h-[65dvh] overflow-y-auto scrollbar-subtle pr-1">
+        <Section title="Objective">
+          <p>Move your stones and build walls to enclose territory: areas that contain only your stones. The most territory wins.</p>
+        </Section>
 
-        <div className="flex-1 overflow-y-auto space-y-5 text-sm text-ink-2 pr-2 scrollbar-subtle">
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Objective</h3>
-            <p>Move your pieces and build walls to carve out <strong>territory</strong> — enclosed areas containing only your pieces. The player with the most territory wins.</p>
-          </section>
+        <Section title="Setup">
+          <p>The board is 7×7, for 2 to 4 players. Each player starts with stones in fixed corner positions; the rest are placed in a snake draft (1-2-2-1) to balance going first. After placement, the player who did not place last moves first.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Setup</h3>
-            <ul className="list-disc ml-5 space-y-1">
-              <li>The board is 7×7 with 2 to 4 players</li>
-              <li>Each player starts with pieces in fixed corner positions</li>
-              <li>Additional pieces are placed in a <strong>snake draft</strong> (1-2-2-1) to balance the advantage of placing first</li>
-              <li>After placement, the player who <strong>did not place last</strong> moves first</li>
-            </ul>
-          </section>
+        <Section title="Each turn">
+          <p>Select one of your stones, move it 0, 1 or 2 steps (up, down, left or right; never through walls or other stones), then build a wall on any open side of the square you land on.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Each turn</h3>
-            <ol className="list-decimal ml-5 space-y-2">
-              <li>
-                <strong>Select</strong> one of your pieces
-              </li>
-              <li>
-                <strong>Move</strong> 0, 1, or 2 steps
-                <ul className="list-disc ml-5 mt-1 space-y-0.5 text-ink-3">
-                  <li>Each step: up, down, left, or right</li>
-                  <li>Cannot cross walls or pass through other pieces</li>
-                </ul>
-              </li>
-              <li>
-                <strong>Build a wall</strong> on any open side of your piece&apos;s current square
-              </li>
-            </ol>
-          </section>
+        <Section title="Walls">
+          <p>Walls are permanent. They cannot sit on the board&apos;s outer edge, which already acts as a wall. Walling in an opponent&apos;s stone is legal. Each wall shows its builder&apos;s colour.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Walls</h3>
-            <ul className="list-disc ml-5 space-y-1">
-              <li>Walls are <strong>permanent</strong> once placed</li>
-              <li>Walls cannot be placed on the board&apos;s outer edge — the edge already acts as a natural wall</li>
-              <li>You may wall in an opponent&apos;s piece — trapping is legal</li>
-              <li>Walls appear as <span className="text-p-vermilion font-semibold">colored</span> borders on the board</li>
-            </ul>
-          </section>
+        <Section title="Match end">
+          <p>The match ends when every empty cell belongs to someone&apos;s territory: all space is claimed.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Game end</h3>
-            <p>The game ends when every empty cell on the board belongs to a player&apos;s territory — meaning all space is claimed.</p>
-          </section>
+        <Section title="Scoring">
+          <p>Each territory cell scores one point; the highest total wins. Ties go to the largest single territory, and if still level the match is a draw.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Scoring</h3>
-            <ul className="list-disc ml-5 space-y-1">
-              <li>Each territory square = <strong>1 point</strong></li>
-              <li>Highest total score wins</li>
-              <li>If tied: player with the <strong>largest single territory</strong> wins</li>
-              <li>If still tied: draw</li>
-            </ul>
-          </section>
+        <Section title="Handicap">
+          <p>A territory bonus can be given to any player to balance skill. The bonus is added to that player&apos;s final score; stones, moves and walls stay the same for everyone.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Handicap</h3>
-            <ul className="list-disc ml-5 space-y-1">
-              <li>A <strong>territory bonus</strong> can be given to any player to balance skill differences</li>
-              <li>The bonus points are added to that player&apos;s final score</li>
-              <li>All players still have the same stones, moves, and walls</li>
-            </ul>
-          </section>
+        <Section title="Time limit">
+          <p>Configurable per match. If time runs out, a random move and wall are played for you.</p>
+        </Section>
 
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Time limit</h3>
-            <p>Configurable per game. If time runs out, a random move and wall placement are made automatically.</p>
-          </section>
-
-          <section>
-            <h3 className="font-semibold text-base text-ink-1 mb-2">Bot opponent</h3>
-            <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
-          </section>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
-          >
-            Got it
-          </button>
-        </div>
+        <Section title="The bot">
+          <p>Any seat can be a bot, set up in the new match sheet. It judges moves on territory, mobility and influence. The clock pauses on bot turns.</p>
+        </Section>
       </div>
-    </dialog>
+
+      <div className="pt-5">
+        <TextButton onClick={onClose}>close the rules</TextButton>
+      </div>
+    </Sheet>
   );
 }

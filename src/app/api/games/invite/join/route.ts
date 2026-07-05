@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     }
 
     if (!updateResult || updateResult.length === 0) {
-      return NextResponse.json({ error: 'Game slot was taken — please try again' }, { status: 409 });
+      return NextResponse.json({ error: 'That seat was taken. Try again.' }, { status: 409 });
     }
 
     const localPlayer = playerR === user.id ? 'R' : 'B';
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
   }
 
   if (!updateResult || updateResult.length === 0) {
-    return NextResponse.json({ error: 'Game slot was taken — please try again' }, { status: 409 });
+    return NextResponse.json({ error: 'That seat was taken. Try again.' }, { status: 409 });
   }
 
   return NextResponse.json({ gameId: game.id, localPlayer: assignedColor, gameFull });

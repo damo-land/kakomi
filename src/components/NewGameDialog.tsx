@@ -1,13 +1,16 @@
 'use client';
 
-import { useRef, useEffect, useState, useCallback } from 'react';
-import { Plus, X, Link as LinkIcon } from 'react-feather';
+import { useEffect, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { VALID_BOARD_SIZES, PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
+import { PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
 import { apiFetch } from '@/lib/api';
+import { Sheet } from './brand/Sheet';
+import { withStop } from './brand/Stop';
+import { PillButton } from './brand/PillButton';
+import { TextButton } from './brand/TextLink';
 
 type Mode = 'local' | 'online';
 
@@ -27,61 +30,45 @@ const TIME_PRESETS = [
 
 const HANDICAP_OPTIONS = [0, 2, 4, 6, 8];
 
-function SegmentedControl<T extends string | number>({ options, value, onChange }: {
+/** Word choices with the travelling blue dot under the picked one. */
+function WordChoice<T extends string | number>({ options, value, onChange }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
 }) {
-  const selectedIndex = options.findIndex(o => o.value === value);
-
   return (
-    <div className="relative flex bg-surface-base rounded-lg p-1">
-      <div
-        className="absolute top-1 bottom-1 rounded-md bg-accent shadow-md shadow-accent/20 transition-all duration-[240ms] ease-out"
-        style={{
-          width: `calc(${100 / options.length}% - 0px)`,
-          left: `calc(${(selectedIndex * 100) / options.length}% + 0px)`,
-        }}
-      />
-      {options.map(opt => (
-        <button
-          key={String(opt.value)}
-          onClick={() => onChange(opt.value)}
-          className={`relative z-10 flex-1 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors duration-[240ms] cursor-pointer ${
-            opt.value === value ? 'text-surface-void' : 'text-ink-3 hover:text-ink-1'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div className="flex items-baseline gap-5 flex-wrap">
+      {options.map(opt => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={String(opt.value)}
+            onClick={() => onChange(opt.value)}
+            className={`relative pb-2 text-[15px] font-medium transition-colors cursor-pointer ${
+              active ? 'text-ink' : 'text-faded hover:text-ink'
+            }`}
+          >
+            {opt.label}
+            {active && (
+              <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-0 w-1.5 h-1.5 rounded-full bg-prime" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function typeSelectClass(type: PlayerType): string {
-  const base = 'appearance-none rounded-lg px-3 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full';
-  if (type === 'human') {
-    return `${base} bg-surface-base text-ink-2 border-ink-rule hover:border-ink-rule-strong`;
-  }
-  return `${base} bg-accent/15 text-accent border-accent-dim/30 hover:border-accent-dim/50`;
-}
-
-function handicapSelectClass(points: number): string {
-  const base = 'appearance-none rounded-lg px-2 py-2 pr-7 text-sm font-semibold border cursor-pointer focus:outline-none transition-all w-full text-center';
-  if (points === 0) {
-    return `${base} bg-transparent text-ink-4 border-ink-rule/30 hover:border-ink-rule-strong`;
-  }
-  return `${base} bg-surface-base text-ink-2 border-ink-rule hover:border-ink-rule-strong`;
-}
+const selectClass =
+  'appearance-none rounded-xl px-3 py-2 pr-7 text-sm font-medium border border-hair bg-transparent text-ink cursor-pointer focus:outline-none focus:border-faded transition-colors w-full';
 
 const chevron = (
-  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-ink-4">
+  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-faded">
     <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
   </div>
 );
 
 export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const t = useTranslations('newGame');
   const tc = useTranslations('common');
@@ -98,14 +85,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   const [joiningGame, setJoiningGame] = useState<string | null>(null);
   const [onlineError, setOnlineError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open) dialog.showModal();
-    else dialog.close();
-  }, [open]);
-
-  // Fetch open games when dialog opens in online mode
+  // Fetch open games when the sheet opens in online mode
   useEffect(() => {
     if (!open || mode !== 'online') return;
     setOnlineError(null);
@@ -189,7 +169,6 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   };
 
   const handleStart = () => {
-
     const aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = {};
     for (const p of players) {
       const type = playerTypes[p] ?? 'human';
@@ -200,16 +179,15 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
   };
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Sheet
+      open={open}
       onClose={onClose}
-      className="m-auto rounded-2xl p-0 shadow-2xl bg-surface-raised text-ink-1 max-w-lg w-full animate-dialog-in border-none outline-none"
+      ariaLabel={t('title')}
+      title={withStop(t('title'))}
     >
-      <div className="p-7 flex flex-col gap-7">
-        <h2 className="text-xl font-serif font-medium tracking-tight">{t('title')}</h2>
-
-        {/* Mode toggle */}
-        <SegmentedControl
+      <div className="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto scrollbar-subtle pr-1">
+        {/* Mode */}
+        <WordChoice
           options={[
             { value: 'local' as Mode, label: t('modeLocal') },
             { value: 'online' as Mode, label: t('modeOnline') },
@@ -221,99 +199,87 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
         {mode === 'local' ? (
           <>
             {/* Time per turn */}
-            <div className="flex flex-col gap-2">
-              <span className="text-sm text-ink-2">{t('timePerTurn')}</span>
-              <SegmentedControl
+            <div className="flex flex-col gap-1.5">
+              <span className="type-micro text-faded">{t('timePerTurn')}</span>
+              <WordChoice
                 options={TIME_PRESETS.map(p => ({ value: p.value, label: t(`timePreset.${p.labelKey}`) }))}
                 value={timeLimit}
                 onChange={setTimeLimit}
               />
             </div>
 
-            {/* Player table */}
-            <div className="flex flex-col gap-2">
-              <table className="w-full border-separate border-spacing-y-1">
-                <thead>
-                  <tr>
-                    <th className="text-sm font-normal text-ink-2 text-left pl-1 pb-1">{t('players')}</th>
-                    <th className="text-xs font-normal text-ink-3 text-left pl-2 pb-1">{t('type')}</th>
-                    <th className="text-xs font-normal text-ink-3 text-center pb-1 w-20">{t('handicap')}</th>
-                    <th className="w-[30px]" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {players.map((player, index) => {
-                    const config = PLAYER_CONFIG[player];
-                    const type = playerTypes[player] ?? 'human';
-                    const handicap = handicaps[player] ?? 0;
+            {/* Players */}
+            <div className="flex flex-col">
+              <div className="grid grid-cols-[1fr_auto_auto_28px] gap-2 pb-1.5">
+                <span className="type-micro text-faded">{t('players')}</span>
+                <span className="type-micro text-faded w-32">{t('type')}</span>
+                <span className="type-micro text-faded w-16 text-center">{t('handicap')}</span>
+                <span aria-hidden />
+              </div>
+              {players.map((player, index) => {
+                const config = PLAYER_CONFIG[player];
+                const type = playerTypes[player] ?? 'human';
+                const handicap = handicaps[player] ?? 0;
 
-                    return (
-                      <tr key={player} className="group">
-                        <td className="rounded-l-lg bg-surface-base/50 py-2.5 pl-3 pr-2">
-                          <div className="flex items-center gap-2.5">
-                            <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
-                            <span className="text-sm font-medium text-ink-1">{config.displayName}</span>
-                          </div>
-                        </td>
-                        <td className="bg-surface-base/50 py-2.5 px-2">
-                          <div className="relative">
-                            <select
-                              value={type}
-                              onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
-                              className={typeSelectClass(type)}
-                            >
-                              <option value="human">{t('typeHuman')}</option>
-                              <option value="beginner">{t('typeBeginner')}</option>
-                              <option value="advanced">{t('typeAdvanced')}</option>
-                              <option value="expert">{t('typeExpert')}</option>
-                            </select>
-                            {chevron}
-                          </div>
-                        </td>
-                        <td className="bg-surface-base/50 py-2.5 px-2 w-20">
-                          <div className="relative">
-                            <select
-                              value={handicap}
-                              onChange={e => {
-                                const pts = Number(e.target.value);
-                                setHandicaps(prev => {
-                                  const n = { ...prev };
-                                  if (pts === 0) delete n[player]; else n[player] = pts;
-                                  return n;
-                                });
-                              }}
-                              className={handicapSelectClass(handicap)}
-                            >
-                              {HANDICAP_OPTIONS.map(pts => (
-                                <option key={pts} value={pts}>{pts === 0 ? '—' : `+${pts}`}</option>
-                              ))}
-                            </select>
-                            {chevron}
-                          </div>
-                        </td>
-                        <td className="rounded-r-lg bg-surface-base/50 py-2.5 pr-2 w-[30px]">
-                          {index >= 2 ? (
-                            <button
-                              onClick={() => removePlayer(player)}
-                              className="p-1 rounded-md text-ink-4 hover:text-ink-2 hover:bg-surface-overlay transition-colors cursor-pointer"
-                            >
-                              <X size={14} />
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                return (
+                  <div key={player} className="grid grid-cols-[1fr_auto_auto_28px] gap-2 items-center py-2 border-t border-hair">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
+                      <span className="text-sm font-medium text-ink truncate">{config.displayName}</span>
+                    </div>
+                    <div className="relative w-32">
+                      <select
+                        value={type}
+                        onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
+                        className={selectClass}
+                      >
+                        <option value="human">{t('typeHuman')}</option>
+                        <option value="beginner">{t('typeBeginner')}</option>
+                        <option value="advanced">{t('typeAdvanced')}</option>
+                        <option value="expert">{t('typeExpert')}</option>
+                      </select>
+                      {chevron}
+                    </div>
+                    <div className="relative w-16">
+                      <select
+                        value={handicap}
+                        onChange={e => {
+                          const pts = Number(e.target.value);
+                          setHandicaps(prev => {
+                            const n = { ...prev };
+                            if (pts === 0) delete n[player]; else n[player] = pts;
+                            return n;
+                          });
+                        }}
+                        className={`${selectClass} text-center ${handicap === 0 ? 'text-faded' : ''}`}
+                      >
+                        {HANDICAP_OPTIONS.map(pts => (
+                          <option key={pts} value={pts}>{pts === 0 ? '·' : `+${pts}`}</option>
+                        ))}
+                      </select>
+                      {chevron}
+                    </div>
+                    <div>
+                      {index >= 2 && (
+                        <button
+                          onClick={() => removePlayer(player)}
+                          aria-label={`Remove ${config.displayName}`}
+                          className="w-7 h-7 flex items-center justify-center font-display text-lg text-faded hover:text-ink transition-colors cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
 
               {canAddPlayer && (
-                <button
-                  onClick={addPlayer}
-                  className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-ink-rule text-sm text-ink-4 hover:text-ink-2 hover:border-ink-rule-strong transition-colors cursor-pointer"
-                >
-                  <Plus size={14} /> {t('addPlayer')}
-                </button>
+                <div className="pt-3 border-t border-hair">
+                  <TextButton onClick={addPlayer} className="text-faded hover:text-ink">
+                    {t('addPlayer')}
+                  </TextButton>
+                </div>
               )}
             </div>
           </>
@@ -321,9 +287,9 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
           /* ── Online mode ── */
           <>
             {/* Player count */}
-            <div className="flex flex-col gap-2">
-              <span className="text-sm text-ink-2">{t('players')}</span>
-              <SegmentedControl
+            <div className="flex flex-col gap-1.5">
+              <span className="type-micro text-faded">{t('players')}</span>
+              <WordChoice
                 options={[
                   { value: 2, label: '2' },
                   { value: 3, label: '3' },
@@ -336,93 +302,72 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
             {/* Open games list */}
             {openGames.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-sm text-ink-2">{t('openMatches', { count: openGames.length })}</span>
+              <div className="flex flex-col">
+                <span className="type-micro text-faded pb-1.5">{t('openMatches', { count: openGames.length })}</span>
                 {openGames.map(game => (
-                  <div key={game.id} className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-base border border-ink-rule">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-ink-1">
+                  <div key={game.id} className="flex items-center justify-between gap-3 py-3 border-t border-hair">
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm font-medium text-ink truncate">
                         {game.creator.display_name || game.creator.username}
                       </span>
-                      <span className="text-xs text-ink-3">
+                      <span className="type-label text-faded">
                         {t('matchSummary', { count: game.player_count, joined: game.players_joined })}
                       </span>
                     </div>
-                    <button
+                    <TextButton
                       onClick={() => handleJoinOpen(game.invite_code)}
                       disabled={joiningGame === game.invite_code}
-                      className="px-4 py-1.5 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-sm shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
+                      arrow="forward"
+                      className="shrink-0 disabled:opacity-40"
                     >
                       {joiningGame === game.invite_code ? t('joining') : t('join')}
-                    </button>
+                    </TextButton>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col gap-2 p-4 rounded-xl bg-surface-base border border-ink-rule">
-                <p className="text-[13px] leading-[20px] text-ink-1">
-                  {t('noOpenMatchesTitle')}
-                </p>
-                <p className="text-[13px] leading-[20px] text-ink-3">
-                  {t('noOpenMatchesBody')}
-                </p>
+              <div className="border-t border-hair pt-3">
+                <p className="text-sm text-ink">{t('noOpenMatchesTitle')}</p>
+                <p className="type-label text-faded mt-1">{t('noOpenMatchesBody')}</p>
               </div>
             )}
 
             {!user && (
-              <p className="text-[13px] leading-[20px] text-ink-3 text-center">
-                {t('signInRequired')}
-              </p>
+              <p className="type-label text-faded">{t('signInRequired')}</p>
             )}
           </>
         )}
 
         {onlineError && mode === 'online' && (
-          <p className="text-sm text-sem-error text-center">{onlineError}</p>
+          <p className="type-label text-coral-deep">{onlineError}</p>
         )}
-
-        {/* Actions */}
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-ink-3 hover:bg-surface-base hover:text-ink-1 transition-colors cursor-pointer"
-          >
-            {tc('cancel')}
-          </button>
-          {mode === 'online' && !user ? (
-            <Link
-              href="/login?redirect=/"
-              className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all"
-            >
-              {tc('signIn')}
-            </Link>
-          ) : mode === 'online' ? (
-            <>
-              <button
-                onClick={() => handleCreateMatch(true)}
-                disabled={creatingMatch}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-surface-raised border border-ink-rule text-ink-1 hover:bg-surface-overlay transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <LinkIcon size={14} /> {t('inviteFriend')}
-              </button>
-              <button
-                onClick={() => handleCreateMatch(false)}
-                disabled={creatingMatch}
-                className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer disabled:opacity-50"
-              >
-                {creatingMatch ? t('creating') : t('createMatch')}
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={handleStart}
-              className="px-5 py-2 rounded-lg text-sm font-bold bg-accent text-surface-void hover:brightness-110 shadow-md shadow-accent/20 transition-all cursor-pointer"
-            >
-              {t('startGame')}
-            </button>
-          )}
-        </div>
       </div>
-    </dialog>
+
+      {/* Actions: one ink pill, everything else lowercase links */}
+      <div className="flex flex-col items-start gap-3.5 pt-6">
+        {mode === 'online' && !user ? (
+          <Link
+            href="/login?redirect=/"
+            className="inline-flex items-center justify-center rounded-full bg-ink text-paper font-display font-semibold h-11 px-6 text-base"
+          >
+            {tc('signIn')}
+          </Link>
+        ) : mode === 'online' ? (
+          <>
+            <PillButton small onClick={() => handleCreateMatch(false)} disabled={creatingMatch}>
+              {creatingMatch ? t('creating') : t('createMatch')}
+            </PillButton>
+            <TextButton onClick={() => handleCreateMatch(true)} disabled={creatingMatch} arrow="forward" className="disabled:opacity-40">
+              {t('inviteFriend')}
+            </TextButton>
+          </>
+        ) : (
+          <PillButton small onClick={handleStart}>{t('startGame')}</PillButton>
+        )}
+        <TextButton onClick={onClose} className="text-faded hover:text-ink">
+          {tc('cancel')}
+        </TextButton>
+      </div>
+    </Sheet>
   );
 }

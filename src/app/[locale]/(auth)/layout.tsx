@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-surface-void flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-paper flex items-center justify-center p-6">
       {children}
     </div>
   );

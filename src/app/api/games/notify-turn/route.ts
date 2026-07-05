@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 
   await sendPushToUser(admin, opponent, {
     title: 'Your turn',
-    body: `${moverName} moved — your turn in Kakomi.`,
+    body: `${moverName} moved. Your turn in kakomi.`,
     data: { gameId: String(gameId) },
   });
 
