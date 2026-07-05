@@ -20,7 +20,7 @@ export function MobileNav({ onMenu }: MobileNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const tabClass = (active: boolean) =>
-    `relative flex flex-col items-center text-[15px] font-medium pb-2 pt-3 min-w-[48px] transition-colors ${
+    `relative flex flex-col items-center text-[15px] font-medium pb-4 pt-3 min-w-[48px] transition-colors ${
       active ? 'text-ink' : 'text-faded'
     }`;
 
@@ -54,7 +54,7 @@ export function MobileNav({ onMenu }: MobileNavProps) {
           <button
             onClick={onMenu ?? (() => setMenuOpen(true))}
             aria-label="Menu"
-            className="type-num text-[22px] leading-none text-faded hover:text-ink pb-2 pt-3 min-w-[48px] cursor-pointer tracking-wider"
+            className="type-num text-[22px] leading-none text-faded hover:text-ink pb-4 pt-3 min-w-[48px] cursor-pointer tracking-wider"
           >
             ···
           </button>

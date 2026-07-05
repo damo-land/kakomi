@@ -15,6 +15,7 @@ import { Signup } from './routes/Signup';
 import { Onboarding } from './routes/Onboarding';
 import { Callback } from './routes/Callback';
 import { About } from './routes/About';
+import { Rules } from './routes/Rules';
 import { Leaderboard } from './routes/Leaderboard';
 import { Profile } from './routes/Profile';
 import { ProfileUser } from './routes/ProfileUser';
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
       },
       { path: '/callback', element: <Callback /> },
       { path: '/about', element: <About /> },
+      { path: '/rules', element: <Rules /> },
       { path: '/leaderboard', element: <Leaderboard /> },
       { path: '/profile', element: <Profile /> },
       { path: '/profile/:username', element: <ProfileUser /> },

@@ -11,7 +11,6 @@ import { useAI } from '@/hooks/useAI';
 import { useLocalGameRecorder } from '@/hooks/useLocalGameRecorder';
 import { Board } from './Board';
 import { GameHead, PlayerRows } from './InfoPanel';
-import { RulesPanel } from './RulesPanel';
 import { NewGameDialog } from './NewGameDialog';
 import { GameOverPanel } from './GameOverPanel';
 import { MoveHistory } from './MoveHistory';
@@ -19,7 +18,6 @@ import { MenuSheet } from './MenuSheet';
 import { Sheet } from './brand/Sheet';
 import { Wordmark } from './brand/Wordmark';
 import { PillButton } from './brand/PillButton';
-import { TextButton } from './brand/TextLink';
 import { useGameAnalysis } from '@/hooks/useGameAnalysis';
 import { PLAYER_CONFIG, type Pos, type WallAction, type Handicaps, type PlayerColor, type AIDifficulty, type PlayerAction } from '@/lib/types';
 import type { ConnectionStatus } from '@/hooks/useMultiplayerSync';
@@ -53,7 +51,6 @@ interface GameProps {
 export function Game({ online }: GameProps) {
   const { state, placeStone, selectPiece, moveTo, buildWall, reselectPiece, undo, redo, tickTimer, timeout, newGame, aiMove, aiPlace, resign } = useGameStore();
   const { user, profile } = useAuth();
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [newGameOpen, setNewGameOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const searchParams = useSearchParams();
@@ -84,8 +81,8 @@ export function Game({ online }: GameProps) {
 
   const isAITurn = state.aiConfig[state.currentPlayer] !== undefined;
   const timerPaused = isOnline
-    ? !online.isMyTurn || rulesOpen || newGameOpen || menuOpen
-    : rulesOpen || newGameOpen || menuOpen;
+    ? !online.isMyTurn || newGameOpen || menuOpen
+    : newGameOpen || menuOpen;
 
   // In online games the timer only runs on our own turn, so a timeout means we
   // ran out of time — resign rather than auto-resolve (which would never be
@@ -208,22 +205,35 @@ export function Game({ online }: GameProps) {
     );
   })() : null;
 
-  // Actions: lowercase words, never icons. Undo/redo for bot games, resign otherwise.
+  // Actions: outlined pill buttons, lowercase words. Undo/redo for bot games,
+  // resign otherwise.
+  const actionBtn = 'inline-flex items-center justify-center rounded-full border h-10 px-5 text-sm font-medium cursor-pointer transition-colors active:scale-[0.97] disabled:opacity-30 disabled:cursor-default';
   const actionRow = !isFinished && (
-    <div className="flex items-center gap-5 w-full">
+    <div className="flex items-center gap-3 w-full">
       {showUndoRedo ? (
         <>
-          <TextButton onClick={undo} disabled={state.history.length === 0} className="disabled:opacity-30 disabled:cursor-default">
+          <button
+            onClick={undo}
+            disabled={state.history.length === 0}
+            className={`${actionBtn} border-hair text-ink hover:bg-wash hover:border-faded disabled:hover:bg-transparent`}
+          >
             undo
-          </TextButton>
-          <TextButton onClick={redo} disabled={state.future.length === 0} className="disabled:opacity-30 disabled:cursor-default">
+          </button>
+          <button
+            onClick={redo}
+            disabled={state.future.length === 0}
+            className={`${actionBtn} border-hair text-ink hover:bg-wash hover:border-faded disabled:hover:bg-transparent`}
+          >
             redo
-          </TextButton>
+          </button>
         </>
       ) : (
-        <TextButton onClick={handleResign} className="text-faded hover:text-coral-deep">
+        <button
+          onClick={handleResign}
+          className={`${actionBtn} border-hair text-faded hover:text-coral-deep hover:border-coral`}
+        >
           resign
-        </TextButton>
+        </button>
       )}
     </div>
   );
@@ -305,7 +315,9 @@ export function Game({ online }: GameProps) {
             {connectionIndicator && <div className="pt-1 pl-3">{connectionIndicator}</div>}
           </div>
 
-          <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+          <div className="w-full flex justify-center mt-8 mb-8">
+            <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+          </div>
 
           <div className="w-full max-w-md flex flex-col gap-4">
             {!isFinished && (
@@ -324,13 +336,11 @@ export function Game({ online }: GameProps) {
       )}
 
       {/* Overlays: one sheet language */}
-      <RulesPanel open={rulesOpen} onClose={() => setRulesOpen(false)} />
       <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={handleStartGame} />
       <MenuSheet
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onNewMatch={handleNewGame}
-        onRules={() => setRulesOpen(true)}
       />
 
       {/* Player left (online only) */}
