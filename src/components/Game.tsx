@@ -211,10 +211,11 @@ export function Game({ online }: GameProps) {
   })() : null;
 
   // Actions: outlined pill buttons, lowercase words. Undo/redo for bot games,
-  // resign otherwise.
+  // resign otherwise. Centered directly under the board on mobile (the Go-app
+  // convention: controls at the board's bottom edge, never in the scroll tail).
   const actionBtn = 'inline-flex items-center justify-center rounded-full border h-10 px-5 text-sm font-medium cursor-pointer transition-colors active:scale-[0.97] disabled:opacity-30 disabled:cursor-default';
-  const actionRow = !isFinished && (
-    <div className="flex items-center gap-3 w-full">
+  const actionRow = (centered = false) => !isFinished && (
+    <div className={`flex items-center gap-3 ${centered ? 'justify-center' : 'w-full'}`}>
       {showUndoRedo ? (
         <>
           <button
@@ -301,7 +302,7 @@ export function Game({ online }: GameProps) {
                   <>
                     <GameHead state={state} isAIThinking={isAIThinking} paused={!!(online && !online.isMyTurn)} />
                     <PlayerRows state={state} />
-                    {actionRow}
+                    {actionRow()}
                     <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
                   </>
                 )}
@@ -310,7 +311,7 @@ export function Game({ online }: GameProps) {
           </div>
         </div>
       ) : (
-        /* ── Mobile: eyebrow → headline → rule → board → rows → actions ── */
+        /* ── Mobile: eyebrow → headline → rule → board → actions → rows ── */
         <>
         <div className="flex-1 flex flex-col items-center gap-4 px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10">
           <div className="w-full max-w-md flex items-start justify-between">
@@ -320,15 +321,15 @@ export function Game({ online }: GameProps) {
             {connectionIndicator && <div className="pt-1 pl-3">{connectionIndicator}</div>}
           </div>
 
-          <div className="w-full flex justify-center mt-8 mb-8">
+          <div className="w-full flex flex-col items-center gap-5 mt-8 mb-8">
             <Board state={state} onCellClick={handleCellClick} onWallClick={handleWallClick} />
+            {actionRow(true)}
           </div>
 
           <div className="w-full max-w-md flex flex-col gap-4">
             {!isFinished && (
               <>
                 <PlayerRows state={state} />
-                {actionRow}
                 <MoveHistory moveLog={state.moveLog} players={state.players} boardSize={state.boardSize} playerNames={playerNames} />
               </>
             )}

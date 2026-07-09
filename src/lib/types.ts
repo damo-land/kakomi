@@ -162,6 +162,12 @@ export interface GameSnapshot {
   influenceHistoryLength: number;
   boardHistoryLength: number;
   moveLog: MoveLogEntry[];
+  /** Only on redo-stack snapshots (created by UNDO): full copies of the
+   *  analysis arrays at that moment. UNDO truncates the live arrays, so a
+   *  later REDO cannot rebuild them from lengths alone. */
+  scoreHistoryData?: Array<Partial<Record<PlayerColor, number>>>;
+  influenceHistoryData?: Array<Partial<Record<PlayerColor, number>>>;
+  boardHistoryData?: Cell[][][];
 }
 
 export function posKey(p: Pos): string {

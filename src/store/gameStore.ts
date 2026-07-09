@@ -498,8 +498,15 @@ function reducer(state: GameState, action: Action): GameState {
     case 'UNDO': {
       if (state.history.length === 0) return state;
 
-      // Push current state to future for redo
-      const future = [...state.future, createSnapshot(state)];
+      // Push current state to future for redo. Carry full copies of the
+      // analysis arrays: this undo truncates the live ones, and redo cannot
+      // re-extend them from lengths alone.
+      const future = [...state.future, {
+        ...createSnapshot(state),
+        scoreHistoryData: [...state.scoreHistory],
+        influenceHistoryData: [...state.influenceHistory],
+        boardHistoryData: [...state.boardHistory],
+      }];
 
       // Pop snapshots, skipping consecutive AI turns (selecting or placing) at the end
       // of history. This ensures a single undo always lands on a human player's turn.
@@ -548,7 +555,14 @@ function reducer(state: GameState, action: Action): GameState {
         winner: null,
         territories: emptyTerritories,
         neutralLocked: new Set<string>(),
-        turnTimeRemaining: state.turnTimeLimit,
+        // Undoing within your own turn (moving/walling → back to selecting)
+        // keeps the running clock; a refill there would be free thinking time.
+        // Undoing a completed turn starts the turn over: full clock.
+        turnTimeRemaining:
+          snapshot.currentPlayer === state.currentPlayer &&
+          (state.phase === 'moving' || state.phase === 'walling')
+            ? state.turnTimeRemaining
+            : state.turnTimeLimit,
         scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
         influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
         boardHistory: state.boardHistory.slice(0, snapshot.boardHistoryLength),
@@ -559,6 +573,10 @@ function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'REDO': {
+      // Note: if the undo was pressed during a bot's turn, the redo snapshot
+      // is the position with the bot to move — the bot re-thinks from there
+      // and may choose a different reply. Snapshots store positions, not the
+      // bot's (not-yet-made) choice; this is inherent and intended.
       if (state.future.length === 0) return state;
       const snapshot = state.future[state.future.length - 1];
       const newFuture = state.future.slice(0, -1);
@@ -595,9 +613,11 @@ function reducer(state: GameState, action: Action): GameState {
         territories: emptyTerritories,
         neutralLocked: new Set<string>(),
         turnTimeRemaining: state.turnTimeLimit,
-        scoreHistory: state.scoreHistory.slice(0, snapshot.scoreHistoryLength),
-        influenceHistory: state.influenceHistory.slice(0, snapshot.influenceHistoryLength),
-        boardHistory: state.boardHistory.slice(0, snapshot.boardHistoryLength),
+        // Prefer the full copies carried by the undo that created this
+        // snapshot; the live arrays were truncated and can't be re-extended.
+        scoreHistory: (snapshot.scoreHistoryData ?? state.scoreHistory).slice(0, snapshot.scoreHistoryLength),
+        influenceHistory: (snapshot.influenceHistoryData ?? state.influenceHistory).slice(0, snapshot.influenceHistoryLength),
+        boardHistory: (snapshot.boardHistoryData ?? state.boardHistory).slice(0, snapshot.boardHistoryLength),
       };
 
       updateTerritoryAndScores(newState);
