@@ -78,13 +78,16 @@ static std::vector<TrainingExample> run_episode_impl(
         if (episode_step > MAX_MOVES) return {};
 
         Board canonical = game.getCanonicalForm(board, cur_player);
-        float temp = (episode_step < temp_threshold) ? 1.0f : 0.0f;
 
         bool use_full = uniform(rng) < playout_cap_prob;
         int sims = use_full ? full_sims : fast_sims;
 
+        // The training target is ALWAYS the full improved policy (temp=1).
+        // Temperature only affects move SELECTION below — storing a temp=0
+        // one-hot as the target would throw away the search's distribution
+        // information for every move past temp_threshold.
         float pi[ACTION_SIZE];
-        mcts.getActionProb(canonical, temp, sims, pi);
+        mcts.getActionProb(canonical, 1.0f, sims, pi);
 
         // Check valid
         float pi_sum = 0.0f;
@@ -114,13 +117,20 @@ static std::vector<TrainingExample> run_episode_impl(
         rec.sym_idx = sym_idx;
         records.push_back(rec);
 
-        // Sample action from policy
-        float r = uniform(rng);
-        float cumsum = 0.0f;
+        // Select action: sample for exploration early, argmax after threshold
         int action = 0;
-        for (int a = 0; a < ACTION_SIZE; ++a) {
-            cumsum += pi[a];
-            if (cumsum >= r) { action = a; break; }
+        if (episode_step < temp_threshold) {
+            float r = uniform(rng) * pi_sum;  // scale by sum to absorb float rounding
+            float cumsum = 0.0f;
+            for (int a = 0; a < ACTION_SIZE; ++a) {
+                cumsum += pi[a];
+                if (cumsum >= r) { action = a; break; }
+            }
+        } else {
+            float best = -1.0f;
+            for (int a = 0; a < ACTION_SIZE; ++a) {
+                if (pi[a] > best) { best = pi[a]; action = a; }
+            }
         }
 
         auto [next_board, next_player] = game.getNextState(board, cur_player, action);
@@ -134,10 +144,6 @@ static std::vector<TrainingExample> run_episode_impl(
             float ownership[N * N];
             compute_final_ownership(board, ownership);
             int score_diff = compute_final_score(board);
-
-            // Max possible territory
-            int max_territory = N * N - board.stone_count();
-            if (max_territory <= 0) max_territory = 1;
 
             std::vector<TrainingExample> examples;
             examples.reserve(records.size());
@@ -162,18 +168,13 @@ static std::vector<TrainingExample> run_episode_impl(
                 for (int i = 0; i < N * N; ++i)
                     ex.ownership[i] = own_transformed[i] * player_sign;
 
-                // Value target: 50% binary + 50% score margin
+                // Value target: pure game result (win probability signal).
+                // Score margin lives in the dedicated score head — mixing it
+                // into the value target makes the net maximize territory
+                // instead of win probability.
                 float binary_outcome = result;
                 if (rec.player != cur_player) binary_outcome = -binary_outcome;
-                // Handle the alternation: result is from curPlayer's perspective
-                // If rec.player == curPlayer, binary = result
-                // If rec.player != curPlayer, binary = -result
-                // But we need to handle the sign flip like Python:
-                // binary_outcome = r * ((-1) ** (x[1] != curPlayer))
-                // When x[1] != curPlayer: multiply by -1
-                float score_margin = std::max(-1.0f, std::min(1.0f,
-                    static_cast<float>(score_diff * player_sign) / max_territory));
-                ex.value = 0.5f * binary_outcome + 0.5f * score_margin;
+                ex.value = binary_outcome;
 
                 ex.score = static_cast<float>(score_diff * player_sign);
 

@@ -23,7 +23,7 @@ PYBIND11_MODULE(wallgo_native, m) {
         .def("hash", &Board::hash)
         .def("check_game_end", &Board::check_game_end)
         .def("determine_winner", &Board::determine_winner,
-             py::arg("komi") = 1.5f)
+             py::arg("komi") = 0.0f)
 
         // Expose arrays as numpy views
         .def_property("stones",

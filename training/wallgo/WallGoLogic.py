@@ -314,10 +314,12 @@ class Board:
 
         return True
 
-    def determine_winner(self, komi: float = 1.5) -> int:
+    def determine_winner(self, komi: float = 0.0) -> int:
         """
         Return +1 if player 1 wins, -1 if player 2 wins, 0 for draw.
-        Winner by territory count with komi for P2, tiebreak by largest single region.
+        Winner by territory count, tiebreak by largest single region.
+        komi defaults to 0 to match the app (src/utils/game.ts determineWinner
+        has no komi) — training must optimize the exact game the app scores.
         """
         scores = self.get_scores()
         s1 = scores.get(1, 0)

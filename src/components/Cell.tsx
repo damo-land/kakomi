@@ -147,41 +147,43 @@ export function Cell({
         ${isLegalMove && !isSelected ? 'cursor-pointer' : ''}
       `}
     >
-      {/* Territory: one claimed cell, one faint dot in the owner's colour.
+      {/* Territory: a claimed cell fills with a tint of the owner's colour.
           Reads quiet while the game runs, fills the board at the end. */}
       {!cell.stone && territoryOwner && (
         <div
           aria-hidden
-          className="absolute rounded-full animate-dot-pop pointer-events-none"
+          className="absolute inset-0 animate-dot-pop pointer-events-none"
           style={{
-            width: '18%',
-            height: '18%',
             backgroundColor: PLAYER_CONFIG[territoryOwner].cssVar,
-            opacity: isFinished ? 0.6 : 0.3,
+            opacity: isFinished ? 0.4 : 0.22,
             animationDelay: `${((x + y) % 7) * 20}ms`,
           }}
         />
       )}
+      {/* Dead cells (locked, no owner): a flat grey wash, clearly not a seat colour */}
       {!cell.stone && !territoryOwner && isNeutralLocked && (
         <div
           aria-hidden
-          className="absolute rounded-full bg-faint pointer-events-none"
-          style={{ width: '18%', height: '18%' }}
+          className="absolute inset-0 pointer-events-none"
+          style={{ backgroundColor: 'var(--faded)', opacity: isFinished ? 0.25 : 0.15 }}
         />
       )}
 
       {/* Placed walls: square-cornered bars that Draw along their length */}
+      {/* Each edge sits centred in the 4px grid gap (offset 3.5px, 3px thick) so the
+          copies drawn by both neighbouring cells coincide as a single thin bar;
+          the 2px end extensions join collinear segments across the gap. */}
       {walls.top.owner && walls.top.owner !== 'edge' && (
-        <div className={`absolute -top-[2.5px] -left-px -right-px h-[5px] ${wallColorClass(walls.top)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
+        <div className={`absolute -top-[3.5px] -left-[2px] -right-[2px] h-[3px] ${wallColorClass(walls.top)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
       )}
       {walls.bottom.owner && walls.bottom.owner !== 'edge' && (
-        <div className={`absolute -bottom-[2.5px] -left-px -right-px h-[5px] ${wallColorClass(walls.bottom)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
+        <div className={`absolute -bottom-[3.5px] -left-[2px] -right-[2px] h-[3px] ${wallColorClass(walls.bottom)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw origin-left`} />
       )}
       {walls.left.owner && walls.left.owner !== 'edge' && (
-        <div className={`absolute -top-px -left-[2.5px] -bottom-px w-[5px] ${wallColorClass(walls.left)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
+        <div className={`absolute -top-[2px] -left-[3.5px] -bottom-[2px] w-[3px] ${wallColorClass(walls.left)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
       )}
       {walls.right.owner && walls.right.owner !== 'edge' && (
-        <div className={`absolute -top-px -right-[2.5px] -bottom-px w-[5px] ${wallColorClass(walls.right)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
+        <div className={`absolute -top-[2px] -right-[3.5px] -bottom-[2px] w-[3px] ${wallColorClass(walls.right)} rounded-[1.5px] z-10 pointer-events-none animate-wall-draw-y origin-top`} />
       )}
 
       {/* Legal move: a hollow faint dot (the empty mark) */}
@@ -221,16 +223,16 @@ export function Cell({
       {showWallButtons && (
         <>
           {legalWallSides.includes('top') && (
-            <div className={`absolute -top-[2.5px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
+            <div className={`absolute -top-[3.5px] left-[10%] right-[10%] h-[3px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('bottom') && (
-            <div className={`absolute -bottom-[2.5px] left-[10%] right-[10%] h-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
+            <div className={`absolute -bottom-[3.5px] left-[10%] right-[10%] h-[3px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('left') && (
-            <div className={`absolute -left-[2.5px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
+            <div className={`absolute -left-[3.5px] top-[10%] bottom-[10%] w-[3px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
           {legalWallSides.includes('right') && (
-            <div className={`absolute -right-[2.5px] top-[10%] bottom-[10%] w-[5px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
+            <div className={`absolute -right-[3.5px] top-[10%] bottom-[10%] w-[3px] ${wallBtnColor} rounded-[1.5px] z-10 pointer-events-none opacity-70`} />
           )}
 
           {/* Diamond hit zones — each covers from cell center outward, 45° corner cuts prevent overlap */}

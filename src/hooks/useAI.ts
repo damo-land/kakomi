@@ -1,15 +1,23 @@
 import { useEffect, useRef } from 'react';
 import { AIDifficulty, GameState, PlayerColor } from '@/lib/types';
-import { computeAIMove, computeAIPlacement, computeExpertMove } from '@/lib/ai';
+import { computeAIMove, computeAIPlacement, computeExpertMove, computeExpertPlacement } from '@/lib/ai';
 
 interface UseAIOptions {
   state: GameState;
   onAIMove: (action: ReturnType<typeof computeAIMove>) => void;
   onAIPlace: (pos: ReturnType<typeof computeAIPlacement>) => void;
+  /** Called instead of onAIMove when the AI concedes a lost game. */
+  onAIResign?: (player: PlayerColor) => void;
 }
 
-export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
+// AI resigns after this many consecutive turns with root value below threshold
+const RESIGN_VALUE_THRESHOLD = -0.9;
+const RESIGN_CONSECUTIVE_TURNS = 3;
+
+export function useAI({ state, onAIMove, onAIPlace, onAIResign }: UseAIOptions) {
   const pendingRef = useRef(false);
+  // Consecutive hopeless-value counter per AI player (expert only)
+  const lowValueTurnsRef = useRef<Partial<Record<PlayerColor, number>>>({});
 
   const aiDifficulty = state.aiConfig[state.currentPlayer] as AIDifficulty | undefined;
   const isAITurn = aiDifficulty !== undefined;
@@ -29,29 +37,45 @@ export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
       if (aiDifficulty === 'expert') {
         // Expert uses async neural network inference
         let cancelled = false;
+        const aiPlayer = state.currentPlayer;
         const delay = 500 + Math.random() * 300;
         const timer = setTimeout(() => {
           computeExpertMove(
             state.board,
-            state.currentPlayer,
+            aiPlayer,
             state.players,
-          ).then(action => {
-            if (!cancelled) {
-              if (action) {
-                onAIMove(action);
+            state.handicaps,
+          ).then(({ action, value }) => {
+            if (cancelled) return;
+
+            if (action) {
+              // Resign when the search says the game is lost for several
+              // consecutive turns (only in local games — online games have
+              // no AI seats).
+              if (value !== null && value < RESIGN_VALUE_THRESHOLD) {
+                const low = (lowValueTurnsRef.current[aiPlayer] ?? 0) + 1;
+                lowValueTurnsRef.current[aiPlayer] = low;
+                if (low >= RESIGN_CONSECUTIVE_TURNS && onAIResign && state.mode === 'local') {
+                  onAIResign(aiPlayer);
+                  pendingRef.current = false;
+                  return;
+                }
               } else {
-                // Neural net returned null — fall back to advanced
-                onAIMove(computeAIMove(state.board, state.currentPlayer, state.players, 'advanced'));
+                lowValueTurnsRef.current[aiPlayer] = 0;
               }
-              pendingRef.current = false;
+              onAIMove(action);
+            } else {
+              // Neural net returned null — fall back to advanced
+              onAIMove(computeAIMove(state.board, aiPlayer, state.players, 'advanced'));
             }
+            pendingRef.current = false;
           }).catch((err) => {
             console.error('Expert AI failed, falling back to advanced:', err);
             // Fall back to advanced if neural net fails
             if (!cancelled) {
               const action = computeAIMove(
                 state.board,
-                state.currentPlayer,
+                aiPlayer,
                 state.players,
                 'advanced',
               );
@@ -87,6 +111,36 @@ export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
 
     if (state.phase === 'placing') {
       pendingRef.current = true;
+
+      if (aiDifficulty === 'expert') {
+        // Expert placement: neural placement head when enabled
+        // (falls back to the heuristic inside computeExpertPlacement)
+        let cancelled = false;
+        const delay = 300 + Math.random() * 200;
+        const timer = setTimeout(() => {
+          computeExpertPlacement(
+            state.board,
+            state.currentPlayer,
+            state.players,
+          ).then(pos => {
+            if (!cancelled) {
+              onAIPlace(pos);
+              pendingRef.current = false;
+            }
+          }).catch(() => {
+            if (!cancelled) {
+              onAIPlace(computeAIPlacement(state.board, state.currentPlayer, state.players));
+              pendingRef.current = false;
+            }
+          });
+        }, delay);
+        return () => {
+          clearTimeout(timer);
+          cancelled = true;
+          pendingRef.current = false;
+        };
+      }
+
       const delay = 300 + Math.random() * 200;
       const timer = setTimeout(() => {
         const pos = computeAIPlacement(
@@ -102,7 +156,7 @@ export function useAI({ state, onAIMove, onAIPlace }: UseAIOptions) {
         pendingRef.current = false;
       };
     }
-  }, [state.phase, state.currentPlayer, isAITurn, state.board, state.players, aiDifficulty, onAIMove, onAIPlace]);
+  }, [state.phase, state.currentPlayer, isAITurn, state.board, state.players, state.handicaps, state.mode, aiDifficulty, onAIMove, onAIPlace, onAIResign]);
 
   return { isAIThinking: isAITurn && (state.phase === 'selecting' || state.phase === 'placing') };
 }

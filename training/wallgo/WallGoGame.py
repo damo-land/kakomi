@@ -351,7 +351,7 @@ class WallGoGame(Game):
             return b, (player if next_sign > 0 else -player)
 
         # Movement action: move a stone then place a wall on one side of the
-        # destination cell. Standard turn alternation.
+        # destination cell.
         stone_idx, dest_y, dest_x, wall_side = decode_move(action)
         stones = b.get_player_stones(player)
         if stone_idx >= len(stones):
@@ -361,6 +361,14 @@ class WallGoGame(Game):
         b.stones[src_y][src_x] = 0
         b.stones[dest_y][dest_x] = player
         b.place_wall(dest_x, dest_y, wall_side, player)
+
+        # Turn sequencing matches the app (gameStore.advanceTurn):
+        # game-end check first, then a blocked opponent passes back.
+        # Both blocked is terminal — getGameEnded handles that case.
+        if b.check_game_end():
+            return b, -player
+        if not b.player_has_actions(-player) and b.player_has_actions(player):
+            return b, player
         return b, -player
 
     def getValidMoves(self, board: Board, player: int) -> np.ndarray:
@@ -401,9 +409,17 @@ class WallGoGame(Game):
         return valids
 
     def getGameEnded(self, board: Board, player: int):
-        """0 if not ended; +1 / -1 if player won/lost; 1e-4 for draw."""
-        if not board.check_game_end():
+        """0 if not ended; +1 / -1 if player won/lost; 1e-4 for draw.
+
+        Ends on the territorial condition, or when NO player can act
+        (matches gameStore.advanceTurn's all-blocked finish).
+        Placement phase never ends the game.
+        """
+        if is_placement_phase(board):
             return 0
+        if not board.check_game_end():
+            if board.player_has_actions(1) or board.player_has_actions(-1):
+                return 0
         winner = board.determine_winner()
         if winner == 0:
             return 1e-4

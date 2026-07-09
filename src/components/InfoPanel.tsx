@@ -125,7 +125,8 @@ export function GameHead({ state, isAIThinking, paused = false }: InfoPanelProps
       <div className="mt-3">
         <Rule draw={false} />
       </div>
-      {hint && <p className="type-label text-faded mt-2.5">{hint}</p>}
+      {/* Always rendered so the board doesn't jump when the hint comes and goes */}
+      <p className="type-label text-faded mt-2.5">{hint ?? '\u00A0'}</p>
     </div>
   );
 }

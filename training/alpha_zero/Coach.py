@@ -157,12 +157,15 @@ def _run_episode(game, nnet, args, rng=None):
             return []
 
         canonicalBoard = game.getCanonicalForm(board, curPlayer)
-        temp = int(episodeStep < args.tempThreshold)
 
         use_full = rng.random() < playout_cap_prob
         sims = full_sims if use_full else fast_sims
 
-        pi = mcts.getActionProb(canonicalBoard, temp=temp, num_sims=sims)
+        # The training target is ALWAYS the full improved policy (temp=1).
+        # Temperature only affects move SELECTION below — storing a temp=0
+        # one-hot as the target would throw away the search's distribution
+        # information for every move past tempThreshold.
+        pi = mcts.getActionProb(canonicalBoard, temp=1, num_sims=sims)
         if np.sum(pi) < 1e-8:
             return []  # no valid moves in a non-terminal state — discard episode
         # Sample 1 random symmetry (not all 8) for genuine data diversity.
@@ -173,7 +176,10 @@ def _run_episode(game, nnet, args, rng=None):
         b, p = sym[sym_idx]
         trainExamples.append([b, curPlayer, p if use_full else None, sym_idx])
 
-        action = rng.choice(len(pi), p=pi)
+        if episodeStep < args.tempThreshold:
+            action = rng.choice(len(pi), p=pi)
+        else:
+            action = int(np.argmax(pi))
         board, curPlayer = game.getNextState(board, curPlayer, action)
 
         r = game.getGameEnded(board, curPlayer)
@@ -184,9 +190,6 @@ def _run_episode(game, nnet, args, rng=None):
             # Get symmetry coord functions for transforming ownership
             from wallgo.WallGoGame import SYMMETRY_FNS
             n = board.size
-
-            # Max possible territory: empty cells only (stones never count as territory)
-            max_territory = n * n - board.stone_count()
 
             results = []
             for x in trainExamples:
@@ -202,11 +205,11 @@ def _run_episode(game, nnet, args, rng=None):
                         own_transformed[ny][nx] = ownership[y][xc]
                 own_transformed = own_transformed * player_sign
 
-                # Value target: 50% binary outcome + 50% normalized score margin.
-                # The score margin gives richer gradient signal, especially for close games.
-                binary_outcome = float(r * ((-1) ** (x[1] != curPlayer)))
-                score_margin = float(np.clip(score_diff * player_sign / max_territory, -1.0, 1.0))
-                value_target = 0.5 * binary_outcome + 0.5 * score_margin
+                # Value target: pure game result (win probability signal).
+                # Score margin lives in the dedicated score head — mixing it
+                # into the value target makes the net maximize territory
+                # instead of win probability.
+                value_target = float(r * ((-1) ** (x[1] != curPlayer)))
 
                 results.append((
                     x[0],                                  # board tensor (already transformed)

@@ -105,10 +105,15 @@ export function Game({ online }: GameProps) {
     if (pos) aiPlace(pos);
   }, [aiPlace]);
 
+  const handleAIResign = useCallback((player: PlayerColor) => {
+    resign(player);
+  }, [resign]);
+
   const { isAIThinking } = useAI({
     state,
     onAIMove: handleAIMove,
     onAIPlace: handleAIPlace,
+    onAIResign: handleAIResign,
   });
 
   // Record completed local games to the user's profile

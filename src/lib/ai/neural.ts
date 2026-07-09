@@ -201,6 +201,12 @@ function bfsReachability(board: Cell[][], player: PlayerColor): number[][] {
   return dist;
 }
 
+/**
+ * Model version — bump whenever public/wallgo_7x7.onnx is replaced, so
+ * browsers fetch the new weights instead of serving a stale cached model.
+ */
+export const MODEL_VERSION = '8m-iter500';
+
 /** ONNX inference session — loaded lazily on first use. */
 let sessionPromise: Promise<import('onnxruntime-web').InferenceSession> | null = null;
 
@@ -210,7 +216,7 @@ async function getSession(): Promise<import('onnxruntime-web').InferenceSession>
       const ort = await import('onnxruntime-web');
       // Disable WASM threading to avoid worker issues in Next.js
       ort.env.wasm.numThreads = 1;
-      return ort.InferenceSession.create('/wallgo_7x7.onnx');
+      return ort.InferenceSession.create(`/wallgo_7x7.onnx?v=${MODEL_VERSION}`);
     })();
   }
   return sessionPromise;

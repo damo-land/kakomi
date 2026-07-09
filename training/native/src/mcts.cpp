@@ -251,6 +251,11 @@ void MCTS::gumbelSearch(const Board& board, uint64_t root_hash,
 // Tree search (recursive)
 // ---------------------------------------------------------------------------
 
+// Returns the value of `board` from the perspective of the player to move
+// at this node. Callers negate only when the player actually changes —
+// Wall Go is NOT strictly alternating (placement order R,B,B,R has B moving
+// twice, and a blocked opponent passes), so an unconditional negamax flip
+// would invert values on those edges.
 float MCTS::search(const Board& board, int forced_action) {
     uint64_t hash = game_.boardHash(board);
 
@@ -258,7 +263,7 @@ float MCTS::search(const Board& board, int forced_action) {
 
     // Check terminal
     if (it != tree_.end() && it->second.game_ended != 0.0f) {
-        return -it->second.game_ended;
+        return it->second.game_ended;
     }
     if (it == tree_.end()) {
         // First visit — check terminal
@@ -266,7 +271,7 @@ float MCTS::search(const Board& board, int forced_action) {
         if (ended != 0.0f) {
             auto& node = tree_[hash];
             node.game_ended = ended;
-            return -ended;
+            return ended;
         }
     }
 
@@ -319,7 +324,7 @@ float MCTS::search(const Board& board, int forced_action) {
         }
 
         node.Ns = 0;
-        return -v;
+        return v;
     }
 
     // Pick action
@@ -332,7 +337,10 @@ float MCTS::search(const Board& board, int forced_action) {
     auto [next_board, next_player] = game_.getNextState(board, 1, a);
     Board canonical = game_.getCanonicalForm(next_board, next_player);
 
-    float v = search(canonical);
+    float v_child = search(canonical);
+    // next_player == 1 means the same player moves again (double placement
+    // or opponent pass) — child value is already from our perspective.
+    float v = (next_player == 1) ? v_child : -v_child;
 
     // Update stats
     auto& node = tree_[hash];
@@ -344,7 +352,7 @@ float MCTS::search(const Board& board, int forced_action) {
     node.Nsa[a]++;
     node.Ns++;
 
-    return -v;
+    return v;
 }
 
 // ---------------------------------------------------------------------------

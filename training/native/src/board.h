@@ -77,7 +77,8 @@ struct Board {
 
     bool player_has_actions(int player) const;
     bool check_game_end() const;
-    int determine_winner(float komi = 1.5f) const;
+    // komi = 0 to match the app's determineWinner (no komi in src/utils/game.ts)
+    int determine_winner(float komi = 0.0f) const;
 
     // Hash for MCTS (FNV-1a on raw bytes — fast, good distribution)
     uint64_t hash() const;

@@ -119,9 +119,9 @@ function WinChart({ values, emphasis }: { values: number[]; emphasis: number[] }
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" aria-hidden>
-      {/* Side tints */}
-      <path d={fillPathBlue} fill="var(--blue)" fillOpacity={0.12} />
-      <path d={fillPathInk} fill="var(--ink)" fillOpacity={0.07} />
+      {/* Side tints: strong enough that each side reads in its seat colour */}
+      <path d={fillPathBlue} fill="var(--blue)" fillOpacity={0.28} />
+      <path d={fillPathInk} fill="var(--ink)" fillOpacity={0.18} />
 
       {/* Midline + quarter reference lines */}
       <line

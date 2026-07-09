@@ -232,6 +232,12 @@ class MCTS:
     def _search(self, canonicalBoard, forced_action=None):
         """Recursive MCTS search.
 
+        Returns the value of `canonicalBoard` from the perspective of the
+        player to move at this node. Callers negate only when the player
+        actually changes — Wall Go is NOT strictly alternating (the placement
+        order R,B,B,R has B moving twice, and a blocked opponent passes),
+        so an unconditional negamax flip would invert values on those edges.
+
         When forced_action is set, use that action at the current node
         (used by Gumbel root to force simulations to specific candidates).
         Interior nodes use proportional-visit selection.
@@ -242,7 +248,7 @@ class MCTS:
         if s not in self.Es:
             self.Es[s] = self.game.getGameEnded(canonicalBoard, 1)
         if self.Es[s] != 0:
-            return -self.Es[s]
+            return self.Es[s]
 
         # Leaf — expand with neural network
         if s not in self.Ps:
@@ -268,7 +274,7 @@ class MCTS:
             self.Vs[s] = valids
             self.Ns[s] = 0
             self.raw_v[s] = float(v)
-            return -v
+            return float(v)
 
         # Pick action
         if forced_action is not None:
@@ -279,7 +285,10 @@ class MCTS:
         next_board, next_player = self.game.getNextState(canonicalBoard, 1, a)
         next_board = self.game.getCanonicalForm(next_board, next_player)
 
-        v = self._search(next_board)
+        v_child = self._search(next_board)
+        # next_player == 1 means the same player moves again (double placement
+        # or opponent pass) — child value is already from our perspective.
+        v = v_child if next_player == 1 else -v_child
 
         # Update stats
         if (s, a) in self.Qsa:
@@ -291,7 +300,7 @@ class MCTS:
             self.Nsa[(s, a)] = 1
 
         self.Ns[s] += 1
-        return -v
+        return v
 
     # ------------------------------------------------------------------
     # Interior action selection — deterministic proportional visits

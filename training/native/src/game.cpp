@@ -110,6 +110,14 @@ std::pair<Board, int> WallGoGame::getNextState(const Board& board, int player, i
     b.stones[sy][sx] = 0;
     b.stones[dy][dx] = player;
     b.place_wall(dx, dy, ws, player);
+
+    // Turn sequencing matches the app (gameStore.advanceTurn):
+    // game-end check first, then a blocked opponent passes back.
+    // Both blocked is terminal — getGameEnded handles that case.
+    if (b.check_game_end())
+        return {b, -player};
+    if (!b.player_has_actions(-player) && b.player_has_actions(player))
+        return {b, player};
     return {b, -player};
 }
 
@@ -162,7 +170,14 @@ void WallGoGame::getValidMoves(const Board& board, int player, float* out) const
 }
 
 float WallGoGame::getGameEnded(const Board& board, int player) const {
-    if (!board.check_game_end()) return 0.0f;
+    // Ends on the territorial condition, or when NO player can act
+    // (matches gameStore.advanceTurn's all-blocked finish).
+    // Placement phase never ends the game.
+    if (is_placement_phase(board)) return 0.0f;
+    if (!board.check_game_end()) {
+        if (board.player_has_actions(1) || board.player_has_actions(-1))
+            return 0.0f;
+    }
     int winner = board.determine_winner();
     if (winner == 0) return 1e-4f;
     return (winner == player) ? 1.0f : -1.0f;
