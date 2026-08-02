@@ -8,11 +8,11 @@ export type { AIDifficulty, AIPlayerConfig } from './types';
 
 /**
  * Use the neural net for the expert AI's stone placements.
- * KEEP false until a model trained with the fixed placement search ships —
- * the pre-fix models learned placements from sign-inverted search values,
- * so their placement head is worse than the heuristic.
+ * Enabled since v4-l381: that model line trains with the fixed placement
+ * search (the pre-fix models learned placements from sign-inverted values
+ * and placed worse than the heuristic).
  */
-export const EXPERT_NET_PLACEMENT = false;
+export const EXPERT_NET_PLACEMENT = true;
 
 /**
  * Compute the best action for an AI player during the action phase.

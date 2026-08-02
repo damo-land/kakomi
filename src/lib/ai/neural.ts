@@ -205,7 +205,7 @@ function bfsReachability(board: Cell[][], player: PlayerColor): number[][] {
  * Model version — bump whenever public/wallgo_7x7.onnx is replaced, so
  * browsers fetch the new weights instead of serving a stale cached model.
  */
-export const MODEL_VERSION = '8m-iter500';
+export const MODEL_VERSION = 'v4-l381';
 
 /** ONNX inference session — loaded lazily on first use. */
 let sessionPromise: Promise<import('onnxruntime-web').InferenceSession> | null = null;
