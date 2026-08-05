@@ -292,7 +292,8 @@ dialog.sheet {
 }
 @media (min-width: 640px) {
   dialog.sheet {
-    margin-bottom: 24px;
+    /* Desktop: centered modal, not a bottom sheet. */
+    margin: auto;
     border-radius: 28px;
   }
 }

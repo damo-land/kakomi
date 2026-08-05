@@ -43,7 +43,7 @@ export function Sheet({
       }}
     >
       <div className="px-6 pb-7 pt-3">
-        <div aria-hidden className="mx-auto mb-4 h-[5px] w-10 rounded-full bg-faint" />
+        <div aria-hidden className="mx-auto mb-4 h-[5px] w-10 rounded-full bg-faint sm:hidden" />
         {title && <div className="type-title text-ink mb-2">{title}</div>}
         {children}
       </div>
