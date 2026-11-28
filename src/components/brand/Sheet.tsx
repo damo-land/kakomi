@@ -13,6 +13,7 @@ export function Sheet({
   title,
   children,
   ariaLabel,
+  dismissable = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -20,6 +21,9 @@ export function Sheet({
   title?: React.ReactNode;
   children: React.ReactNode;
   ariaLabel?: string;
+  /** False for a sheet that closes itself (a countdown): Escape and backdrop
+   *  taps are ignored. */
+  dismissable?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -36,10 +40,13 @@ export function Sheet({
       className="sheet"
       aria-label={ariaLabel}
       onClose={onClose}
+      onCancel={(e) => {
+        if (!dismissable) e.preventDefault();
+      }}
       onClick={(e) => {
         // Backdrop tap dismisses: clicks on the dialog element itself (not
         // its children) land on the backdrop area.
-        if (e.target === ref.current) onClose();
+        if (dismissable && e.target === ref.current) onClose();
       }}
     >
       <div className="px-6 pb-7 pt-3">

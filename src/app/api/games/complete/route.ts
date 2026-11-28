@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthedClient, createAdminClient } from '@/lib/supabase/server';
 import { glicko2Update, defaultRating, type GlickoPlayer, type GlickoResult } from '@/lib/rating/glicko2';
+import { pairOutcome } from '@/lib/rating/outcome';
 
 export async function POST(request: Request) {
   const supabase = await getAuthedClient(request);
@@ -109,8 +110,9 @@ export async function POST(request: Request) {
     ratings[p.color] = await getOrCreateRating(p.userId);
   }
 
-  // Determine pairwise scores based on final territory scores
-  // Higher score = win (1), equal = draw (0.5), lower = loss (0)
+  // Pairwise results come from the recorded winner first, then final scores
+  // (which include handicap). See pairOutcome.
+  const seatColors = playerSlots.map(p => p.color);
   const totalHandicap = Object.values(handicaps).reduce((sum: number, v: number) => sum + Math.abs(v), 0);
 
   // Build Glicko results for each player (pairwise against every other player)
@@ -134,25 +136,19 @@ export async function POST(request: Request) {
     for (let j = i + 1; j < playerSlots.length; j++) {
       const a = playerSlots[i];
       const b = playerSlots[j];
-      const scoreA = finalScores[a.color] ?? 0;
-      const scoreB = finalScores[b.color] ?? 0;
+      // The recorded winner decides (tiebreak, resignation); see pairOutcome.
+      const outcomeA = pairOutcome(a.color, b.color, game.winner, finalScores, seatColors);
 
-      let pairScoreA: number;
-      let pairScoreB: number;
+      let pairScoreA: number = outcomeA;
+      let pairScoreB: number = 1 - outcomeA;
 
-      if (scoreA > scoreB) {
-        pairScoreA = 1;
-        pairScoreB = 0;
+      if (outcomeA === 1) {
         winCounts[a.color]++;
         lossCounts[b.color]++;
-      } else if (scoreB > scoreA) {
-        pairScoreA = 0;
-        pairScoreB = 1;
+      } else if (outcomeA === 0) {
         lossCounts[a.color]++;
         winCounts[b.color]++;
       } else {
-        pairScoreA = 0.5;
-        pairScoreB = 0.5;
         drawCounts[a.color]++;
         drawCounts[b.color]++;
       }

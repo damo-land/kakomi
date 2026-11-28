@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Build output and vendored code, not ours to lint:
+    "spa/dist/**",
+    "spa/ios/**",
+    "training/.venv/**",
+    "training/native/build/**",
   ]),
 ]);
 

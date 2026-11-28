@@ -15,7 +15,7 @@
     },
     "leaderboard": {
       "title": "Leaderboard",
-      "description": "Top-rated wall go players on kakomi, ranked by rating across rated online matches."
+      "description": "Top-rated wall go players on kakomi, ranked by rating."
     }
   },
   "common": {

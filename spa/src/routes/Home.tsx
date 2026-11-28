@@ -1,13 +1,5 @@
-import { Suspense } from 'react';
-import { GameStoreProvider } from '@/store/GameStoreProvider';
-import { Game } from '@/components/Game';
+import { LocalGameScreen } from '@/components/screens/LocalGameScreen';
 
 export function Home() {
-  return (
-    <Suspense>
-      <GameStoreProvider>
-        <Game />
-      </GameStoreProvider>
-    </Suspense>
-  );
+  return <LocalGameScreen />;
 }

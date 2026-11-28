@@ -113,6 +113,6 @@ export const config = {
     // (sitemap/robots/llms.txt/opengraph-image) and .well-known (the AASA file
     // for iOS Universal Links) so next-intl doesn't rewrite them to a locale
     // prefix and 404 them.
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|opengraph-image|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|opengraph-image|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|onnx|woff2?|ttf|otf)$).*)',
   ],
 };

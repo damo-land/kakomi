@@ -1,7 +1,6 @@
-import { useReducer, useCallback } from 'react';
+import { useReducer, useCallback, useMemo } from 'react';
 import {
   AIDifficulty,
-  GameMode,
   GameState,
   GameSnapshot,
   Handicaps,
@@ -12,7 +11,6 @@ import {
   Pos,
   UserIdentity,
   WallAction,
-  PLAYER_COLORS,
   TURN_TIME_SECONDS,
 } from '@/lib/types';
 import { generateName, generateSeed } from '@/utils/names';
@@ -22,6 +20,8 @@ import { getLegalWallActions, placeWall } from '@/utils/wall';
 import { getTerritoryMap, calculateScores, floodRegions } from '@/utils/territory';
 import { checkGameEnd, determineWinner, playerHasActions } from '@/utils/game';
 import { analyzeRegions, computePlayerRegionalValue } from '@/lib/ai/influence';
+import { classifyMove, deserializeAction } from '@/lib/multiplayer/serialization';
+import type { SerializedMove } from '@/lib/supabase/types';
 
 type Action =
   | { type: 'PLACE_STONE'; pos: Pos }
@@ -42,6 +42,8 @@ type Action =
   | { type: 'REMOTE_ACTION'; action: PlayerAction }
   | { type: 'REMOTE_PLACE'; pos: Pos }
   | { type: 'RESIGN'; player: PlayerColor }
+  /** Replace the whole state with a saved local game (see LocalGameProvider). */
+  | { type: 'HYDRATE'; state: GameState }
   | { type: 'SET_ONLINE_GAME'; gameId: string; localPlayer: PlayerColor; boardSize: number; timeLimit: number; players: PlayerColor[]; handicaps: Handicaps; identities?: Partial<Record<PlayerColor, UserIdentity>> };
 
 /**
@@ -77,12 +79,12 @@ function createSnapshot(state: GameState): GameSnapshot {
 // Fixed seeds for initial state to avoid SSR/client hydration mismatch
 const INITIAL_SEEDS: Record<PlayerColor, number> = { R: 42, B: 137, G: 256, Y: 789 };
 
-function createInitialState(
+export function createInitialState(
   timeLimit: number = TURN_TIME_SECONDS,
   boardSize: number = 7,
   players: PlayerColor[] = ['R', 'B'],
   handicaps: Handicaps = {},
-  aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = { B: 'beginner' },
+  aiConfig: Partial<Record<PlayerColor, AIDifficulty>> = { B: 'advanced' },
   randomizeIdentities: boolean = false,
 ): GameState {
   const board = createEmptyBoard(boardSize);
@@ -297,7 +299,7 @@ function autoResolveTurn(state: GameState): GameState {
   return newState;
 }
 
-function reducer(state: GameState, action: Action): GameState {
+export function gameReducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'TICK_TIMER': {
       const activePhases: Phase[] = ['selecting', 'moving', 'walling'];
@@ -787,6 +789,10 @@ function reducer(state: GameState, action: Action): GameState {
       return newState;
     }
 
+    case 'HYDRATE': {
+      return action.state;
+    }
+
     case 'RESIGN': {
       if (state.phase === 'finished') return state;
       const remaining = state.players.filter(p => p !== action.player);
@@ -802,10 +808,87 @@ function reducer(state: GameState, action: Action): GameState {
   }
 }
 
+/**
+ * Rebuild an online match from its stored moves (every player's, ours too),
+ * starting from the freshly set-up online state. Used when a player opens a
+ * match that is already under way: before this, a returning player started
+ * from an empty board and lost their own moves.
+ *
+ * Moves are stored per player with a per-player `turn`, not in global order,
+ * so the replay follows the game itself: it always takes the next move of
+ * whoever must act now (the placer during placement, otherwise the current
+ * player). A resign can come from anyone at any time; it is applied when the
+ * player to act has nothing further, which is the only way it can appear.
+ *
+ * Returns the rebuilt state and, per player, the highest `turn` actually
+ * applied. Callers seed their receive counters from that, not from the
+ * highest stored turn: if the replay stalls on a move that can't apply yet
+ * (a late write), the moves after it must stay eligible for live recovery.
+ */
+export function replayMoves(
+  start: GameState,
+  moves: SerializedMove[],
+): { state: GameState; applied: Partial<Record<PlayerColor, number>> } {
+  const queues = new Map<PlayerColor, SerializedMove[]>();
+  for (const m of moves) {
+    const p = m.player as PlayerColor;
+    if (!start.players.includes(p)) continue;
+    if (!queues.has(p)) queues.set(p, []);
+    queues.get(p)!.push(m);
+  }
+  // Same turn: the real move first, a resign after it.
+  const rank = (m: SerializedMove) => (classifyMove(m) === 'resign' ? 1 : 0);
+  for (const q of queues.values()) q.sort((a, b) => a.turn - b.turn || rank(a) - rank(b));
+
+  const applied: Partial<Record<PlayerColor, number>> = {};
+  let state = start;
+
+  const actor = (st: GameState): PlayerColor | null => {
+    if (st.phase !== 'placing') return st.currentPlayer;
+    const order = placingOrder(st.players, st.boardSize);
+    const { fixedPerPlayer } = getPlacementConfig(st.boardSize, st.players.length);
+    const index = st.stonesPlaced - st.players.length * fixedPerPlayer;
+    return index >= 0 && index < order.length ? order[index] : null;
+  };
+
+  for (let step = 0; step <= moves.length; step++) {
+    if (state.phase === 'finished') break;
+    const p = actor(state);
+    const q = p ? queues.get(p) : undefined;
+    const next = q?.[0];
+
+    if (next && classifyMove(next) !== 'resign') {
+      // Each player's turns count up from 0 with no gaps. A gap means a move
+      // never reached storage (yet): stop rather than apply a later move in
+      // the wrong position.
+      if (next.turn !== (applied[p!] ?? -1) + 1) break;
+      const before = state;
+      state = classifyMove(next) === 'placement'
+        ? gameReducer(state, { type: 'REMOTE_PLACE', pos: { x: next.from[0], y: next.from[1] } })
+        : gameReducer(state, { type: 'REMOTE_ACTION', action: deserializeAction(next) });
+      if (state === before) break; // can't apply yet: leave the rest to live recovery
+      q!.shift();
+      applied[p!] = next.turn;
+      continue;
+    }
+
+    const resigner = state.players.find(pl => {
+      const head = queues.get(pl)?.[0];
+      return head !== undefined && classifyMove(head) === 'resign';
+    });
+    if (!resigner) break;
+    const entry = queues.get(resigner)!.shift()!;
+    state = gameReducer(state, { type: 'RESIGN', player: resigner });
+    applied[resigner] = entry.turn;
+  }
+
+  return { state, applied };
+}
+
 export type GameStoreReturn = ReturnType<typeof useGameStoreLocal>;
 
 export function useGameStoreLocal() {
-  const [state, dispatch] = useReducer(reducer, undefined, () => createInitialState());
+  const [state, dispatch] = useReducer(gameReducer, undefined, () => createInitialState());
 
   const placeStone = useCallback((pos: Pos) => dispatch({ type: 'PLACE_STONE', pos }), []);
   const selectPiece = useCallback((pos: Pos) => dispatch({ type: 'SELECT_PIECE', pos }), []);
@@ -835,7 +918,9 @@ export function useGameStoreLocal() {
   const resign = useCallback((player: PlayerColor) =>
     dispatch({ type: 'RESIGN', player }), []);
 
-  return {
+  // Memoised so context consumers only re-render when the state changes
+  // (every callback above is stable).
+  return useMemo(() => ({
     state,
     dispatch,
     placeStone,
@@ -857,5 +942,5 @@ export function useGameStoreLocal() {
     remoteAction,
     remotePlace,
     resign,
-  };
+  }), [state, placeStone, selectPiece, moveTo, buildWall, deselect, reselectPiece, undo, redo, reset, tickTimer, timeout, newGame, aiMove, aiPlace, setGameId, setOnlineGame, remoteAction, remotePlace, resign]);
 }

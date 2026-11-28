@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useLocale } from 'next-intl';
+import { Link, useRouter } from '@/i18n/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { NavShell } from '@/components/NavShell';
 import { Spinner } from '@/components/Spinner';
@@ -26,6 +27,8 @@ export function LeaderboardClient() {
   const boardSize = 7;
   const [loading, setLoading] = useState(true);
   const dateLocale = LOCALE_META[useLocale() as Locale].dateLocale;
+  const { user } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
     const supabase = createClient();
@@ -46,7 +49,7 @@ export function LeaderboardClient() {
 
   return (
     <NavShell>
-      <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-7">
+      <div className="mx-auto max-w-measure box-content px-6 pt-6 md:pt-10 pb-10 flex flex-col gap-7">
         <ScreenHead
           eyebrow={`Current season · ${new Date().toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })}`}
           punctuation="none"
@@ -71,33 +74,48 @@ export function LeaderboardClient() {
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry, index) => (
-                  <tr key={entry.user_id} className="border-t border-hair">
-                    <td className="pr-3 py-3.5">
-                      <span className={`type-num text-sm ${index === 0 ? 'text-prime' : index < 3 ? 'text-ink' : 'text-faded'}`}>
-                        {index + 1}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <Link
-                        href={`/profile/${entry.profiles.username}`}
-                        className="text-[15px] font-medium text-ink underline decoration-1 underline-offset-4 decoration-transparent hover:decoration-current transition-colors"
-                      >
-                        {entry.profiles.display_name || entry.profiles.username}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3.5 text-right whitespace-nowrap">
-                      <span className="type-num text-[17px] text-ink">{Math.round(entry.rating)}</span>
-                      <span className="type-label text-faded ml-1">±{Math.round(entry.rd)}</span>
-                    </td>
-                    <td className="px-3 py-3.5 text-right type-num text-sm text-faded hidden sm:table-cell">
-                      {entry.games_played}
-                    </td>
-                    <td className="pl-3 py-3.5 text-right type-num text-sm text-faded hidden sm:table-cell">
-                      {entry.wins}/{entry.losses}/{entry.draws}
-                    </td>
-                  </tr>
-                ))}
+                {entries.map((entry, index) => {
+                  const href = `/profile/${entry.profiles.username}`;
+                  const isYou = entry.user_id === user?.id;
+                  return (
+                    <tr
+                      key={entry.user_id}
+                      // The whole row opens the profile (D8). The name stays a real
+                      // link for keyboards and screen readers; a click on it is left
+                      // to the link so it does not navigate twice.
+                      onClick={e => {
+                        if ((e.target as HTMLElement).closest('a')) return;
+                        router.push(href);
+                      }}
+                      className="group border-t border-hair cursor-pointer hover:bg-wash transition-colors"
+                    >
+                      <td className="pr-3 py-3.5">
+                        <span className={`type-label tabular-nums ${index === 0 ? 'text-prime' : index < 3 ? 'text-ink' : 'text-faded'}`}>
+                          {index + 1}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <Link
+                          href={href}
+                          className="text-base font-medium text-ink underline decoration-1 underline-offset-4 decoration-transparent group-hover:decoration-current transition-colors"
+                        >
+                          {entry.profiles.display_name || entry.profiles.username}
+                        </Link>
+                        {isYou && <span className="text-base text-faded"> · you</span>}
+                      </td>
+                      <td className="px-3 py-3.5 text-right whitespace-nowrap">
+                        <span className="type-num text-[20px] leading-[26px] text-ink">{Math.round(entry.rating)}</span>
+                        <span className="type-label text-faded ml-1">±{Math.round(entry.rd)}</span>
+                      </td>
+                      <td className="px-3 py-3.5 text-right type-label tabular-nums text-faded hidden sm:table-cell">
+                        {entry.games_played}
+                      </td>
+                      <td className="pl-3 py-3.5 text-right type-label tabular-nums text-faded hidden sm:table-cell">
+                        {entry.wins}/{entry.losses}/{entry.draws}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

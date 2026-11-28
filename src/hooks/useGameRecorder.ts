@@ -29,6 +29,9 @@ export function useGameRecorder(state: GameState) {
         .from('games')
         .update({ status: 'active' })
         .eq('id', state.gameId)
+        // Only start a waiting game. A match rebuilt from its stored moves
+        // (a returning player) must never reopen one that already finished.
+        .eq('status', 'waiting')
         .then();
     }
   }, [state.gameId, state.mode, state.phase, supabase]);

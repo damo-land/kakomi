@@ -72,7 +72,7 @@ export function AnalysisPanel({ analysis, players, playerNames }: AnalysisPanelP
             <div key={quality} className="grid grid-cols-3 py-1.5 border-t border-hair">
               <span className={`type-label ${QUALITY_TEXT[quality]}`}>{quality}</span>
               {players.slice(0, 2).map(p => (
-                <span key={p} className="type-num text-sm text-ink text-right">
+                <span key={p} className="type-label tabular-nums text-ink text-right">
                   {summary[p]?.[quality] ?? 0}
                 </span>
               ))}

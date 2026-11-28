@@ -6,40 +6,48 @@ import { Browser } from '@capacitor/browser';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { registerPush } from './push';
-
-/**
- * Origin used for user-shareable links (e.g. game invites). Inside the native
- * shell `window.location.origin` is `capacitor://localhost`, which resolves
- * nowhere outside the app — so links must point at the production web origin.
- * Universal Links (iOS) then re-open the app from this URL when it's installed.
- */
-const PUBLIC_WEB_ORIGIN = 'https://kakomi.club';
-
-export const shareOrigin = () =>
-  Capacitor.isNativePlatform() ? PUBLIC_WEB_ORIGIN : window.location.origin;
+import { useAuth } from '@/contexts/AuthContext';
 
 /**
  * Native shell bootstrap. No-ops on web (everything is guarded by isNativePlatform),
  * so it's safe to mount unconditionally and test in a browser.
  *
  * Responsibilities:
- *  - Dark status bar (the app is a dark theme → light status-bar content).
+ *  - Status bar text follows the system appearance (Style.Default), matching
+ *    the paper background, which follows prefers-color-scheme.
  *  - Hide the splash once React has mounted.
  *  - Catch OAuth deep links (land.damo.kakomi://callback?code=...) and route them
  *    to the in-app /callback handler, which exchanges the code for a session.
  *    (Wiring the Supabase redirect to this scheme happens in Phase 4 — native auth.)
  *  - Catch Universal Links (https://kakomi.club/play/...) and route the path into
  *    the SPA router, so a shared invite link opens straight to the game.
+ *  - Android hardware back: steps back through web history, or exits the app
+ *    at the first entry.
+ *
+ * Arrival and back links: a Universal Link navigates with `replace`, so on a
+ * cold start the deep-linked screen is the first entry and `canGoBack()`
+ * (src/lib/navHistory.ts) is false; BackLink then lands on its fallback. A push
+ * tap pushes on top of the launch screen, so back returns there.
  */
 export function useNativeShell() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+
+  // Push needs a session: register on launch when signed in, and again when
+  // someone signs in later in the session (registerPush skips repeats).
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !userId) return;
+    registerPush((path) => navigate(path)).catch(() => {});
+  }, [userId, navigate]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    // Default = dark text in light mode, light text in dark mode (iOS 13+).
+    // Style.Dark (light text) was invisible on the light paper background.
+    StatusBar.setStyle({ style: Style.Default }).catch(() => {});
     SplashScreen.hide().catch(() => {});
-    registerPush((path) => navigate(path)).catch(() => {});
 
     const handleUrl = (url: string) => {
       try {
@@ -62,6 +70,12 @@ export function useNativeShell() {
 
     const sub = App.addListener('appUrlOpen', ({ url }) => handleUrl(url));
 
+    // Android only (iOS never fires it): system back walks web history, and
+    // leaves the app when there is nothing behind the current entry.
+    const backSub = App.addListener('backButton', ({ canGoBack }) =>
+      canGoBack ? window.history.back() : App.exitApp(),
+    );
+
     // Cold start: a link that launched the app from a killed state is delivered
     // via getLaunchUrl, not the listener (which mounts after the event fires).
     App.getLaunchUrl()
@@ -72,6 +86,7 @@ export function useNativeShell() {
 
     return () => {
       sub.then((s) => s.remove()).catch(() => {});
+      backSub.then((s) => s.remove()).catch(() => {});
     };
   }, [navigate]);
 }

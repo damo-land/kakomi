@@ -3,7 +3,7 @@ import { PrivacyPolicy } from '@/components/PrivacyPolicy';
 
 export function Privacy() {
   return (
-    <NavShell>
+    <NavShell back="/">
       <PrivacyPolicy />
     </NavShell>
   );

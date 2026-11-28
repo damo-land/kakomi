@@ -12,7 +12,9 @@ export type GameMessage =
   | { type: 'rematch_request'; player: PlayerColor }
   | { type: 'rematch_accept'; player: PlayerColor; gameId: string }
   | { type: 'rematch_decline'; player: PlayerColor }
-  | { type: 'left'; player: PlayerColor };
+  | { type: 'left'; player: PlayerColor }
+  /** `player` was gone past their return window; sent by someone who stayed. */
+  | { type: 'forfeit'; player: PlayerColor };
 
 export const GAME_CHANNEL_PREFIX = 'game:';
 

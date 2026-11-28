@@ -148,7 +148,7 @@ function SignupForm() {
         {error && <p className="type-label text-coral-deep">{error}</p>}
 
         <div className="pt-1">
-          <PillButton small type="submit" disabled={loading} className="w-full">
+          <PillButton type="submit" disabled={loading} className="w-full">
             {loading ? 'Creating your account' : 'Create the account'}
           </PillButton>
         </div>

@@ -123,8 +123,8 @@ consistent"). pt = RN dp = CSS px.
 | `headline` | Funnel Display 600 | 28 / 32 | −1% (−0.28) | section statements, big CTAs |
 | `title` | Funnel Display 500 | 20 / 26 | 0 | item names, sheet titles |
 | `body` | Funnel Sans 400 | 16 / 24 | 0 | paragraphs; the FLOOR, nothing reads below 16 |
-| `label` | Funnel Sans 500 | 13 / 18 | 0 | state words, links, nav tabs, dates |
-| `micro` | Funnel Sans 600 | 11 / 14 | +0.14em, UPPERCASE | eyebrows ONLY ("FRIDAY 3 JULY") |
+| `label` | Funnel Sans 500 | 13 / 18 | 0 | state words, small links, table figures, dates |
+| `micro` | Funnel Sans 600 | 11 / 14 | +0.14em, UPPERCASE | eyebrows, stat labels, input/section labels, table headers. Never a heading. |
 
 **Numbers:** always Funnel Display 600 + tabular figures, and BIG: 28–36pt for key stats
 (user-locked: small numbers rejected). Secondary fragment inside a number (`/20`) drops to
@@ -140,8 +140,9 @@ consistent"). pt = RN dp = CSS px.
 - **Circles** are data and time: day dots, score-picker dots, the nav's active dot,
   progress dots.
 - **Buttons:** ONE solid ink pill per screen at most (height 54, radius 999, Paper text,
-  Funnel Display 600 at 18, plain label). Label says what it does ("See what's sliding",
-  not "Look together").
+  Funnel Display 600 at 18, plain label). One size everywhere, sheets included; full width
+  only inside a form. Label says what it does ("See what's sliding", not "Look together").
+- **Focus:** one keyboard focus ring for everything that acts: 2px Prime Blue, 2px offset.
 - **Links:** every other action is an underlined lowercase text link (Funnel Sans 500).
 - **The `···` menu:** screen-level secondary destinations collapse into an ellipsis button
   (Funnel Display, ~22pt; punctuation, not a burger icon) opening a small sheet of editorial
@@ -169,7 +170,15 @@ consistent"). pt = RN dp = CSS px.
    mini strip centre, BIG latest value right (30pt tabular). Colour only when moving.
 5. **The arrow** — the second punctuation mark: value travel written typographically
    (`3.9 → 2.1`, deep hue, tabular), forward action (`find support →`, blue arrow), `←`
-   back. On press/hover the gap opens: the arrow springs ~5px forward.
+   back. On press/hover the gap opens: the arrow springs ~5px forward. The rule for links:
+   - `→` means the link **takes you somewhere**: another screen, another site, or a sheet
+     where you set something up.
+   - **No arrow** when it **does something where you are**: edit, save, cancel, add,
+     decline, sign out, delete, resign.
+   - `←` only for going back.
+   - **Pills never carry an arrow**; their label already says what happens.
+   - **Inside a sentence, links stay plain**, except external links, which keep `→`.
+   - The arrow sits a thin gap (~0.3em) from the word; that gap is what opens on hover.
 6. **Editorial actions** — one ink pill (the primary) + underlined lowercase links.
 7. **The travelling dot** — one blue dot moves through the UI: it slides under the active
    nav tab, fills the picker, marks today. The dot never vanishes; it goes somewhere.
@@ -216,13 +225,26 @@ dark-pattern language. Copy on controls says exactly what happens.
 ## A8 · Structural conventions
 
 - Screen padding: 24 horizontal. Content, not chrome, scrolls.
+- **Widths (web):** one **page container** (kakomi: sized from the window height so the board fills it,
+  `max(720, 100dvh + 240)`) holds the header row and any
+  wide layout, so the wordmark and tabs line up with the content; one **reading measure**
+  (672 of content) for every text screen, so the left edge never jumps between tabs; forms
+  384. Nothing else.
+- **Top of a screen:** 24 below the status bar on phones (40 below the header on desktop);
+  when a `← back` link leads the screen, 24 below it. Every screen top-aligned.
+- **Tap targets:** at least ~44 tall, padding the hit area rather than growing the type.
 - **One overlay language (user-locked):** EVERY overlay, from a small menu to a full
   checkpoint, is the same sheet: paper surface, top radius 28, faint 40×5 handle, backdrop
   `rgba(10,10,9,0.45)`, springs up (spatial default), backdrop-tap dismisses. Never a native
   page-sheet route modal (read as inconsistent). Two Modals can't swap same-tick: close one,
   open the next after ~300ms.
+  **Exception (user decision, Nov 2026): menus opened from a nav trigger on desktop/web are a
+  small dropdown anchored to the trigger** (paper, hairline border, radius 12, no shadow,
+  closes on outside click / Escape / pick, focus to the first item). On phones the same menu
+  is the bottom sheet. Dialogs and forms (confirmations, setup) stay sheets everywhere.
 - **Nav:** bottom bar, paper + hairline top, two/three lowercase word tabs (Funnel Sans 500,
-  15), the travelling blue dot (6px) under the active word. No icons, no pill.
+  16, the `body` size), the travelling blue dot (6px) under the active word. No icons, no pill.
+  Word choices (pickers with the dot) use the same size.
 - **Inputs look like inputs (user-locked):** micro caps label above + hairline border box
   (radius 12, padding 14) for multiline; single-line quick fields may use a hairline
   underline with a clear placeholder ("add a note…").
@@ -407,3 +429,34 @@ export const NUMBER_FONT = 'FunnelDisplay_600SemiBold'; // + fontVariant: ['tabu
   (Bricolage wordmark on old Ink `#2A3350`). Regenerate per A10.
 - Settle/Blink on the headline stop + the score-fill loader: specified, not yet wired (B).
 - `Glow` component built but intentionally unused until a surface earns it.
+
+---
+
+# PART D — kakomi applied (wall go)
+
+Kakomi-only rules and the approved departures from Part A. Part A stays portable.
+
+- **Layout:** desktop is the board plus a 320 column inside the page container, which is sized from the window height; the
+  board scales with window height. Column order: links that start something else
+  (`new match →`, `play online →`, `rules →`) at the top, then the match (head, players,
+  moves), then match controls at the bottom. On phones: controls directly under the board.
+- **Control pills (departure from A4):** game controls (undo, redo, resign) and OAuth
+  buttons are hairline-outlined pills, 40 tall, `label` text, never filled. Disabled = faint
+  text, not low opacity.
+- **Seat words** (blue, ink, salmon, forest) are lowercase, except at the start of a
+  sentence ("Blue places a stone.").
+- **Approved departures:** the post-game win-chance chart is a line with dots, and move
+  quality words (good, inaccuracy, mistake, blunder) are tinted in state hues (tuned by the
+  user, July 2026). The setup sheet's selects keep a small chevron.
+- **`you` (own profile):** the account actions (edit name, sign out, delete) live in a `···`
+  menu on the eyebrow row at the top right: ink, 28px, 44px tap area, opening a sheet titled
+  "Your account" with only those three. `you` is only about you: profile, stats, games.
+- **Games lists** (any profile) show the last 3, then `show all N games` expands in place.
+- **The app's pages (rules, about, privacy)** are site-level: the main nav's fourth item is
+  a `···` (desktop header and phone tab bar alike, one component, `AppPagesMenu`): a dropdown
+  under the `···` on desktop, the "Kakomi" bottom sheet on phones, with those three (`APP_PAGES` in `src/lib/nav.ts`). The travelling dot sits
+  under `···` on those pages. Never in `you`. No footer (A4 lock); privacy is also linked
+  from sign-in and sign-up.
+- **Signed-out matches:** a finished 2-player local match counts only if its player creates
+  a NEW account from the game-over prompt (stashed in localStorage, claimed once by an
+  account created after it, within 24h). Signing in to an existing account never claims it.

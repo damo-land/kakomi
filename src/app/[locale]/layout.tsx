@@ -4,6 +4,8 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ClarityScript } from "@/components/ClarityScript";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { LocalGameProvider } from "@/store/LocalGameProvider";
+import { NavHistory } from "@/components/NavHistory";
 import { routing } from "@/i18n/routing";
 import type { Locale } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
@@ -92,7 +94,12 @@ export default async function LocaleLayout({
       <body className="antialiased" data-locale={locale}>
         <ClarityScript />
         <NextIntlClientProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <LocalGameProvider>
+              <NavHistory />
+              {children}
+            </LocalGameProvider>
+          </AuthProvider>
         </NextIntlClientProvider>
       </body>
     </html>

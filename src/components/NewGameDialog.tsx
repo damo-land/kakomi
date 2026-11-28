@@ -1,15 +1,16 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { PLAYER_COLORS, PLAYER_CONFIG, PlayerColor, Handicaps, AIDifficulty, PlayerType } from '@/lib/types';
 import { trackEvent } from '@/lib/clarity';
 import { apiFetch } from '@/lib/api';
+import { shareOrigin } from '@/lib/shareOrigin';
 import { Sheet } from './brand/Sheet';
 import { withStop } from './brand/Stop';
-import { PillButton } from './brand/PillButton';
+import { PillButton, PillLink } from './brand/PillButton';
 import { TextButton } from './brand/TextLink';
 
 type Mode = 'local' | 'online';
@@ -18,6 +19,16 @@ interface NewGameDialogProps {
   open: boolean;
   onClose: () => void;
   onStart: (timeLimit: number, boardSize: number, players: PlayerColor[], handicaps: Handicaps, aiConfig: Partial<Record<PlayerColor, AIDifficulty>>) => void;
+  /** Mode the sheet shows each time it opens. */
+  initialMode?: Mode;
+  /** Seat preset applied each time it opens. 'pvp': two humans. Default: you vs an advanced bot. */
+  preset?: 'pvp';
+  /** A local match is in progress; starting here replaces it, so say so. */
+  replacesMatch?: boolean;
+}
+
+function presetTypes(preset?: 'pvp'): Partial<Record<PlayerColor, PlayerType>> {
+  return preset === 'pvp' ? { R: 'human', B: 'human' } : { R: 'human', B: 'advanced' };
 }
 
 // `value` and the preset set are the source of truth (timer logic). Only the
@@ -31,7 +42,7 @@ const TIME_PRESETS = [
 const HANDICAP_OPTIONS = [0, 2, 4, 6, 8];
 
 /** Word choices with the travelling blue dot under the picked one. */
-function WordChoice<T extends string | number>({ options, value, onChange }: {
+export function WordChoice<T extends string | number>({ options, value, onChange }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
@@ -44,7 +55,7 @@ function WordChoice<T extends string | number>({ options, value, onChange }: {
           <button
             key={String(opt.value)}
             onClick={() => onChange(opt.value)}
-            className={`relative pb-2 text-[15px] font-medium transition-colors cursor-pointer ${
+            className={`relative pt-2.5 -mt-2.5 pb-2 text-base font-medium transition-colors cursor-pointer ${
               active ? 'text-ink' : 'text-faded hover:text-ink'
             }`}
           >
@@ -60,7 +71,7 @@ function WordChoice<T extends string | number>({ options, value, onChange }: {
 }
 
 const selectClass =
-  'appearance-none rounded-xl px-3 py-2 pr-7 text-sm font-medium border border-hair bg-transparent text-ink cursor-pointer focus:outline-none focus:border-faded transition-colors w-full';
+  'appearance-none rounded-xl px-3 py-2 pr-7 text-base font-medium border border-hair bg-transparent text-ink cursor-pointer focus:outline-none focus:border-faded transition-colors w-full';
 
 const chevron = (
   <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-faded">
@@ -68,22 +79,47 @@ const chevron = (
   </div>
 );
 
-export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
+export function NewGameDialog({ open, onClose, onStart, initialMode = 'local', preset, replacesMatch = false }: NewGameDialogProps) {
   const router = useRouter();
   const t = useTranslations('newGame');
   const tc = useTranslations('common');
-  const { user } = useAuth();
-  const [mode, setMode] = useState<Mode>('local');
+  const { user, needsOnboarding } = useAuth();
+  // Online play needs a profile row (games.player_* reference profiles.id).
+  const needsUsername = !!user && needsOnboarding;
+  const [mode, setMode] = useState<Mode>(initialMode);
   const boardSize = 7;
   const [timeLimit, setTimeLimit] = useState(40);
   const [players, setPlayers] = useState<PlayerColor[]>(['R', 'B']);
-  const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>({ R: 'human', B: 'advanced' });
+  const [playerTypes, setPlayerTypes] = useState<Partial<Record<PlayerColor, PlayerType>>>(() => presetTypes(preset));
   const [handicaps, setHandicaps] = useState<Handicaps>({});
   const [onlinePlayerCount, setOnlinePlayerCount] = useState(2);
   const [openGames, setOpenGames] = useState<{ id: string; invite_code: string; player_count: number; players_joined: number; creator: { display_name: string | null; username: string }; created_at: string }[]>([]);
   const [creatingMatch, setCreatingMatch] = useState(false);
   const [joiningGame, setJoiningGame] = useState<string | null>(null);
   const [onlineError, setOnlineError] = useState<string | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Every open starts from the caller's mode and preset (adjusting state
+  // during render, so the first painted frame is already reset).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setMode(initialMode);
+      setPlayers(['R', 'B']);
+      setPlayerTypes(presetTypes(preset));
+      setHandicaps({});
+      setOnlineError(null);
+    }
+  }
+
+  // showModal() (in Sheet's effect, which runs first) focuses the first
+  // control, and desktop browsers draw a focus ring on it even after a
+  // pointer open (A4b). Move focus to the unstyled content wrapper instead;
+  // Tab still reaches the first control.
+  useEffect(() => {
+    if (open) contentRef.current?.focus();
+  }, [open]);
 
   // Fetch open games when the sheet opens in online mode
   useEffect(() => {
@@ -107,7 +143,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       if (data.invite_code && data.gameId) {
         trackEvent('invite_created');
         if (copyLink) {
-          const link = `${window.location.origin}/play/join/${data.invite_code}`;
+          const link = `${shareOrigin()}/play/join/${data.invite_code}`;
           navigator.clipboard.writeText(link).catch(() => {});
         }
         onClose();
@@ -185,7 +221,11 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       ariaLabel={t('title')}
       title={withStop(t('title'))}
     >
-      <div className="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto scrollbar-subtle pr-1">
+      <div
+        ref={contentRef}
+        tabIndex={-1}
+        className="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto scrollbar-subtle pr-1 outline-none"
+      >
         {/* Mode */}
         <WordChoice
           options={[
@@ -210,10 +250,14 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
 
             {/* Players */}
             <div className="flex flex-col">
-              <div className="grid grid-cols-[1fr_auto_auto_28px] gap-2 pb-1.5">
-                <span className="type-micro text-faded">{t('players')}</span>
-                <span className="type-micro text-faded w-32">{t('type')}</span>
-                <span className="type-micro text-faded w-16 text-center">{t('handicap')}</span>
+              {/* Phones stack the type select under the seat name, so the
+                  name survives at 320px (A4). sm and up: one line per seat. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_28px] gap-x-2 pb-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="type-micro text-faded">{t('players')}</span>
+                  <span className="type-micro text-faded hidden sm:block w-44">{t('type')}</span>
+                </div>
+                <span className="type-micro text-faded text-center">{t('handicap')}</span>
                 <span aria-hidden />
               </div>
               {players.map((player, index) => {
@@ -222,27 +266,31 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                 const handicap = handicaps[player] ?? 0;
 
                 return (
-                  <div key={player} className="grid grid-cols-[1fr_auto_auto_28px] gap-2 items-center py-2 border-t border-hair">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
-                      <span className="text-sm font-medium text-ink truncate">{config.displayName}</span>
+                  <div key={player} className="grid grid-cols-[minmax(0,1fr)_4.5rem_28px] gap-x-2 items-end sm:items-center py-2 border-t border-hair">
+                    <div className="flex flex-col gap-1.5 min-w-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={`inline-block w-3.5 h-3.5 rounded-full shrink-0 ${config.bg}`} />
+                        <span className="text-base font-medium text-ink truncate">{config.displayName}</span>
+                      </div>
+                      <div className="relative w-full sm:w-44 shrink-0">
+                        <select
+                          value={type}
+                          onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
+                          aria-label={`${config.displayName}, ${t('type')}`}
+                          className={selectClass}
+                        >
+                          <option value="human">{t('typeHuman')}</option>
+                          <option value="beginner">{t('typeBeginner')}</option>
+                          <option value="advanced">{t('typeAdvanced')}</option>
+                          <option value="expert">{t('typeExpert')}</option>
+                        </select>
+                        {chevron}
+                      </div>
                     </div>
-                    <div className="relative w-32">
-                      <select
-                        value={type}
-                        onChange={e => setPlayerTypes(prev => ({ ...prev, [player]: e.target.value as PlayerType }))}
-                        className={selectClass}
-                      >
-                        <option value="human">{t('typeHuman')}</option>
-                        <option value="beginner">{t('typeBeginner')}</option>
-                        <option value="advanced">{t('typeAdvanced')}</option>
-                        <option value="expert">{t('typeExpert')}</option>
-                      </select>
-                      {chevron}
-                    </div>
-                    <div className="relative w-16">
+                    <div className="relative">
                       <select
                         value={handicap}
+                        aria-label={`${config.displayName}, ${t('handicap')}`}
                         onChange={e => {
                           const pts = Number(e.target.value);
                           setHandicaps(prev => {
@@ -307,7 +355,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                 {openGames.map(game => (
                   <div key={game.id} className="flex items-center justify-between gap-3 py-3 border-t border-hair">
                     <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-medium text-ink truncate">
+                      <span className="text-base font-medium text-ink truncate">
                         {game.creator.display_name || game.creator.username}
                       </span>
                       <span className="type-label text-faded">
@@ -316,7 +364,7 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
                     </div>
                     <TextButton
                       onClick={() => handleJoinOpen(game.invite_code)}
-                      disabled={joiningGame === game.invite_code}
+                      disabled={joiningGame === game.invite_code || needsUsername}
                       arrow="forward"
                       className="shrink-0 disabled:opacity-40"
                     >
@@ -327,13 +375,16 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
               </div>
             ) : (
               <div className="border-t border-hair pt-3">
-                <p className="text-sm text-ink">{t('noOpenMatchesTitle')}</p>
+                <p className="type-body text-ink">{t('noOpenMatchesTitle')}</p>
                 <p className="type-label text-faded mt-1">{t('noOpenMatchesBody')}</p>
               </div>
             )}
 
             {!user && (
               <p className="type-label text-faded">{t('signInRequired')}</p>
+            )}
+            {needsUsername && (
+              <p className="type-label text-faded">Pick a username before playing online.</p>
             )}
           </>
         )}
@@ -346,15 +397,12 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
       {/* Actions: one ink pill, everything else lowercase links */}
       <div className="flex flex-col items-start gap-3.5 pt-6">
         {mode === 'online' && !user ? (
-          <Link
-            href="/login?redirect=/"
-            className="inline-flex items-center justify-center rounded-full bg-ink text-paper font-display font-semibold h-11 px-6 text-base"
-          >
-            {tc('signIn')}
-          </Link>
+          <PillLink href="/login?redirect=/">{tc('signIn')}</PillLink>
+        ) : mode === 'online' && needsUsername ? (
+          <PillLink href="/onboarding">Set up your profile</PillLink>
         ) : mode === 'online' ? (
           <>
-            <PillButton small onClick={() => handleCreateMatch(false)} disabled={creatingMatch}>
+            <PillButton onClick={() => handleCreateMatch(false)} disabled={creatingMatch}>
               {creatingMatch ? t('creating') : t('createMatch')}
             </PillButton>
             <TextButton onClick={() => handleCreateMatch(true)} disabled={creatingMatch} arrow="forward" className="disabled:opacity-40">
@@ -362,7 +410,12 @@ export function NewGameDialog({ open, onClose, onStart }: NewGameDialogProps) {
             </TextButton>
           </>
         ) : (
-          <PillButton small onClick={handleStart}>{t('startGame')}</PillButton>
+          <>
+            {replacesMatch && (
+              <p className="type-label text-faded">This ends your current match.</p>
+            )}
+            <PillButton onClick={handleStart}>{t('startGame')}</PillButton>
+          </>
         )}
         <TextButton onClick={onClose} className="text-faded hover:text-ink">
           {tc('cancel')}

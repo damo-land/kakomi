@@ -65,6 +65,10 @@
   --dur-med: 240ms;
   --dur-slow: 420ms;
 
+  /* Top inset for full-screen mobile layouts: the status bar / Dynamic Island
+     inset plus 12px of breathing room. env() falls back to 0 in browsers. */
+  --top-pad: calc(env(safe-area-inset-top, 0px) + 12px);
+
   /* Legacy aliases */
   --background: var(--paper);
   --foreground: var(--ink);
@@ -91,6 +95,15 @@
 }
 
 @theme inline {
+  /* Layout (DESIGN.md A8): one page container, shared by the header and the
+     game; one reading measure for every text page. `max-w-page`, `max-w-measure`.
+     The page container is sized by what actually limits the board, the window
+     height: board (100dvh - 160) + gap and column (352) + page padding (48).
+     So the board fills the height on any screen and the header lines up with
+     it. Never narrower than the reading measure plus padding (720). */
+  --container-page: max(720px, calc(100dvh + 240px));
+  --container-measure: 672px;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
@@ -288,7 +301,8 @@ dialog.sheet {
   background: var(--paper);
   color: var(--ink);
   border-radius: 28px 28px 0 0;
-  max-height: 92dvh;
+  /* A tall sheet stops below the status bar / Dynamic Island. */
+  max-height: min(92dvh, calc(100dvh - var(--top-pad)));
 }
 @media (min-width: 640px) {
   dialog.sheet {
@@ -319,4 +333,12 @@ dialog.sheet::backdrop {
 .scrollbar-subtle::-webkit-scrollbar-thumb {
   background: var(--faint);
   border-radius: 2px;
+}
+
+/* Keyboard focus (DESIGN.md A4): one ring everywhere, Prime Blue because it
+   marks what acts. Pointer clicks don't show it (:focus-visible). */
+:where(a, button, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
 }

@@ -39,7 +39,7 @@ export function Callback() {
   }, [navigate]);
 
   return (
-    <div className="min-h-dvh bg-paper flex items-center justify-center">
+    <div className="min-h-dvh bg-paper flex items-center justify-center pt-[var(--top-pad)]">
       <Spinner />
     </div>
   );

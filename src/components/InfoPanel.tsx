@@ -83,6 +83,15 @@ function useYouColor(state: GameState) {
   };
 }
 
+/** The eyebrow's first part, naming the match (A2): you vs one bot gives its
+ *  level; any other local mix just says how many players. */
+function matchName(state: GameState): string {
+  if (state.mode === 'online') return 'Online match';
+  const bots = state.players.filter(p => state.aiConfig[p] !== undefined);
+  if (bots.length === 1 && state.players.length === 2) return `Vs the bot · ${state.aiConfig[bots[0]]}`;
+  return `${state.players.length} players`;
+}
+
 /** Eyebrow, headline sentence with the stop, rule, one hint line (A5.8).
  *  The headline IS the game state; nothing repeats it below.
  *  `paused` mutes the clock (online, opponent's turn): the number stays visible
@@ -95,13 +104,17 @@ export function GameHead({ state, isAIThinking, paused = false }: InfoPanelProps
 
   const showTimer = isActionPhase && state.turnTimeLimit > 0;
   const lowTime = !paused && state.turnTimeRemaining <= 10;
-  const head = headline(state, youColor, !!isAIThinking, profile, soloHumanColor);
+  const raw = headline(state, youColor, !!isAIThinking, profile, soloHumanColor);
+  // Seat words are lowercase (blue, ink…), but a sentence still starts with a
+  // capital: "Blue places a stone."
+  const head = { ...raw, text: raw.text.charAt(0).toUpperCase() + raw.text.slice(1) };
   const hint = hintText(state, youColor);
 
-  const moveCount = state.moveLog.length + 1;
-  const eyebrow = state.phase === 'placing'
-    ? `${state.mode === 'online' ? 'Online match' : 'Local match'} · placing`
-    : `${state.mode === 'online' ? 'Online match' : 'Local match'} · move ${moveCount}`;
+  // Once finished, the same words GameOverPanel uses, so phones (which keep
+  // GameHead at the top) don't show a stale "move N".
+  const eyebrow = state.phase === 'finished'
+    ? `Match complete${state.mode === 'online' ? ' · rated' : ''}`
+    : `${matchName(state)} · ${state.phase === 'placing' ? 'placing' : `move ${state.moveLog.length + 1}`}`;
 
   return (
     <div className="flex flex-col w-full">
@@ -114,7 +127,7 @@ export function GameHead({ state, isAIThinking, paused = false }: InfoPanelProps
         </div>
         {showTimer && (
           <span
-            className={`type-num text-[22px] leading-7 shrink-0 ${
+            className={`type-num text-[20px] leading-[26px] shrink-0 ${
               lowTime ? 'text-coral' : 'text-faded'
             } ${!paused && state.turnTimeRemaining === 6 ? 'animate-blink-twice' : ''}`}
           >
@@ -171,10 +184,10 @@ export function PlayerRows({ state }: { state: GameState }) {
                   />
                 )}
               </span>
-              <span className="ml-auto type-num text-2xl text-ink">
+              <span className="ml-auto type-num text-[28px] leading-8 text-ink">
                 {score}
                 {(state.handicaps[player] ?? 0) > 0 && (
-                  <span className="text-faded text-sm font-normal ml-1">+{state.handicaps[player]}</span>
+                  <span className="text-faded text-lg font-normal ml-1">+{state.handicaps[player]}</span>
                 )}
               </span>
             </div>

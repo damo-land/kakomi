@@ -61,3 +61,16 @@ export function serializeResign(
     timestamp: Date.now() - gameStartTime,
   };
 }
+
+/** What a stored move is. Resigns are stored with wall.side 'resign';
+ *  placements with from === to and wall.side 'none'; anything else is a turn. */
+export function classifyMove(move: SerializedMove): 'resign' | 'placement' | 'action' {
+  if (move.wall.side === 'resign') return 'resign';
+  if (move.from[0] === move.to[0] && move.from[1] === move.to[1] && move.wall.side === 'none') return 'placement';
+  return 'action';
+}
+
+/** Turn number for a forfeit recorded on behalf of an absent player. Offset far
+ *  past any real turn, so it can never collide with a move of theirs that was
+ *  still in flight (per-sender de-duplication is by turn). */
+export const FORFEIT_TURN_OFFSET = 1_000_000;

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api';
 import { gameChannelName, type GameMessage } from '@/lib/multiplayer/channel';
-import { deserializeAction, serializeAction, serializePlacement, serializeResign } from '@/lib/multiplayer/serialization';
+import { classifyMove, deserializeAction, serializeAction, serializePlacement, serializeResign, FORFEIT_TURN_OFFSET } from '@/lib/multiplayer/serialization';
+import type { AbsenceReason } from '@/lib/multiplayer/absence';
 import type { GameState, PlayerAction, PlayerColor, Pos } from '@/lib/types';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -23,7 +24,18 @@ interface MultiplayerSyncProps {
   onRematchRequest?: () => void;
   onRematchAccept?: (newGameId: string, fromPlayer: PlayerColor) => void;
   onRematchDecline?: () => void;
-  onPlayerLeft?: (player: PlayerColor) => void;
+  /** A player went missing: 'left' (they left the match screen) or
+   *  'connection' (presence dropped without a goodbye). May fire again for the
+   *  same player with a stricter reason. */
+  onPlayerLeft?: (player: PlayerColor, reason: AbsenceReason) => void;
+  /** A player who had gone missing is present again. */
+  onPlayerReturned?: (player: PlayerColor) => void;
+  /** Sequence counters from replaying the stored moves (see replayMoves), so a
+   *  returning player continues where they were instead of restarting at 0. */
+  seed?: { lastReceived: Partial<Record<PlayerColor, number>>; nextSend: number } | null;
+  /** The other seats in the match, so a player missing at (re)subscribe is
+   *  noticed even though there is no earlier snapshot to compare against. */
+  expectedPlayers?: PlayerColor[];
 }
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -42,9 +54,20 @@ export function useMultiplayerSync({
   onRematchAccept,
   onRematchDecline,
   onPlayerLeft,
+  onPlayerReturned,
+  seed,
+  expectedPlayers,
 }: MultiplayerSyncProps) {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const [playersOnline, setPlayersOnline] = useState<Set<PlayerColor>>(new Set());
+  // True once a presence snapshot has arrived since our latest subscribe.
+  // Before that, playersOnline is from an older connection and can't be trusted.
+  const [presenceFresh, setPresenceFresh] = useState(false);
+  const seedRef = useRef(seed);
+  seedRef.current = seed;
+  const seededForRef = useRef<string | null>(null);
+  const expectedRef = useRef<PlayerColor[]>(expectedPlayers ?? []);
+  expectedRef.current = expectedPlayers ?? [];
   const channelRef = useRef<RealtimeChannel | null>(null);
 
   // Use DB-authoritative start time so timestamps in SerializedMove are comparable
@@ -84,10 +107,12 @@ export function useMultiplayerSync({
   const onRematchAcceptRef = useRef(onRematchAccept);
   const onRematchDeclineRef = useRef(onRematchDecline);
   const onPlayerLeftRef = useRef(onPlayerLeft);
+  const onPlayerReturnedRef = useRef(onPlayerReturned);
   onRematchRequestRef.current = onRematchRequest;
   onRematchAcceptRef.current = onRematchAccept;
   onRematchDeclineRef.current = onRematchDecline;
   onPlayerLeftRef.current = onPlayerLeft;
+  onPlayerReturnedRef.current = onPlayerReturned;
 
   // Process a message that's confirmed in-order
   const processMessage = useCallback((msg: GameMessage) => {
@@ -145,8 +170,14 @@ export function useMultiplayerSync({
       if (msg.player !== localPlayer) onRematchDeclineRef.current?.();
       return;
     }
+    if (msg.type === 'forfeit') {
+      // Someone who stayed ran out the absent player's window. Applies to us
+      // too, if we were the one away.
+      onResignRef.current(msg.player);
+      return;
+    }
     if (msg.type === 'left') {
-      if (msg.player !== localPlayer && !notifiedLeftRef.current.has(msg.player as PlayerColor)) {
+      if (msg.player !== localPlayer) {
         notifiedLeftRef.current.add(msg.player as PlayerColor);
         // Cancel any pending grace-period timer — this is an explicit departure
         const timer = playerLeaveTimers.current.get(msg.player as PlayerColor);
@@ -154,7 +185,7 @@ export function useMultiplayerSync({
           clearTimeout(timer);
           playerLeaveTimers.current.delete(msg.player as PlayerColor);
         }
-        onPlayerLeftRef.current?.(msg.player as PlayerColor);
+        onPlayerLeftRef.current?.(msg.player as PlayerColor, 'left');
       }
       return;
     }
@@ -207,25 +238,19 @@ export function useMultiplayerSync({
 
       // Replay any moves we haven't seen yet (per-sender deduplication)
       for (const move of sorted) {
-        if (move.player === localPlayer) continue; // skip our own moves
+        const kind = classifyMove(move);
+        // Skip our own moves, except a resign recorded under our colour by
+        // someone else (a forfeit while we were away).
+        if (move.player === localPlayer && kind !== 'resign') continue;
         const sender = move.player as PlayerColor;
         const senderLastSeq = lastReceivedSeqMap.current.get(sender) ?? -1;
         if (move.turn <= senderLastSeq) continue;
 
         lastReceivedSeqMap.current.set(sender, move.turn);
 
-        // Resign moves are stored with wall.side==='resign'.
-        const isResign = move.wall.side === 'resign';
-        // Placement moves are stored with from===to and side==='none'.
-        const isPlacement =
-          !isResign &&
-          move.from[0] === move.to[0] &&
-          move.from[1] === move.to[1] &&
-          move.wall.side === 'none';
-
-        if (isResign) {
+        if (kind === 'resign') {
           onResignRef.current(sender);
-        } else if (isPlacement) {
+        } else if (kind === 'placement') {
           onRemotePlaceRef.current({ x: move.from[0], y: move.from[1] });
         } else {
           onRemoteActionRef.current(deserializeAction(move));
@@ -248,6 +273,9 @@ export function useMultiplayerSync({
   // Track whether the component is actually unmounting vs just re-running the effect
   const unmountingRef = useRef(false);
   useEffect(() => {
+    // Reset on (re)mount: StrictMode mounts, unmounts and mounts again in dev,
+    // and a flag left at true would send 'left' on every later effect re-run.
+    unmountingRef.current = false;
     return () => { unmountingRef.current = true; };
   }, []);
 
@@ -255,6 +283,17 @@ export function useMultiplayerSync({
     if (!enabled) {
       setConnectionStatus('connecting');
       return;
+    }
+
+    // A returning player's counters come from the replay of stored moves, so
+    // recovery only adds newer moves and our next moves continue our sequence.
+    const seedNow = seedRef.current;
+    if (seedNow && seededForRef.current !== gameId) {
+      seededForRef.current = gameId;
+      for (const [p, t] of Object.entries(seedNow.lastReceived)) {
+        if (p !== localPlayer && t !== undefined) lastReceivedSeqMap.current.set(p as PlayerColor, t);
+      }
+      sendSeq.current = Math.max(sendSeq.current, seedNow.nextSend);
     }
 
     const supabase = createClient();
@@ -272,6 +311,16 @@ export function useMultiplayerSync({
         onlineNow.delete(localPlayer);
 
         const prev = prevPlayersOnlineRef.current;
+
+        // Back after being reported gone: they reappear in presence. Requires
+        // an absence in the previous snapshot, so a 'left' that arrives while
+        // their presence hasn't dropped yet is not mistaken for a return.
+        for (const p of onlineNow) {
+          if (!prev.has(p) && notifiedLeftRef.current.has(p)) {
+            notifiedLeftRef.current.delete(p);
+            onPlayerReturnedRef.current?.(p);
+          }
+        }
 
         // Cancel leave timers for players who have come back online
         for (const p of onlineNow) {
@@ -291,7 +340,7 @@ export function useMultiplayerSync({
               playerLeaveTimers.current.delete(p);
               if (!notifiedLeftRef.current.has(p)) {
                 notifiedLeftRef.current.add(p);
-                onPlayerLeftRef.current?.(p);
+                onPlayerLeftRef.current?.(p, 'connection');
               }
             }, 4000);
             playerLeaveTimers.current.set(p, timer);
@@ -300,14 +349,17 @@ export function useMultiplayerSync({
 
         prevPlayersOnlineRef.current = onlineNow;
         setPlayersOnline(onlineNow);
+        setPresenceFresh(true);
       })
       .subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
           setConnectionStatus('connected');
+          setPresenceFresh(false);
           notifiedLeftRef.current = new Set();
-          // Reset presence diff baseline and clear any stale leave timers from
-          // the previous subscription so reconnects start clean.
-          prevPlayersOnlineRef.current = new Set();
+          // Reset the presence baseline to every other seat, so anyone still
+          // missing after a (re)subscribe is noticed by the next snapshot, and
+          // clear stale leave timers from the previous subscription.
+          prevPlayersOnlineRef.current = new Set(expectedRef.current.filter(p => p !== localPlayer));
           for (const timer of playerLeaveTimers.current.values()) {
             clearTimeout(timer);
           }
@@ -317,6 +369,7 @@ export function useMultiplayerSync({
           await recoverFromDB();
         } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
           setConnectionStatus('disconnected');
+          setPresenceFresh(false);
         }
       });
 
@@ -414,6 +467,20 @@ export function useMultiplayerSync({
     });
   }, [localPlayer]);
 
+  /** `player` stayed away past their return window: resign them for everyone.
+   *  The stored entry sits far past their real turns, so it can't collide
+   *  with a move of theirs that was still in flight. */
+  const broadcastForfeit = useCallback((player: PlayerColor) => {
+    const turn = FORFEIT_TURN_OFFSET + (lastReceivedSeqMap.current.get(player) ?? -1) + 1;
+    lastReceivedSeqMap.current.set(player, turn);
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'game_message',
+      payload: { type: 'forfeit', player } satisfies GameMessage,
+    });
+    onRecordMove(serializeResign(player, turn, gameStartTime.current));
+  }, [onRecordMove]);
+
   const broadcastLeft = useCallback(() => {
     channelRef.current?.send({
       type: 'broadcast',
@@ -432,5 +499,7 @@ export function useMultiplayerSync({
     broadcastRematchAccept,
     broadcastRematchDecline,
     broadcastLeft,
+    broadcastForfeit,
+    presenceFresh,
   };
 }

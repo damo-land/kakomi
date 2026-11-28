@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { PlayerColor, GameState, PLAYER_CONFIG } from '@/lib/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { AnalysisPanel } from './AnalysisPanel';
+import { stashClaim } from '@/store/pendingClaim';
+import { isRecordableLocalGame } from '@/hooks/useLocalGameRecorder';
 import { withStop } from './brand/Stop';
 import { Rule } from './brand/Rule';
 import { PillButton } from './brand/PillButton';
@@ -42,11 +44,18 @@ interface GameOverPanelProps {
   onPlayAgain: () => void;
   ratingChange?: RatingChange | null;
   analysis?: GameAnalysis | null;
+  /** Show the eyebrow, headline and rule. Off on phones, where GameHead at the
+   *  top of the screen already says the match is complete. */
+  heading?: boolean;
+  /** Why the match ended, when the score doesn't say (someone forfeited). */
+  note?: string | null;
 }
 
-export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: GameOverPanelProps) {
+export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis, heading = true, note = null }: GameOverPanelProps) {
   const { user, profile } = useAuth();
   const [showSignIn, setShowSignIn] = useState(false);
+  // A finished 2-player local match can still be saved by a new account.
+  const claimable = isRecordableLocalGame(state);
 
   useEffect(() => {
     if (!user && state.phase === 'finished') {
@@ -90,17 +99,22 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
 
   return (
     <div className="flex flex-col w-full animate-fade-in">
-      <p className="type-micro text-faded mb-2">
-        Match complete{state.mode === 'online' ? ' · rated' : ''}
-      </p>
-      <h2 className="type-headline text-ink">
-        {withStop(isDraw ? 'A draw' : 'Surrounded', true)}
-      </h2>
-      <div className="mt-3">
-        <Rule />
-      </div>
+      {heading && (
+        <>
+          <p className="type-micro text-faded mb-2">
+            Match complete{state.mode === 'online' ? ' · rated' : ''}
+          </p>
+          <h2 className="type-headline text-ink">
+            {withStop(isDraw ? 'A draw' : 'Surrounded', true)}
+          </h2>
+          <div className="mt-3">
+            <Rule />
+          </div>
+        </>
+      )}
 
-      <p className="type-body text-faded mt-3.5 tabular-nums">{verdict}</p>
+      <p className={`type-body text-faded tabular-nums ${heading ? 'mt-3.5' : ''}`}>{verdict}</p>
+      {note && <p className="type-label text-faded mt-1">{note}</p>}
 
       {/* Open stat band: big numbers, micro labels, one vertical hairline */}
       <div className="flex mt-4">
@@ -111,7 +125,7 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
               <div className={`type-num text-[28px] leading-8 ${player === winnerColor ? 'text-ink' : 'text-faded'}`}>
                 {state.scores[player] ?? 0}
                 {(state.handicaps[player] ?? 0) > 0 && (
-                  <span className="text-sm text-faded font-normal">+{state.handicaps[player]}</span>
+                  <span className="text-lg text-faded font-normal">+{state.handicaps[player]}</span>
                 )}
               </div>
               <div className="type-micro text-faded mt-1 truncate">
@@ -145,20 +159,34 @@ export function GameOverPanel({ state, onPlayAgain, ratingChange, analysis }: Ga
       {/* Sign-in prompt for unauthenticated users */}
       {showSignIn && (
         <div className="mt-6 pt-4 border-t border-hair animate-fade-in">
-          <h3 className="type-title text-ink">Save your match?</h3>
-          <p className="type-label text-faded mt-1.5">
-            A free account tracks your rating, keeps match history and joins the leaderboard.
-          </p>
+          {claimable ? (
+            <>
+              <h3 className="type-title text-ink">Save this match?</h3>
+              <p className="type-label text-faded mt-1.5">
+                Create a free account now and this match goes into your record and rating, with a place on the leaderboard. Signing in to an existing account saves your matches from the next one on.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className="type-title text-ink">Keep a record?</h3>
+              <p className="type-label text-faded mt-1.5">
+                A free account saves your 2-player matches, with a rating and a place on the leaderboard.
+              </p>
+            </>
+          )}
           <div className="flex flex-col items-start gap-2.5 mt-3">
-            <TextLink href="/signup" arrow="forward">create a free account</TextLink>
-            <TextLink href="/login">sign in instead</TextLink>
+            {/* Keep this match so a new account can claim it (pendingClaim). */}
+            <TextLink href="/signup" arrow="forward" onClick={() => stashClaim(state)}>create a free account</TextLink>
+            <TextLink href="/login" arrow="forward">sign in instead</TextLink>
           </div>
         </div>
       )}
 
-      {/* The screen's one ink pill */}
-      <div className="mt-6">
-        <PillButton small onClick={onPlayAgain}>Play again</PillButton>
+      {/* The screen's one ink pill: the same match again. A different match
+          starts from the links at the top of the column. */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <PillButton onClick={onPlayAgain}>Play again</PillButton>
+
       </div>
     </div>
   );

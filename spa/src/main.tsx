@@ -4,10 +4,13 @@ import { createBrowserRouter, RouterProvider, Navigate, Outlet } from 'react-rou
 import { NextIntlClientProvider } from 'next-intl';
 import enMessages from '../../messages/en.json';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { LocalGameProvider } from '@/store/LocalGameProvider';
+import { NavHistory } from '@/components/NavHistory';
 import { useNativeShell } from './lib/native';
 import { Home } from './routes/Home';
 import { Lobby } from './routes/Lobby';
 import { PlayGame } from './routes/PlayGame';
+import { LocalGame } from './routes/LocalGame';
 import { JoinGame } from './routes/JoinGame';
 import { AuthLayout } from './routes/AuthLayout';
 import { Login } from './routes/Login';
@@ -25,10 +28,16 @@ import './styles/native.css';
 import '@/app/globals.css';
 
 // Root layout: runs the native shell bootstrap (status bar, splash, deep links)
-// inside router context. No-ops on web.
+// inside router context (no-ops on web), holds the local match above the
+// routes so it survives tab switches, and tracks in-app history depth.
 function RootLayout() {
   useNativeShell();
-  return <Outlet />;
+  return (
+    <LocalGameProvider>
+      <NavHistory />
+      <Outlet />
+    </LocalGameProvider>
+  );
 }
 
 const router = createBrowserRouter([
@@ -37,6 +46,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Home /> },
       { path: '/play', element: <Lobby /> },
+      { path: '/play/local', element: <LocalGame /> },
       { path: '/play/:gameId', element: <PlayGame /> },
       { path: '/play/join/:code', element: <JoinGame /> },
       {

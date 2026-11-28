@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { hasLocale } from 'next-intl';
-import { GameStoreProvider } from '@/store/GameStoreProvider';
-import { Game } from '@/components/Game';
+import { LocalGameScreen } from '@/components/screens/LocalGameScreen';
 import { JsonLd } from '@/components/JsonLd';
 import { routing } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
@@ -62,9 +61,7 @@ export default async function Home({
           HTML rather than React's streamed payload — crawlers read it directly. */}
       <JsonLd data={videoGameLd} />
       <Suspense>
-        <GameStoreProvider>
-          <Game />
-        </GameStoreProvider>
+        <LocalGameScreen />
       </Suspense>
     </>
   );

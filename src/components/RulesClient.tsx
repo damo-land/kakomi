@@ -1,6 +1,7 @@
 'use client';
 
 import { NavShell } from '@/components/NavShell';
+import { ExternalLink } from '@/components/brand/TextLink';
 import { ScreenHead } from '@/components/brand/ScreenHead';
 
 const DEVILS_PLAN_URL =
@@ -13,15 +14,15 @@ const DEVILS_PLAN_URL =
  */
 export function RulesClient() {
   return (
-    <NavShell>
-      <div className="flex items-start justify-center py-16 px-6">
-        <div className="max-w-xl w-full flex flex-col gap-8">
+    <NavShell back="/">
+      <div className="flex items-start justify-center pt-6 pb-16 px-6">
+        <div className="max-w-measure w-full flex flex-col gap-8">
 
           {/* Header */}
           <div className="flex flex-col gap-5">
             <ScreenHead eyebrow="The rules">How wall go works</ScreenHead>
             <p className="type-body text-ink">
-              Wall Go (벽바둑) is a 2 to 4 player territory game on a 7×7 board, the game from <a href={DEVILS_PLAN_URL} target="_blank" rel="noopener noreferrer" className="text-link text-ink">The Devil&apos;s Plan</a>. Here is the full ruleset.
+              Wall Go (벽바둑) is a 2 to 4 player territory game on a 7×7 board, the game from <ExternalLink href={DEVILS_PLAN_URL}>The Devil&apos;s Plan</ExternalLink>. Here is the full ruleset.
             </p>
           </div>
 
@@ -34,7 +35,7 @@ export function RulesClient() {
             <section>
               <h2 className="type-title text-ink mb-2">Setup</h2>
               <ul className="list-disc ml-5 space-y-1.5">
-                <li>The board is 7x7 with 2 to 4 players</li>
+                <li>The board is 7×7 with 2 to 4 players</li>
                 <li>Each player starts with stones in fixed corner positions</li>
                 <li>Additional stones are placed in a <strong>snake draft</strong> (1-2-2-1) to balance the advantage of placing first</li>
                 <li>After placement, the player who <strong>did not place last</strong> moves first</li>
@@ -64,7 +65,7 @@ export function RulesClient() {
               <h2 className="type-title text-ink mb-2">Walls</h2>
               <ul className="list-disc ml-5 space-y-1.5">
                 <li>Walls are <strong>permanent</strong> once placed</li>
-                <li>Walls cannot be placed on the board&apos;s outer edge : the edge already acts as a natural wall</li>
+                <li>Walls cannot be placed on the board&apos;s outer edge: the edge already acts as a natural wall</li>
                 <li>You may wall in an opponent&apos;s stone; trapping is legal</li>
                 <li>Walls appear as coloured borders matching the player who placed them</li>
               </ul>
@@ -96,12 +97,12 @@ export function RulesClient() {
 
             <section>
               <h2 className="type-title text-ink mb-2">Time limit</h2>
-              <p>Configurable per match. If time runs out, a random move and wall placement are made automatically.</p>
+              <p>Pick rapid (15 seconds a turn), relaxed (40 seconds) or no clock when you set up a match. In a local match, running out of time makes a random move and wall for you. Online, running out of time loses the match.</p>
             </section>
 
             <section>
               <h2 className="type-title text-ink mb-2">Bot opponent</h2>
-              <p>Any player can be set to a bot in the new match dialog. The bot evaluates moves based on territory control, stone mobility, and board influence. The timer is paused during bot turns.</p>
+              <p>Pick a level next to the board before your first move, or set any seat to a bot from new match. Beginner and advanced search for moves that win territory and keep stones mobile. Expert is a neural network that learned by playing against itself.</p>
             </section>
           </div>
 

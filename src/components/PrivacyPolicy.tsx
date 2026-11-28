@@ -3,11 +3,11 @@
 const ENTITY = 'Kakomi';
 const OPERATOR = 'Damian Kosinski';
 const CONTACT = 'xyz@damo.land';
-const EFFECTIVE = '14 June 2026';
+const EFFECTIVE = '28 November 2026';
 
 export function PrivacyPolicy() {
   return (
-    <div className="max-w-2xl mx-auto px-6 py-10 flex flex-col gap-6 type-body text-ink">
+    <div className="mx-auto max-w-measure box-content px-6 pt-6 pb-10 flex flex-col gap-6 type-body text-ink">
       <div>
         <p className="type-micro text-faded mb-2.5">Effective {EFFECTIVE}</p>
         <h1 className="type-display text-ink">
@@ -30,7 +30,7 @@ export function PrivacyPolicy() {
           <li><strong>Gameplay</strong>: your games, moves, results, and rating, used to run matches and leaderboards.</li>
           <li><strong>Device token</strong>: if you enable notifications, a push token so we can send &ldquo;your turn&rdquo; alerts.</li>
         </ul>
-        <p>The app does not include third-party analytics or session-recording.</p>
+        <p>The iOS app has no third-party analytics or session recording. The website uses Microsoft Clarity, an analytics and session-recording tool, to see how people use its pages. Clarity runs on the website only.</p>
       </section>
 
       <section className="flex flex-col gap-2">
@@ -45,15 +45,16 @@ export function PrivacyPolicy() {
         <h2 className="type-title text-ink">Service providers</h2>
         <p>
           We use Supabase (authentication, database, realtime) and Firebase Cloud Messaging /
-          Apple Push Notification service to deliver notifications. These providers process data
-          on our behalf to operate the app.
+          Apple Push Notification service to deliver notifications. On the website, Microsoft
+          Clarity provides analytics and session recording. These providers process data on our
+          behalf to operate the service.
         </p>
       </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="type-title text-ink">Your choices</h2>
         <ul className="list-disc ml-5 space-y-1.5">
-          <li><strong>Delete your account</strong> at any time in Profile → Danger zone. This permanently removes your account, profile, and rating history.</li>
+          <li><strong>Delete your account</strong> at any time in you → Account → delete my account. This permanently removes your account, profile, and rating history.</li>
           <li><strong>Notifications</strong> can be turned off in your device settings.</li>
         </ul>
       </section>

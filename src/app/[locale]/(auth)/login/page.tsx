@@ -93,7 +93,7 @@ function LoginForm() {
         {error && <p className="type-label text-coral-deep">{error}</p>}
 
         <div className="pt-1">
-          <PillButton small type="submit" disabled={loading} className="w-full">
+          <PillButton type="submit" disabled={loading} className="w-full">
             {loading ? 'Signing in' : 'Sign in'}
           </PillButton>
         </div>
@@ -105,6 +105,9 @@ function LoginForm() {
           create an account
         </TextLink>
       </p>
+      <div>
+        <TextLink href="/privacy" arrow="forward" className="type-label text-faded hover:text-ink">privacy</TextLink>
+      </div>
     </div>
   );
 }

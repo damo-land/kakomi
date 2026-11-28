@@ -45,19 +45,19 @@ export function Onboarding() {
     const trimmedUsername = username.trim().toLowerCase();
 
     if (trimmedUsername.length < 3) {
-      setError('Username must be at least 3 characters');
+      setError('Usernames need at least 3 characters.');
       setSaving(false);
       return;
     }
 
     if (!/^[a-z0-9_-]+$/.test(trimmedUsername)) {
-      setError('Username can only contain lowercase letters, numbers, hyphens, and underscores');
+      setError('Usernames take lowercase letters, numbers, hyphens and underscores.');
       setSaving(false);
       return;
     }
 
     if (!displayName.trim()) {
-      setError('Display name is required');
+      setError('Add a display name.');
       setSaving(false);
       return;
     }
@@ -70,7 +70,7 @@ export function Onboarding() {
       .single();
 
     if (existing && existing.id !== user.id) {
-      setError('Username is already taken');
+      setError('That username is taken. Try another.');
       setSaving(false);
       return;
     }
@@ -85,7 +85,7 @@ export function Onboarding() {
 
     if (upsertError) {
       if (upsertError.message.includes('unique') || upsertError.message.includes('duplicate')) {
-        setError('Username is already taken');
+        setError('That username is taken. Try another.');
       } else {
         setError(upsertError.message);
       }
@@ -137,7 +137,7 @@ export function Onboarding() {
         {error && <p className="type-label text-coral-deep">{error}</p>}
 
         <div className="pt-1">
-          <PillButton small type="submit" disabled={saving} className="w-full">
+          <PillButton type="submit" disabled={saving} className="w-full">
             {saving ? 'Saving' : 'Continue'}
           </PillButton>
         </div>
