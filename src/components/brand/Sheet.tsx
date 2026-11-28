@@ -26,11 +26,19 @@ export function Sheet({
   dismissable?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // showModal() focuses the first link or button, and browsers (iOS
+      // WebKit included) can draw its focus ring after a tap, so the sheet
+      // opens looking like something is selected. Focus the unstyled content
+      // instead; Tab still goes straight to the first control.
+      contentRef.current?.focus({ preventScroll: true });
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -49,7 +57,7 @@ export function Sheet({
         if (dismissable && e.target === ref.current) onClose();
       }}
     >
-      <div className="px-6 pb-7 pt-3">
+      <div ref={contentRef} tabIndex={-1} className="px-6 pb-7 pt-3 outline-none">
         <div aria-hidden className="mx-auto mb-4 h-[5px] w-10 rounded-full bg-faint sm:hidden" />
         {title && <div className="type-title text-ink mb-2">{title}</div>}
         {children}

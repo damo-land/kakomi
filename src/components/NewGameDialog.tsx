@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -97,7 +97,6 @@ export function NewGameDialog({ open, onClose, onStart, initialMode = 'local', p
   const [creatingMatch, setCreatingMatch] = useState(false);
   const [joiningGame, setJoiningGame] = useState<string | null>(null);
   const [onlineError, setOnlineError] = useState<string | null>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
 
   // Every open starts from the caller's mode and preset (adjusting state
   // during render, so the first painted frame is already reset).
@@ -112,14 +111,6 @@ export function NewGameDialog({ open, onClose, onStart, initialMode = 'local', p
       setOnlineError(null);
     }
   }
-
-  // showModal() (in Sheet's effect, which runs first) focuses the first
-  // control, and desktop browsers draw a focus ring on it even after a
-  // pointer open (A4b). Move focus to the unstyled content wrapper instead;
-  // Tab still reaches the first control.
-  useEffect(() => {
-    if (open) contentRef.current?.focus();
-  }, [open]);
 
   // Fetch open games when the sheet opens in online mode
   useEffect(() => {
@@ -221,11 +212,7 @@ export function NewGameDialog({ open, onClose, onStart, initialMode = 'local', p
       ariaLabel={t('title')}
       title={withStop(t('title'))}
     >
-      <div
-        ref={contentRef}
-        tabIndex={-1}
-        className="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto scrollbar-subtle pr-1 outline-none"
-      >
+      <div className="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto scrollbar-subtle pr-1">
         {/* Mode */}
         <WordChoice
           options={[

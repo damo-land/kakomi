@@ -336,9 +336,13 @@ dialog.sheet::backdrop {
 }
 
 /* Keyboard focus (DESIGN.md A4): one ring everywhere, Prime Blue because it
-   marks what acts. Pointer clicks don't show it (:focus-visible). */
-:where(a, button, select, input, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-  border-radius: 4px;
+   marks what acts. Pointer clicks don't show it (:focus-visible). In the base
+   layer so utilities (`outline-none`) can override it; elements with
+   tabindex="-1" only take focus programmatically (sheet content), so no ring. */
+@layer base {
+  :where(a, button, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }

@@ -45,7 +45,7 @@ function LoginForm() {
     try {
       await signInWithProvider(provider, redirect);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'That sign-in did not work');
+      setError(err instanceof Error ? err.message : 'That sign-in did not work. Try again.');
     }
   };
 
