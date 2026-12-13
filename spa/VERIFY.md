@@ -42,4 +42,4 @@ Confirms realtime move sync + Bearer API (matchmaking/invite/rematch/complete) f
 Profile → Danger zone → Delete account → confirm. The account, profile, and ratings are
 removed; you're signed out. Past games remain but are unlinked.
 
-Once A + B + C look good, proceed to the native build (see NATIVE_SETUP.md / PHASE8_RUNBOOK.md).
+Once A + B + C look good, proceed to the native build (see NATIVE_SETUP.md).

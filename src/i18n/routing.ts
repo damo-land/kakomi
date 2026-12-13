@@ -5,7 +5,7 @@ import { defineRouting } from 'next-intl/routing';
  *
  * English-only for now. pl/ja/ko are deferred until after the mobile release.
  * The next-intl plumbing stays in place, so languages can be re-added later by
- * restoring the locales array below + the message catalogs (see docs/I18N_PLAN.md).
+ * restoring the locales array below + the message catalogs.
  * Everything downstream (sitemap, hreflang, generateStaticParams, navigation)
  * keys off this array, so en-only here means no /pl /ja /ko routes are served.
  *

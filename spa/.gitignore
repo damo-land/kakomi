@@ -14,3 +14,6 @@ android/app/src/main/assets/public
 
 # Playwright smoke artifacts
 smoke.png
+
+# smoke-mobile.mjs output
+smoke-mobile.png

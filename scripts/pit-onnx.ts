@@ -25,7 +25,7 @@ function getArg(name: string, fallback: string): string {
 }
 
 const NUM_GAMES = parseInt(getArg('--games', '20'));
-const MODEL_A_PATH = path.resolve(getArg('--model-a', 'public/wallgo_7x7_2.onnx'));
+const MODEL_A_PATH = path.resolve(getArg('--model-a', 'public/wallgo_7x7.onnx'));
 const MODEL_B_PATH = path.resolve(getArg('--model-b', 'public/wallgo_7x7.onnx'));
 const MODEL_A_NAME = path.basename(MODEL_A_PATH);
 const MODEL_B_NAME = path.basename(MODEL_B_PATH);

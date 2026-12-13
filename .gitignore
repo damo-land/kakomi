@@ -50,3 +50,31 @@ __pycache__/
 
 # diagnostic scripts output
 scripts/output/
+!.env.local.example
+
+# native build output
+training/native/build/
+
+# training logs and results
+training/*.log
+training/training_log.csv
+training/full_width_results.txt
+
+# local Claude / agent tooling
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.agents/
+skills-lock.json
+
+# internal planning docs (kept locally, not published)
+/CAPACITOR_PLAN.md
+/DEPLOY_L687.md
+/PHASE8_RUNBOOK.md
+/STORE_COMPLIANCE.md
+/docs/I18N_PLAN.md
+/docs/SEO_GEO_PLAN.md
+/docs/GSC_SETUP.md
+/design-system/HANDOFF.md
+
+# local screenshots
+/screenshots/
